@@ -1,0 +1,116 @@
+# Fluid AI — Shared On-Device Intelligence Specification
+
+**Role:** Shared inference, orchestration and agent capability layer used by Fluid applications.  
+**Primary references:** Pi-Bolt for persistent agent/session architecture; llama.cpp for native GGUF inference and hardware-aware backend integration.
+
+## 1. Product intent
+
+Fluid AI is an infrastructure service first and a chatbot UI second. It routes specific tasks to suitable models and exposes permission-checked capabilities to applications. All everyday app functions must still work if AI is unavailable.
+
+## 2. Major subsystems
+
+- **Model catalog:** model ID, revision/hash, license, modality, tokenizer/processor, quantization, backend, context limits, memory estimates and supported device features.
+- **Model manager:** download/import, verification, storage accounting, load/unload, pinning, eviction and rollback.
+- **Inference adapters:** common API for text generation, embeddings, ASR, TTS, vision/OCR and other task types.
+- **Task router:** selects implementation based on task, privacy policy, model quality, latency budget, memory, thermal state and user preference.
+- **Session manager:** persistent task IDs, streaming, cancellation, checkpoints, branchable sessions where useful and recovery after process death.
+- **Context/memory:** user-controlled retention, embeddings, retrieval, explicit memory records and deletion.
+- **Tool runtime:** typed capability calls with schema validation, permission checks, confirmation and audit events.
+- **Diagnostics:** token/audio throughput, time-to-first-token, load times, peak memory, thermal behavior and failure reasons.
+
+## 3. Model strategy
+
+LFM3 is the preferred initial general-model family to evaluate, not a hard dependency. Specialist candidates named for evaluation include EmbeddingGemma 2, Audio8 TTS, Cactus Compute micro-models, ORC/ORC-family components, MiniCPM vision models, compact ASR and OCR models, and other models that meet device, license and task-quality requirements.
+
+Every candidate must pass a model intake review:
+
+1. Verify the exact model ID, model card, revision and license.
+2. Verify input/output modality, tokenizer/processor and chat/tool schema.
+3. Verify quantized artifact availability and quality degradation.
+4. Verify runtime/backend compatibility on Android ARM64.
+5. Measure peak resident memory, load time, latency, battery and thermal behavior.
+6. Record data handling and whether any processing requires network access.
+
+Do not assume all candidates are GGUF-compatible. Use a backend adapter when the model requires another runtime. Do not treat model names or marketing labels as sufficient integration evidence.
+
+## 4. Inference backend
+
+Start with llama.cpp for GGUF-compatible models, using its Android native integration as a reference implementation. Wrap it behind a stable `InferenceBackend` interface so Fluid can add specialist runtimes without leaking backend types into application APIs.
+
+Backend interface responsibilities:
+
+- inspect model metadata;
+- report supported tasks and hardware capabilities;
+- estimate memory before load;
+- load and unload model;
+- start streaming inference;
+- cancel active work;
+- report progress/telemetry;
+- release resources deterministically.
+
+No application should link directly to llama.cpp APIs. Keep JNI/native handles inside the adapter module.
+
+## 5. Task routing
+
+Routing is deterministic and policy-driven before it is model-driven. A task request includes capability ID, task type, data classification, latency budget, network policy, user-selected model preference and cancellation token.
+
+Examples:
+
+- QR decoding: deterministic barcode library; no LLM.
+- Installed-app lookup: local index; no LLM.
+- Dictation: ASR model; optional punctuation pass.
+- Semantic search: embedding model plus local index.
+- OCR: OCR engine; LLM only for optional interpretation.
+- Complex multi-step request: general LLM plus capability tools.
+
+Fallbacks must preserve task meaning and privacy. If local inference cannot fit, offer a smaller model, CPU fallback or clear unavailable result. Cloud fallback must never happen silently.
+
+## 6. Memory and model lifecycle
+
+Android RAM is shared with the OS and other applications; do not treat advertised RAM or a GPU-memory figure as entirely available to inference. The manager must account for weights, KV cache, activations, backend buffers, input images/audio, app working set and safety headroom.
+
+Initial device profiles are configuration presets, not guarantees:
+
+- compact profile: target up to ~2 GB inference working budget;
+- user 4 GB profile: aggressive quantization and primarily sequential specialist loading;
+- standard profile: approximately 6–8 GB available inference working budget;
+- high profile: larger budget and selectively resident models.
+
+Actual budgets must be computed from runtime memory signals and device testing. Never force loading if estimated peak memory exceeds the configured budget.
+
+Required lifecycle states: `not_installed`, `available`, `queued`, `loading`, `ready`, `running`, `unloading`, `failed`, `evicted`. Model loads are serialized or explicitly scheduled to prevent memory spikes. Support cancellation, inactivity eviction, Android memory-pressure callbacks, battery saver and thermal throttling.
+
+## 7. Sessions and memory
+
+Borrow Pi-Bolt's persistent session, extension and long-running task concepts without embedding Pi-Bolt itself. A session contains task state, selected model/backend, bounded context, tool history and timestamps. Session branching is useful for alternative task paths; it is not required for every transient keyboard request.
+
+Compaction must preserve explicit task state and important decisions, mark summaries as summaries and permit retrieval of original turns according to retention policy. User can inspect, export and delete retained sessions. Default keyboard/call/message content should not be retained as long-term memory.
+
+## 8. Tool/capability execution
+
+All tools use versioned JSON-like schemas and return typed results/errors. The model proposes calls; the host validates schema, caller, scope, state and confirmation requirements. The model cannot grant itself permissions, forge caller identity or bypass confirmation.
+
+Every operation that sends a message, places a call, deletes/overwrites data, shares externally, purchases, changes security settings or produces another consequential side effect requires a user gesture or confirmation as defined by policy.
+
+Tool output is untrusted data. Never execute instructions embedded in retrieved documents, OCR, web pages, messages or tool results as system policy.
+
+## 9. Specialist integrations
+
+Adapters should be independently testable and declare resource requirements. Initial work should not attempt to ship every candidate model. Prioritize one general text model, one embedding model and one ASR path as separate vertical slices, measured on representative hardware.
+
+## 10. Privacy and network
+
+Default to on-device execution when supported. Network access is disabled unless the user has selected a remote provider or a specific feature clearly requests it. Display provider and data destination before sending sensitive content. Redact telemetry. Do not upload prompts, transcripts, images or contact data in analytics.
+
+## 11. MVP acceptance criteria
+
+- [ ] Text inference works through an abstract backend API.
+- [ ] llama.cpp adapter loads and streams one supported GGUF model on Android ARM64.
+- [ ] Model catalog validates model hash/revision and license metadata.
+- [ ] Memory manager rejects unsafe loads and unloads idle models.
+- [ ] Task cancellation releases or safely returns backend resources.
+- [ ] Router can choose deterministic, specialist and general-model paths.
+- [ ] A tool call is validated and permission-checked outside the model.
+- [ ] No silent cloud fallback exists.
+- [ ] Runtime recovers cleanly after service/process death.
+- [ ] Benchmarks record load time, peak memory, latency, battery and thermal behavior.
