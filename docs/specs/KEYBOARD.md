@@ -1,0 +1,84 @@
+# Fluid Keyboard — System Specification
+
+## 1. Product intent
+
+Fluid Keyboard is a native Android IME focused on low-latency typing, high-quality local prediction, multilingual input and accurate dictation. It must not depend on Fluid AI being active for normal text entry.
+
+A major product requirement is faithful transcription: the speech pipeline must not censor profanity, slang or informal language.
+
+## 2. Architecture
+
+- **IME shell:** Android `InputMethodService`, input connection, editor actions, lifecycle and keyboard window.
+- **Layout engine:** QWERTY and supported alternate layouts, symbols, number row, multilingual switching and one-handed/floating modes.
+- **Prediction engine:** lightweight local next-word and phrase prediction.
+- **Correction engine:** spelling/grammar suggestions with preservation of intentional slang and user vocabulary.
+- **Personal lexicon:** locally stored user words, frequency signals, language settings and explicit forget/clear controls.
+- **Dictation pipeline:** microphone permission and user-triggered capture, VAD, streaming ASR, optional punctuation restoration.
+- **AI bridge:** explicit contextual rewrite/translate/summarize actions routed through Fluid AI.
+- **Privacy gate:** suppress learning and contextual extraction in password and sensitive fields.
+
+## 3. Typing behavior
+
+- Render key feedback immediately on touch-down.
+- Support long-press alternate symbols and configurable key repeat where appropriate.
+- Provide cursor movement, selection, clipboard, undo/redo where supported, and editor action labels.
+- Respect editor-provided input type, capitalization, autocorrect and completion hints.
+- Avoid layout shifts while the user is typing.
+- Make predictions dismissible and reversible; never silently replace text in a way that loses the original.
+
+## 4. Prediction and correction
+
+Prediction is a separate, small, fast subsystem—not a general LLM on every keystroke. Use local frequency/sequence models, compact neural models or hybrid ranking. The prediction API should return candidates with confidence, language and replacement range.
+
+Correction must distinguish spelling mistakes from:
+- slang and profanity;
+- names and proper nouns;
+- usernames and technical terminology;
+- code, URLs, addresses and identifiers;
+- words deliberately added to the personal dictionary.
+
+Personalization is opt-in. Users can inspect learned vocabulary, delete individual items, clear all learning and disable it.
+
+## 5. Speech-to-text
+
+- User explicitly starts dictation and can stop/cancel at any time.
+- Stream partial hypotheses and a final transcript.
+- Preserve profanity, slang, dialect and informal speech as recognized.
+- Do not run a profanity replacement, asterisk substitution or content-sanitization pass.
+- Punctuation/casing restoration must not rewrite lexical content.
+- Allow language selection and language auto-detection where supported.
+- Support custom vocabulary and names.
+- Provide clear microphone state and permission failure feedback.
+- Store no audio or transcript beyond the insertion/session lifecycle unless the user explicitly saves it.
+
+ASR quality is measured separately from punctuation restoration. Tests must include profanity, code-switching, Spanish/English, names, noisy environments and punctuation edge cases.
+
+## 6. AI writing tools
+
+The AI toolbar is contextual and user-invoked: rewrite, adjust tone, translate, correct grammar, summarize and expand. It must preview proposed text and allow accept/reject. It must not intercept normal typing or transmit text without a clear action and applicable permission.
+
+## 7. Privacy and security
+
+- Never learn from password fields.
+- Disable AI/context features for password and sensitive input types.
+- Never log raw typed text.
+- Never send typed text to a remote provider for prediction by default.
+- Microphone activation is explicit and visibly indicated.
+- Clipboard access follows Android restrictions and user action.
+- User can clear learned data and dictation history.
+
+## 8. Motion and accessibility
+
+Use the shared Fluid motion tokens. Keys and controls provide immediate press feedback; gesture typing tracks the finger without per-move UI recompositions. Support Dynamic Type/system font scaling, screen readers, contrast preferences, configurable haptics and reduced motion.
+
+## 9. MVP acceptance criteria
+
+- [ ] Can be selected as the default IME.
+- [ ] Correctly handles text composition, cursor, selection and editor actions.
+- [ ] Password fields suppress learning and AI context.
+- [ ] Baseline typing works when Fluid Core/AI are unavailable.
+- [ ] Prediction is local, cancellable and measured.
+- [ ] Dictation streaming works on supported device profile.
+- [ ] Profanity and slang are not censored by the transcription pipeline.
+- [ ] User can clear learned vocabulary and disable personalization.
+- [ ] No raw typed content appears in logs or analytics.
