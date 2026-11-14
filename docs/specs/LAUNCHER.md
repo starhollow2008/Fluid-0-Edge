@@ -1,0 +1,90 @@
+# Fluid Launcher — System Specification
+
+**Design references:** Niagara Launcher's vertical, information-first navigation; Zephium Browser's restrained spatial organization; Apple's interaction and motion principles. These are references, not pixel-copy targets.
+
+## 1. Product intent
+
+Fluid Launcher is a fast, typography-led Android home experience. It minimizes navigation depth and favors a readable vertical app index over a traditional multi-page icon grid. The user should reach an installed app or common action quickly, one-handed where possible.
+
+## 2. Home surface
+
+Default composition:
+
+1. Large time and date block.
+2. Optional contextual strip (calendar, weather or user-pinned information; never required for launch).
+3. Favorites list with editable order.
+4. Alphabetical application index with fast letter navigation.
+5. Bottom search/command entry surface.
+
+The default must be visually restrained. Widgets and extra information are configurable and must not overwhelm the application list.
+
+## 3. Navigation
+
+- Vertical app list with fast alphabetical scrubber.
+- Search across installed apps, launcher actions and registered Fluid capabilities.
+- Optional Spaces (for example Personal, Work, Media, Communication) with independent favorites and filters.
+- User-configurable gestures and shortcuts.
+- App shortcuts and long-press actions.
+- Hidden-app controls and clear route back to all apps.
+
+Suggested defaults may include swipe-up for app index, swipe-down for notification shade only where the OS gesture does not already own it, and tap/long-press on the clock for clock/calendar. Conflicting system gestures must be configurable; Fluid must not assume it can intercept reserved navigation gestures.
+
+## 4. Search
+
+Search is deterministic-first and available without AI. Initial providers: installed apps, app shortcuts, launcher settings, Spaces and registered capability metadata. Later providers may include contacts, files, media and messages through owner-controlled APIs.
+
+Results must show category, source and available actions. Search ranking should be explainable and locally tunable. Semantic/AI search is optional and may enrich results but cannot delay basic name lookup.
+
+## 5. Customization
+
+- Favorites and ordering.
+- Font scale and text weight within accessibility limits.
+- Icon packs and icon size.
+- Wallpaper-derived/accent colors.
+- Light/dark/system themes.
+- List density and section spacing.
+- Spaces and per-space visibility.
+- Gesture assignment and haptic preference.
+
+Customization must not create inaccessible touch targets or unreadable contrast.
+
+## 6. Motion and gesture behavior
+
+- Touch-down feedback is immediate.
+- A dragged sheet/list element follows the finger 1:1 while tracking.
+- Preserve grab offset; do not snap an element to its center on pointer-down.
+- Track release velocity and seed the settling spring with it.
+- A user can interrupt/reverse an in-flight transition.
+- Use projected momentum to choose snap destinations for flick-driven surfaces.
+- Apply soft resistance at boundaries rather than hard stops.
+- Avoid bounce on button-triggered navigation; reserve slight overshoot for momentum-driven interactions.
+- Pair related movement, scaling, blur and opacity from a shared progress value.
+
+## 7. Performance targets (initial)
+
+- Home surface interactive promptly after process start; target cold-start display under 500 ms on the reference device.
+- Tap feedback begins on touch-down, not after navigation completes.
+- Search for installed apps target under 150 ms at p95 on reference hardware.
+- No model initialization or network request on the launcher's startup path.
+- Maintain target refresh rate (60/90/120 Hz depending on panel) under normal list and gesture workloads.
+
+These targets require profiling on physical devices and should be revisited with measured baselines.
+
+## 8. Android integration
+
+Implement the home activity and required launcher intent filters/role flow. Respect system status/navigation bars, display cutouts, window insets, task/back behavior and Android's gesture navigation ownership. Do not rely on Accessibility Service for ordinary launcher operations.
+
+## 9. Privacy
+
+App inventory is local. Contextual suggestions are opt-in and should avoid uploading installed-app inventory. Search providers must declare the data scopes they need. Hidden apps must not leak through suggestions when hidden-app policy says to exclude them.
+
+## 10. MVP acceptance criteria
+
+- [ ] Can request and hold the Android home role where eligible.
+- [ ] Displays installed applications in a stable alphabetical list.
+- [ ] Favorites are reorderable and persist across process restart.
+- [ ] Search returns installed apps without AI or network access.
+- [ ] Long-press exposes app actions without accidental launch.
+- [ ] App index and list remain usable at large system font sizes.
+- [ ] Gesture transitions are interruptible and tested on physical touch hardware.
+- [ ] Launcher remains functional while Fluid Core and Fluid AI are stopped.
