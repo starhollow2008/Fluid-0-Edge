@@ -104,3 +104,15 @@ See [roadmap.md](roadmap.md). The first implementation issue is [Issue #1 — Bu
 ## Status
 
 **Specification stage.** No Android application or runtime is implemented yet. Requirements marked *initial target* are proposed acceptance thresholds that must be validated on real devices.
+
+
+> [!IMPORTANT]
+> **AI-generated code and content:** Fluid may use AI agents during development. Generated code is not automatically trusted, reviewed, tested, or accepted. Every contribution—including AI-generated changes—must be reviewed by a responsible maintainer, meet the relevant specification and security requirements, and pass the applicable tests before merge. Agents must disclose generated work and validation limits in their completion report. See [AGENTS.md](AGENTS.md).
+
+## Project governance
+
+- [Contributing](CONTRIBUTING.md)
+- [Agent instructions](AGENTS.md)
+- [Security policy](SECURITY.md)
+- [Code of Conduct](CODE_OF_CONDUCT.md)
+- [License — Apache 2.0](LICENSE)
