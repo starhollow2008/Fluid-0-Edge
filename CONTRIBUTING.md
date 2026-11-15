@@ -28,4 +28,4 @@ Specifications describe intended behavior, not proof of implementation. Mark unv
 
 ## License
 
-The repository license will be selected before public distribution. Do not assume third-party model weights, native libraries, fonts or assets share the repository's eventual license.
+The repository is licensed under Apache License 2.0; see [`LICENSE`](LICENSE). This license applies to Fluid repository material unless a file or directory states otherwise. Third-party model weights, native libraries, fonts, datasets and other assets retain their own licenses and must be reviewed individually.
