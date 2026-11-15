@@ -1,0 +1,84 @@
+name: Android APK builds
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  detect-android-project:
+    name: Detect Android Gradle project
+    runs-on: ubuntu-latest
+    outputs:
+      has_gradle_wrapper: ${{ steps.detect.outputs.has_gradle_wrapper }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Detect root Gradle wrapper
+        id: detect
+        shell: bash
+        run: |
+          if [[ -f ./gradlew ]]; then
+            echo "has_gradle_wrapper=true" >> "$GITHUB_OUTPUT"
+            echo "Root Gradle wrapper found; Android build job will run."
+          else
+            echo "has_gradle_wrapper=false" >> "$GITHUB_OUTPUT"
+            echo "No root Gradle wrapper yet. Fluid is currently specification-first; APK build will activate when the Android project is added."
+          fi
+
+  build-apks:
+    name: Build Android APKs
+    needs: detect-android-project
+    if: needs.detect-android-project.outputs.has_gradle_wrapper == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x ./gradlew
+
+      - name: Build debug and release APK variants
+        run: ./gradlew --no-daemon --stacktrace assembleDebug assembleRelease
+
+      - name: Run debug unit tests
+        run: ./gradlew --no-daemon --stacktrace testDebugUnitTest
+
+      - name: Upload APK artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: fluid-apks-${{ github.sha }}
+          path: '**/build/outputs/apk/**/*.apk'
+          if-no-files-found: error
+          retention-days: 14
+
+  specification-only:
+    name: Specification-only repository check
+    needs: detect-android-project
+    if: needs.detect-android-project.outputs.has_gradle_wrapper != 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Explain skipped APK build
+        run: |
+          echo "No root Gradle wrapper exists yet."
+          echo "This is expected while Fluid remains specification-first."
+          echo "The Android APK job will automatically run once the Gradle project is committed."
