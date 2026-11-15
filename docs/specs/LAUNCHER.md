@@ -99,5 +99,6 @@ App inventory and source icons are processed locally. Contextual suggestions are
 - [ ] Generated dimensional icons preserve app identity and have original-icon fallback.
 - [ ] Icon extraction/rendering does not block launcher startup or scrolling.
 - [ ] No icon-pack installation, management or distribution feature exists.
+- [ ] No icon-pack installation, management or distribution feature exists.
 - [ ] Gesture transitions are interruptible and tested on physical touch hardware.
 - [ ] Launcher remains functional while Fluid Core and Fluid AI are stopped.
