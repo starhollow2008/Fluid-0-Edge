@@ -10,22 +10,24 @@ Fluid combines a Niagara-inspired information-first launcher, Apple-inspired phy
 
 1. **Coherent, not monolithic.** Applications ship independently but share design tokens, contracts, capabilities, and platform services.
 2. **Local-first intelligence.** Specialist models run on-device where practical. Cloud inference is an explicit, optional provider—not a hidden dependency.
-3. **Deterministic before generative.** Use ordinary code for predictable work such as QR decoding, app launching, file operations, and contact lookup. Invoke models only when interpretation or generation adds value.
-4. **Fast without AI.** Launcher, keyboard, capture, communication, and file operations remain usable if all models are absent or the AI runtime is stopped.
-5. **User agency and privacy.** Permissions are explicit, least-privilege, revocable, and enforced outside the model. Sensitive input is not silently uploaded or retained.
+3. **Deterministic before generative.** Use ordinary code for predictable work such as QR decoding, app launching, file operations, contact lookup and icon rendering. Invoke models only when interpretation or generation adds value.
+4. **Fast without AI.** Launcher, keyboard, capture, communication and file operations remain usable if all models are absent or the AI runtime is stopped.
+5. **User agency and privacy.** Permissions are explicit, least-privilege, revocable and enforced outside the model. Sensitive input is not silently uploaded or retained.
 6. **Physical interaction.** Touch follows the finger, motion is interruptible, and release velocity is handed into settling animations.
+7. **Generated identity, not icon packs.** Fluid derives height/depth maps from installed apps' existing 2D icons and renders dimensional variants from code-defined presets at runtime.
 
 ## Applications and systems
 
 | System | Responsibility | Specification |
 |---|---|---|
 | Fluid Core | Shared contracts, app registry, permissions, events, settings, context and service coordination | [CORE.md](docs/specs/CORE.md) |
-| Fluid Launcher | Home experience, app index, search, spaces, widgets and gestures | [LAUNCHER.md](docs/specs/LAUNCHER.md) |
+| Fluid Launcher | Home experience, app index, search, spaces, widgets, gestures and generated app icons | [LAUNCHER.md](docs/specs/LAUNCHER.md) |
 | Fluid AI | Model runtime, routing, sessions, memory, tools and lifecycle | [AI.md](docs/specs/AI.md) |
 | Fluid Keyboard | IME, prediction, personal lexicon, dictation and text tools | [KEYBOARD.md](docs/specs/KEYBOARD.md) |
 | Fluid Capture | Camera, gallery, QR/barcode and document scanning | [CAPTURE.md](docs/specs/CAPTURE.md) |
 | Fluid Connect | Contacts, dialer, calls, SMS/MMS and communication history | [CONNECT.md](docs/specs/CONNECT.md) |
 | Fluid Files | File manager, document viewer, sharing and storage tools | [FILES.md](docs/specs/FILES.md) |
+| Icon rendering | Derive per-app height/depth maps and render code-preset dimensional icons | [ICON-RENDERING.md](docs/specs/ICON-RENDERING.md) |
 | Design and motion | Typography, materials, gesture physics, accessibility and interaction QA | [DESIGN-MOTION.md](docs/specs/DESIGN-MOTION.md) |
 | Android integration | Roles, services, platform APIs, packaging and OS compatibility | [ANDROID-INTEGRATION.md](docs/specs/ANDROID-INTEGRATION.md) |
 | Security and privacy | Threat model, permission model, data lifecycle and AI safety boundaries | [SECURITY-PRIVACY.md](docs/specs/SECURITY-PRIVACY.md) |
@@ -65,6 +67,7 @@ Each installable application is a separate Android package. Shared Kotlin librar
 - llama.cpp / GGML as the initial GGUF inference backend, behind a replaceable inference interface.
 - Room / SQLite for app-owned structured data; DataStore for preferences.
 - Binder/AIDL for privileged or durable cross-app service contracts; explicit intents for user-visible navigation and system handoffs.
+- A dedicated icon-map and renderer pipeline using source app icons plus code-defined material/lighting presets; no icon-pack system.
 
 These are starting decisions, not permission to hardwire every system to one backend. See the individual specs for boundaries and open decisions.
 
@@ -74,10 +77,11 @@ These are starting decisions, not permission to hardwire every system to one bac
 core/                 Shared platform and service modules (implementation)
 ai/                   AI runtime modules (implementation)
 apps/                 Independent Android applications (implementation)
-shared/               Design system, motion, icons and common utilities
+shared/               Design system, motion, icon renderer and utilities
 contracts/            Versioned IPC and capability schemas
 docs/specs/           Product and technical specifications
-.github/              Issue and contribution templates
+roadmap.md            Canonical project roadmap
+.github/              Issue templates and CI workflows
 scripts/              Repository utility scripts
 ```
 
@@ -86,15 +90,16 @@ The current repository begins as a specification-first project. Implementation d
 ## Development order
 
 1. Fluid Core contracts, permission enforcement, app registry, event delivery and service lifecycle.
-2. Fluid Launcher MVP using the design system and platform launcher role.
-3. Fluid AI runtime foundation and an end-to-end local model vertical slice.
-4. Fluid Keyboard and the first practical ASR/prediction integrations.
-5. Fluid Capture.
-6. Fluid Connect.
-7. Fluid Files.
-8. Cross-application workflows, OEM compatibility and performance hardening.
+2. Android Gradle scaffolding and GitHub Actions APK build pipeline.
+3. Fluid Launcher MVP, including the generated icon rendering foundation.
+4. Fluid AI runtime foundation and an end-to-end local model vertical slice.
+5. Fluid Keyboard and the first practical ASR/prediction integrations.
+6. Fluid Capture.
+7. Fluid Connect.
+8. Fluid Files.
+9. Cross-application workflows, OEM compatibility and performance hardening.
 
-See [ROADMAP.md](docs/ROADMAP.md). The first implementation issue is [Issue #1 — Build Fluid Core](.github/ISSUE-1-build-core.md).
+See [roadmap.md](roadmap.md). The first implementation issue is [Issue #1 — Build Fluid Core](https://github.com/starhollow2008/Fluid/issues/1). The Android APK CI work is tracked in [Issue #2](https://github.com/starhollow2008/Fluid/issues/2).
 
 ## Status
 
