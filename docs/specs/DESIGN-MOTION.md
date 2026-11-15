@@ -67,7 +67,15 @@ Preserve grab offset. Do not snap an object to center on pointer-down. Use one s
 
 Enter and exit paths should be symmetrical. Menus and popovers should originate near their trigger. A surface dismissed by a swipe should leave along the axis that revealed it. Intermediate motion should communicate the destination rather than feel like an unrelated interpolation.
 
-## 8. Accessibility and platform adaptation
+## 8. Generated icon visual language
+
+Fluid does not ship icon packs. It transforms each app's own 2D icon into a coherent dimensional treatment using derived height/depth maps and code-defined rendering presets. The output should feel like the source icon gaining material, depth and lighting—not like a different logo.
+
+Preset design should be systematic: shared bevel, extrusion, light direction, shadow softness and material response. Preserve source identity and brand colors. Avoid excessive reflections, glow or depth that reduces small-size legibility. The same preset must render consistently across icons and devices, with graceful fallback to the original source.
+
+The detailed map derivation, cache key and renderer requirements are defined in [ICON-RENDERING.md](ICON-RENDERING.md).
+
+## 9. Accessibility and platform adaptation
 
 - Reduced motion: retain direct manipulation while down, but reduce release flings/bounce and use brief opacity/position settling.
 - Reduced transparency: increase surface opacity and remove or reduce blur.
@@ -78,15 +86,16 @@ Enter and exit paths should be symmetrical. Menus and popovers should originate 
 
 Web-specific CSS advice in the source inspiration must be translated into native Android equivalents; do not copy browser-only APIs into the Android app architecture.
 
-## 9. Performance requirements
+## 10. Performance requirements
 
 - Prefer transform/alpha/compositor-friendly properties.
 - Avoid per-pointer-move recomposition; use motion primitives or direct render-layer updates.
 - Avoid unbounded blur and overdraw.
 - Profile 60/90/120 Hz hardware separately.
 - Test on physical devices, including older hardware, rotation, keyboard-visible states and reduced-motion mode.
+- Generate icon maps and output variants asynchronously; cache by source fingerprint, preset ID and renderer version. Never decode/derive every installed icon on the main thread.
 
-## 10. Review checklist
+## 11. Review checklist
 
 - [ ] Press feedback begins on touch-down.
 - [ ] Dragged elements track touch 1:1.
@@ -96,4 +105,5 @@ Web-specific CSS advice in the source inspiration must be translated into native
 - [ ] Boundaries resist smoothly.
 - [ ] Reduced motion/transparency/contrast are supported.
 - [ ] Text scales without clipping.
+- [ ] Generated icons remain recognizable at launcher display sizes.
 - [ ] Real-device testing is recorded.
