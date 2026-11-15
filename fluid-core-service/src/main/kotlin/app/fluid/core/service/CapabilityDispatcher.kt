@@ -32,6 +32,11 @@ class SampleCapabilityDispatcher : CapabilityDispatcher {
         return when (request.capabilityId.value) {
             "fluid.sample.echo" -> CapabilityResult.Success(mapOf("echo" to text))
             "fluid.sample.reverse" -> CapabilityResult.Success(mapOf("reversed" to text.reversed()))
+            "fluid.sample.large" -> CapabilityResult.ContentUri(
+                uri = app.fluid.core.service.LargeContentHandoff.SAMPLE_URI,
+                mimeType = app.fluid.core.service.LargeContentHandoff.SAMPLE_MIME,
+                sizeBytes = app.fluid.core.service.LargeContentHandoff.SAMPLE_SIZE_BYTES,
+            )
             else -> failure("unknown capability", "capability.unknown")
         }
     }
@@ -43,4 +48,14 @@ class SampleCapabilityDispatcher : CapabilityDispatcher {
     companion object {
         const val MAX_INPUT_LENGTH = 4 * 1024
     }
+}
+
+/**
+ * Constants for the sample large-content handoff. The URI points at the sample provider's
+ * exported content provider; the bytes never cross the Binder transaction.
+ */
+object LargeContentHandoff {
+    const val SAMPLE_URI = "content://app.fluid.sample.provider.large/report.txt"
+    const val SAMPLE_MIME = "text/plain"
+    const val SAMPLE_SIZE_BYTES = 200 * 1024L
 }

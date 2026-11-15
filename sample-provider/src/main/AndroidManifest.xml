@@ -9,7 +9,14 @@
              Spec format: id|contract-versions|scopes|executionMode|label -->
         <meta-data
             android:name="app.fluid.core.CAPABILITIES"
-            android:value="fluid.sample.echo|1.0|sample.echo|local|Echo;fluid.sample.reverse|1.0|sample.reverse|local|Reverse" />
+            android:value="fluid.sample.echo|1.0|sample.echo|local|Echo;fluid.sample.reverse|1.0|sample.reverse|local|Reverse;fluid.sample.large|1.0|sample.large|local|Large content" />
+
+        <!-- Serves large content by URI; callers read bytes through the resolver, not Binder. -->
+        <provider
+            android:name=".LargeContentProvider"
+            android:authorities="app.fluid.sample.provider.large"
+            android:exported="true"
+            android:grantUriPermissions="true" />
 
         <meta-data
             android:name="app.fluid.core.FIRST_PARTY"

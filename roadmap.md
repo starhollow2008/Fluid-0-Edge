@@ -30,7 +30,7 @@ A deliberate design decision: Fluid will **not** create or distribute icon packs
 - [x] Implement bounded lifecycle-aware event delivery.
 - [x] Implement shared settings schema and migration strategy.
 - [x] Build separate sample provider and sample client.
-- [x] Test permission denial, contract mismatch, Core unavailability and process death/reconnect. *(81 unit tests green; on-device instrumented pass pending)*
+- [x] Test permission denial, contract mismatch, Core unavailability and process death/reconnect. *(84 unit tests + on-device emulator pass: docs/testing/0001)*
 
 **Exit condition:** separate Android packages can discover and invoke a permission-scoped capability through Core; denial is enforced by the service; clients recover from service death; CI passes.
 

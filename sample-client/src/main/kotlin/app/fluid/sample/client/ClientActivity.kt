@@ -84,6 +84,9 @@ class ClientActivity : ComponentActivity() {
                     Button(onClick = { invokeCapability("fluid.capture.qr.decode") }) {
                         Text("Invoke unregistered capability (expect typed failure)")
                     }
+                    Button(onClick = { invokeCapability("fluid.sample.large") }) {
+                        Text("Invoke large-content capability (URI handoff)")
+                    }
 
                     Text("Log:", style = MaterialTheme.typography.titleMedium)
                     logLines.forEach { line ->
@@ -105,7 +108,16 @@ class ClientActivity : ComponentActivity() {
             )
             when (result) {
                 is CapabilityResult.Success -> log("✓ ${result.data}")
-                is CapabilityResult.ContentUri -> log("✓ content: ${result.uri}")
+                is CapabilityResult.ContentUri -> {
+                    // Large-content path: read bytes through the resolver, not Binder.
+                    try {
+                        val bytes = contentResolver.openInputStream(android.net.Uri.parse(result.uri))
+                            ?.use { stream -> stream.readBytes() }?.size ?: 0
+                        log("✓ content ${result.mimeType}: $bytes bytes via URI (${result.sizeBytes} declared)")
+                    } catch (e: Exception) {
+                        log("✗ content read failed: ${e.javaClass.simpleName}")
+                    }
+                }
                 is CapabilityResult.Failure -> when (result.error.category) {
                     ErrorCategory.PERMISSION_DENIED ->
                         log("✗ denied: ${result.error.code} — request the scope from the user")

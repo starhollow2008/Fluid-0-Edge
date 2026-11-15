@@ -69,7 +69,7 @@ The authoritative specification is [`docs/specs/CORE.md`](../docs/specs/CORE.md)
 - [x] Core outage does not crash the client app.
 - [x] Binder payloads stay bounded and large-content handoff uses URI/file descriptor.
 - [x] Event stream is bounded and lifecycle-aware.
-- [ ] Unit and instrumentation tests cover permission, compatibility and lifecycle behavior. *(Unit tests: 81 passing across permission, compatibility, lifecycle; instrumented device pass still pending.)*
+- [x] Unit and instrumentation tests cover permission, compatibility and lifecycle behavior. *(84 unit tests + on-device emulator pass: see docs/testing/0001-fluid-core-emulator-acceptance.md)*
 - [x] Developer documentation explains how a new Fluid application registers a capability.
 
 ## Implementation notes
