@@ -39,16 +39,25 @@ Results must show category, source and available actions. Search ranking should 
 
 - Favorites and ordering.
 - Font scale and text weight within accessibility limits.
-- Icon packs and icon size.
+- Generated icon appearance: preset, depth, bevel, lighting and material intensity.
+- Original-icon fallback and per-app override.
 - Wallpaper-derived/accent colors.
 - Light/dark/system themes.
 - List density and section spacing.
 - Spaces and per-space visibility.
 - Gesture assignment and haptic preference.
 
-Customization must not create inaccessible touch targets or unreadable contrast.
+**Fluid does not implement or distribute icon packs.** It uses each installed app's current icon as source material, derives height/depth maps and renders a dimensional variant using built-in code presets. Users customize the rendering treatment, not install collections of replacement icon artwork.
 
-## 6. Motion and gesture behavior
+## 6. Generated app icons
+
+See [ICON-RENDERING.md](ICON-RENDERING.md) for the complete pipeline.
+
+The launcher obtains each app's icon from Android's package/activity metadata, normalizes it, derives reusable height and depth maps, then renders the result using code-defined presets. The source icon's recognizability, silhouette, principal colors and glyph must be preserved.
+
+The renderer is not a generative-image workflow and must not require Fluid AI or network access. Map extraction and rendering are deterministic local image-processing operations. The original icon remains available as a fallback.
+
+## 7. Motion and gesture behavior
 
 - Touch-down feedback is immediate.
 - A dragged sheet/list element follows the finger 1:1 while tracking.
@@ -60,25 +69,26 @@ Customization must not create inaccessible touch targets or unreadable contrast.
 - Avoid bounce on button-triggered navigation; reserve slight overshoot for momentum-driven interactions.
 - Pair related movement, scaling, blur and opacity from a shared progress value.
 
-## 7. Performance targets (initial)
+## 8. Performance targets (initial)
 
 - Home surface interactive promptly after process start; target cold-start display under 500 ms on the reference device.
 - Tap feedback begins on touch-down, not after navigation completes.
 - Search for installed apps target under 150 ms at p95 on reference hardware.
 - No model initialization or network request on the launcher's startup path.
+- Icon generation must not block first frame or scroll. Render visible icons incrementally and cache completed variants.
 - Maintain target refresh rate (60/90/120 Hz depending on panel) under normal list and gesture workloads.
 
 These targets require profiling on physical devices and should be revisited with measured baselines.
 
-## 8. Android integration
+## 9. Android integration
 
 Implement the home activity and required launcher intent filters/role flow. Respect system status/navigation bars, display cutouts, window insets, task/back behavior and Android's gesture navigation ownership. Do not rely on Accessibility Service for ordinary launcher operations.
 
-## 9. Privacy
+## 10. Privacy
 
-App inventory is local. Contextual suggestions are opt-in and should avoid uploading installed-app inventory. Search providers must declare the data scopes they need. Hidden apps must not leak through suggestions when hidden-app policy says to exclude them.
+App inventory and source icons are processed locally. Contextual suggestions are opt-in and should avoid uploading installed-app inventory. Search providers must declare the data scopes they need. Hidden apps must not leak through suggestions when hidden-app policy says to exclude them.
 
-## 10. MVP acceptance criteria
+## 11. MVP acceptance criteria
 
 - [ ] Can request and hold the Android home role where eligible.
 - [ ] Displays installed applications in a stable alphabetical list.
@@ -86,5 +96,8 @@ App inventory is local. Contextual suggestions are opt-in and should avoid uploa
 - [ ] Search returns installed apps without AI or network access.
 - [ ] Long-press exposes app actions without accidental launch.
 - [ ] App index and list remain usable at large system font sizes.
+- [ ] Generated dimensional icons preserve app identity and have original-icon fallback.
+- [ ] Icon extraction/rendering does not block launcher startup or scrolling.
+- [ ] No icon-pack installation, management or distribution feature exists.
 - [ ] Gesture transitions are interruptible and tested on physical touch hardware.
 - [ ] Launcher remains functional while Fluid Core and Fluid AI are stopped.
