@@ -31,16 +31,6 @@ models/
 *.pth
 *.bin
 
-# Local secrets and environment
-.env
-.env.*
-!.env.example
-secrets/
-*.jks
-*.keystore
-
-# OS/editor files
-.DS_Store
-Thumbs.db
-*.swp
-*.swo
+# Local reference material (screenshots, downloads, research assets)
+# Keep this directory local; commit only written specifications.
+ /refrences/
