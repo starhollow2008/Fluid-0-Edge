@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Fluid specifications
+    url: https://github.com/starhollow2008/Fluid/tree/main/docs/specs
+    about: Read the component specifications before proposing implementation changes.
+  - name: Security vulnerability reporting
+    url: https://github.com/starhollow2008/Fluid/blob/main/SECURITY.md
+    about: Do not disclose exploitable vulnerabilities in public issues.
