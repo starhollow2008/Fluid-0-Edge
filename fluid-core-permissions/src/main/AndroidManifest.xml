@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Declared so unit tests can exercise the granted-Android-permission path with the
+         test package itself; the library never enforces permissions on its own package. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+</manifest>

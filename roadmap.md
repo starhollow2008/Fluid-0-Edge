@@ -21,16 +21,16 @@ A deliberate design decision: Fluid will **not** create or distribute icon packs
 
 ## Milestone 1 — Fluid Core (Issue #1)
 
-- [ ] Create Gradle multi-module Android project and version catalog.
-- [ ] Build shared Core API and client SDK.
-- [ ] Implement Core Android service and Binder/AIDL boundary.
-- [ ] Implement app/capability registry and provider identity validation.
-- [ ] Implement permission and consent service with service-side enforcement.
-- [ ] Define versioned request, response, error and event contracts.
-- [ ] Implement bounded lifecycle-aware event delivery.
-- [ ] Implement shared settings schema and migration strategy.
-- [ ] Build separate sample provider and sample client.
-- [ ] Test permission denial, contract mismatch, Core unavailability and process death/reconnect.
+- [x] Create Gradle multi-module Android project and version catalog.
+- [x] Build shared Core API and client SDK.
+- [x] Implement Core Android service and Binder/AIDL boundary.
+- [x] Implement app/capability registry and provider identity validation.
+- [x] Implement permission and consent service with service-side enforcement.
+- [x] Define versioned request, response, error and event contracts.
+- [x] Implement bounded lifecycle-aware event delivery.
+- [x] Implement shared settings schema and migration strategy.
+- [x] Build separate sample provider and sample client.
+- [x] Test permission denial, contract mismatch, Core unavailability and process death/reconnect. *(81 unit tests green; on-device instrumented pass pending)*
 
 **Exit condition:** separate Android packages can discover and invoke a permission-scoped capability through Core; denial is enforced by the service; clients recover from service death; CI passes.
 

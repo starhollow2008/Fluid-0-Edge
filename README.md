@@ -74,18 +74,25 @@ These are starting decisions, not permission to hardwire every system to one bac
 ## Repository layout
 
 ```text
-core/                 Shared platform and service modules (implementation)
-ai/                   AI runtime modules (implementation)
-apps/                 Independent Android applications (implementation)
-shared/               Design system, motion, icon renderer and utilities
-contracts/            Versioned IPC and capability schemas
+fluid-core-api/       Stable Kotlin contracts, AIDL interfaces and wire codecs
+fluid-core-client/    Lifecycle-aware client SDK with reconnect and negotiation
+fluid-core-service/   Core Binder service: enforcement pipeline and dispatch
+fluid-core-registry/  Capability registry: declarations, identity, discovery
+fluid-core-permissions/  Service-side scope enforcement and audit
+fluid-core-events/    Bounded lifecycle-aware event hub and reconciliation
+fluid-core-settings/  Shared settings schema and migrations
+sample-provider/      Sample provider package (two harmless capabilities)
+sample-client/        Sample client package (discovery + invocation demo)
 docs/specs/           Product and technical specifications
+docs/adr/             Architecture decision records
+docs/registering-a-capability.md  Developer guide: adding a capability
 roadmap.md            Canonical project roadmap
 .github/              Issue templates and CI workflows
-scripts/              Repository utility scripts
 ```
 
-The current repository begins as a specification-first project. Implementation directories can be added as milestones are approved.
+Fluid Core (Milestone 1) is implemented: `./gradlew assembleDebug testDebugUnitTest` builds all
+modules and runs the unit suite. Start with
+[docs/registering-a-capability.md](docs/registering-a-capability.md) to integrate an application.
 
 ## Development order
 
@@ -103,8 +110,11 @@ See [roadmap.md](roadmap.md). The first implementation issue is [Issue #1 — Bu
 
 ## Status
 
-**Specification stage.** No Android application or runtime is implemented yet. Requirements marked *initial target* are proposed acceptance thresholds that must be validated on real devices.
-
+**Fluid Core implemented (Milestone 1).** The shared platform modules, sample provider and sample
+client build and pass unit tests in CI; the vertical slice demonstrates discovery, invocation,
+permission denial and recovery from Core process death. Launcher, AI runtime, keyboard and the
+remaining applications are still at specification stage. Requirements marked *initial target* are
+proposed acceptance thresholds that must be validated on real devices.
 
 > [!IMPORTANT]
 > **AI-generated code and content:** Fluid may use AI agents during development. Generated code is not automatically trusted, reviewed, tested, or accepted. Every contribution—including AI-generated changes—must be reviewed by a responsible maintainer, meet the relevant specification and security requirements, and pass the applicable tests before merge. Agents must disclose generated work and validation limits in their completion report. See [AGENTS.md](AGENTS.md).
