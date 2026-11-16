@@ -6,12 +6,14 @@ import android.hardware.camera2.CameraCharacteristics
 import androidx.camera.camera2.interop.Camera2CameraInfo
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.CameraState
 import androidx.camera.core.CameraUnavailableException
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.Observer
 
 enum class CameraPreviewPhase {
     LOADING,
@@ -48,6 +50,8 @@ internal class CameraPreviewController(
 
     private var provider: ProcessCameraProvider? = null
     private var previewUseCase: Preview? = null
+    private var observedCameraInfo: androidx.camera.core.CameraInfo? = null
+    private var cameraStateObserver: Observer<CameraState>? = null
 
     fun bind(preferredCameraId: String?) {
         emit(
@@ -139,28 +143,63 @@ internal class CameraPreviewController(
                     previewUseCase = preview
                     emit(
                         CameraPreviewUiState(
-                            phase = CameraPreviewPhase.READY,
-                            message = "Live camera preview",
+                            phase = CameraPreviewPhase.LOADING,
+                            message = "Waiting for camera preview to open…",
                             cameras = capabilities,
                             selectedCameraId = selected.cameraId,
                         ),
                     )
 
-                    // CameraX reports runtime interruption/disconnection through CameraState.
-                    // This observer is tied to the same Activity lifecycle as the use case.
-                    camera.cameraInfo.cameraState.observe(lifecycleOwner) { state ->
-                        val cameraError = state.error ?: return@observe
-                        if (!released) {
+                    // CameraX reports opening, recovery, interruption and physical removal
+                    // through CameraState. Mark READY only after the camera reaches OPEN.
+                    val info = camera.cameraInfo
+                    val observer = Observer<CameraState> { state ->
+                        if (released) return@Observer
+                        val cameraError = state.error
+                        if (cameraError != null) {
                             emit(
                                 CameraPreviewUiState(
                                     phase = CameraPreviewPhase.UNAVAILABLE,
-                                    message = "Camera interrupted: ${cameraError.cause?.message ?: cameraError.code.toString()}",
+                                    message = "Camera interrupted (code ${cameraError.code}): " +
+                                        (cameraError.cause?.message ?: "camera unavailable"),
                                     cameras = capabilities,
                                     selectedCameraId = selected.cameraId,
                                 ),
                             )
+                        } else {
+                            when (state.type) {
+                                CameraState.Type.OPEN -> emit(
+                                    CameraPreviewUiState(
+                                        phase = CameraPreviewPhase.READY,
+                                        message = "Live camera preview",
+                                        cameras = capabilities,
+                                        selectedCameraId = selected.cameraId,
+                                    ),
+                                )
+                                CameraState.Type.OPENING,
+                                CameraState.Type.PENDING_OPEN -> emit(
+                                    CameraPreviewUiState(
+                                        phase = CameraPreviewPhase.LOADING,
+                                        message = "Opening camera…",
+                                        cameras = capabilities,
+                                        selectedCameraId = selected.cameraId,
+                                    ),
+                                )
+                                CameraState.Type.CLOSING,
+                                CameraState.Type.CLOSED -> emit(
+                                    CameraPreviewUiState(
+                                        phase = CameraPreviewPhase.LOADING,
+                                        message = "Waiting for camera…",
+                                        cameras = capabilities,
+                                        selectedCameraId = selected.cameraId,
+                                    ),
+                                )
+                            }
                         }
                     }
+                    observedCameraInfo = info
+                    cameraStateObserver = observer
+                    info.cameraState.observe(lifecycleOwner, observer)
                 } catch (error: Exception) {
                     emitError("Camera service is unavailable", error)
                 }
@@ -171,6 +210,14 @@ internal class CameraPreviewController(
 
     fun release() {
         released = true
+        val currentInfo = observedCameraInfo
+        val currentObserver = cameraStateObserver
+        observedCameraInfo = null
+        cameraStateObserver = null
+        if (currentInfo != null && currentObserver != null) {
+            currentInfo.cameraState.removeObserver(currentObserver)
+        }
+
         val currentProvider = provider
         val currentPreview = previewUseCase
         previewUseCase = null
