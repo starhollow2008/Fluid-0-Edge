@@ -139,6 +139,16 @@ Map extraction and rendering must not block the launcher's first frame, scrollin
 
 Do not generate every possible size/preset at installation time. Generate the variants actually requested by the active launcher configuration.
 
+### 7.1 Launcher runtime integration
+
+The launcher requests icons from the rows currently composed by its lazy list; off-screen apps are not eagerly rasterized. Favorites are listed before the alphabetical index and receive the higher-priority source-load queue class. The source loader uses a bounded two-worker pool, and repeated requests for the same component/package revision share one normalized source load. The dimensional map/render caches continue to deduplicate work by their complete cache keys.
+
+The row's placeholder initial remains visible while Android's activity icon is fetched and normalized off the main thread. As soon as the normalized source bitmap is ready, it is published to the row; dimensional rendering then replaces it asynchronously, or the original bitmap remains as the safe fallback. A row leaving composition cancels its subscription. Shared rendering continues only while at least one row remains subscribed.
+
+The normalized-source cache is bounded to 4 MiB; the map and raster caches use their independently bounded LRU capacities (8 MiB and 24 MiB by default). Source cache identity includes component ID, requested size and the package's `lastUpdateTime`; that version is also incorporated into the map/raster fingerprint. Preset, map-algorithm, renderer and output-size versions remain part of downstream cache identity. An app update therefore produces a cache miss rather than reusing an earlier package revision; obsolete entries age out under the byte-bounded LRU.
+
+The launcher integration is covered by Robolectric tests for off-main source loading, duplicate-source sharing, source-version invalidation and cancellation. These are correctness tests, not device-performance measurements. Physical-device launch/frame-time, scroll jank, peak temporary memory and cache-hit measurements have **not** yet been recorded; do not treat the performance acceptance criteria as complete until they are captured on the target Android devices.
+
 ## 8. User controls
 
 Launcher settings should expose:
