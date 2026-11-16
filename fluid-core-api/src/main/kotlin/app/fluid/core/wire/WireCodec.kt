@@ -301,7 +301,7 @@ object WireCodec {
     private inline fun checked(block: () -> String): String =
         try {
             val raw = block()
-            require(raw.length <= app.fluid.core.PayloadLimits.MAX_BINDER_PAYLOAD_BYTES) {
+            require(raw.toByteArray(Charsets.UTF_8).size <= app.fluid.core.PayloadLimits.MAX_BINDER_PAYLOAD_BYTES) {
                 "Wire payload exceeds Binder bound"
             }
             raw
