@@ -72,8 +72,8 @@ internal class SharedPreferencesLauncherCustomizationStore(context: Context) :
             val item = JSONObject()
                 .put("id", space.id)
                 .put("name", name)
-                .put("apps", JSONArray(space.includedAppIds.distinct()))
-                .put("favorites", JSONArray(space.favoriteIds.distinct()))
+                .put("apps", JSONArray(space.includedAppIds.distinct()).toString())
+                .put("favorites", JSONArray(space.favoriteIds.distinct()).toString())
             array.put(item)
         }
         preferences.edit().putString(KEY_SPACES, array.toString()).apply()
