@@ -54,3 +54,23 @@ internal class ProviderTrustPolicy(
         }
     }
 }
+
+/**
+ * Third-party provider identity is pinned at explicit user enablement and read back on every
+ * registry refresh. It must never fall back to the currently installed certificate, because
+ * doing so would silently trust a replacement package after an update or reinstall.
+ */
+internal object ThirdPartyProviderPinPolicy {
+    private val fingerprintPattern = Regex("^[0-9a-f]{64}$")
+
+    fun expectedFingerprint(
+        packageName: String,
+        enabledPackages: Set<String>,
+        persistedPins: Map<String, String>,
+    ): String? {
+        if (packageName !in enabledPackages) return null
+        return persistedPins[packageName]
+            ?.lowercase()
+            ?.takeIf(fingerprintPattern::matches)
+    }
+}
