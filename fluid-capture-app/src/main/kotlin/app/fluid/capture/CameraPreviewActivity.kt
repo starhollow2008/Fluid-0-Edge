@@ -84,7 +84,7 @@ private fun CameraPreviewScreen() {
                 message = if (hasCameraPermission) {
                     "Preparing camera…"
                 } else {
-                    "Camera permission is required for live preview.",
+                    "Camera permission is required for live preview."
                 },
             ),
         )
