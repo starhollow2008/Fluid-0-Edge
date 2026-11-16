@@ -192,7 +192,7 @@ class IconRenderCache(
         transform: () -> Bitmap?,
     ) {
         val generated = try {
-            transform().takeUnless { it.isRecycled }
+            transform()?.takeUnless { it.isRecycled }
         } catch (_: InterruptedException) {
             Thread.currentThread().interrupt()
             null
