@@ -10,6 +10,7 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,6 +37,7 @@ class LauncherActivity : ComponentActivity() {
     private var loadingApps by mutableStateOf(true)
 
     private lateinit var favoriteStore: FavoriteStore
+    private lateinit var iconLoader: LauncherIconLoader
     private var inventoryRefreshJob: Job? = null
 
     private val homeRoleRequest =
@@ -51,6 +53,7 @@ class LauncherActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         favoriteStore = SharedPreferencesFavoriteStore(applicationContext)
+        iconLoader = LauncherIconLoader(packageManager, ContextCompat.getMainExecutor(this))
 
         androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = android.graphics.Color.TRANSPARENT
@@ -73,6 +76,7 @@ class LauncherActivity : ComponentActivity() {
                         favoriteIds = favoriteIds,
                         query = searchQuery,
                         loading = loadingApps,
+                        iconLoader = iconLoader,
                         onQueryChanged = { searchQuery = it },
                         onOpenHomeRole = ::requestHomeRole,
                         onOpenHomeSettings = ::openHomeSettings,
@@ -94,6 +98,7 @@ class LauncherActivity : ComponentActivity() {
 
     override fun onDestroy() {
         inventoryRefreshJob?.cancel()
+        iconLoader.close()
         super.onDestroy()
     }
 
