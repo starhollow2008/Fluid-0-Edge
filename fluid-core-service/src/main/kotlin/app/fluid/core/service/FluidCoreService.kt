@@ -417,5 +417,9 @@ class FluidCoreService : Service() {
 
         /** UID threshold below which packages are considered platform/first-party. */
         const val FIRST_PARTY_UID_THRESHOLD = 10_000
+
+        private const val MAX_EVENT_TYPE_LENGTH = 128
+        private const val MAX_EVENT_SCOPE_LIST_LENGTH = 8 * 1024
+        private val EVENT_TYPE_PATTERN = Regex("""[a-z]+(\\.[a-z_.]+)+""")
     }
 }
