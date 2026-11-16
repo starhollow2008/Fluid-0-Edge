@@ -1,7 +1,6 @@
 package app.fluid.launcher
 
 import android.content.ComponentName
-import android.content.Context
 import android.content.pm.LauncherApps
 import android.content.pm.ShortcutInfo
 import android.os.UserHandle
