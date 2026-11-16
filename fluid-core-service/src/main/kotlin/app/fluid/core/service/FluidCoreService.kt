@@ -154,6 +154,13 @@ class FluidCoreService : Service() {
                 return encodeFailure(FluidError(ErrorCategory.BAD_REQUEST, "Malformed request payload", "request.malformed"))
             }
 
+            // The Binder method's capability ID is the authorization target. The
+            // serialized request must not be able to substitute a different dispatcher ID
+            // after the service has checked the original descriptor's scopes.
+            CapabilityInvocationGuard.mismatchError(id, request)?.let { error ->
+                return encodeFailure(error)
+            }
+
             // 6. Dispatch. Local fast path only; long work would return a job envelope.
             val result = try {
                 dispatcher.dispatch(status.descriptor, request)
