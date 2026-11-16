@@ -88,6 +88,9 @@ fluid-core-settings/  Shared settings schema and migrations
 fluid-ai-catalog/    Versioned model metadata and verified artifact intake
 fluid-launcher-app/  Independent HOME/launcher Android application
 fluid-keyboard-app/  Native InputMethodService and editor integration shell
+fluid-ai-catalog/    Versioned model metadata and verified artifact intake
+fluid-launcher-app/  Independent HOME/launcher Android application
+fluid-keyboard-app/  Native InputMethodService and editor integration shell
 sample-provider/      Sample provider package (two harmless capabilities)
 sample-client/        Sample client package (discovery + invocation demo)
 docs/specs/           Product and technical specifications
@@ -147,9 +150,10 @@ See [roadmap.md](roadmap.md). The first implementation issue is [Issue #1 — Bu
 
 **Fluid Core implemented (Milestone 1).** The shared platform modules, sample provider and sample
 client build and pass unit tests in CI; the vertical slice demonstrates discovery, invocation,
-permission denial and recovery from Core process death. Launcher, AI runtime, keyboard and the
-remaining applications are still at specification stage. Requirements marked *initial target* are
-proposed acceptance thresholds that must be validated on real devices.
+permission denial and recovery from Core process death. Launcher has an initial HOME app shell; the
+AI catalog has versioned manifest and verified-intake foundations; Keyboard is implementing its
+native IME shell. These are not claims that the full consumer applications are complete. Requirements
+marked *initial target* are proposed acceptance thresholds that must be validated on real devices.
 
 > [!IMPORTANT]
 > **AI-generated code and content:** Fluid may use AI agents during development. Generated code is not automatically trusted, reviewed, tested, or accepted. Every contribution—including AI-generated changes—must be reviewed by a responsible maintainer, meet the relevant specification and security requirements, and pass the applicable tests before merge. Agents must disclose generated work and validation limits in their completion report. See [AGENTS.md](AGENTS.md).
