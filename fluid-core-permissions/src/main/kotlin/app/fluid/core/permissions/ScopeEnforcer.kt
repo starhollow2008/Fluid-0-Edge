@@ -25,6 +25,13 @@ class ScopeEnforcer(
     private val context: Context,
     private val verifier: CallerIdentityVerifier,
     private val store: PermissionStore,
+    /**
+     * Injectable only to make OS permission revocation deterministic in tests. Production
+     * always re-queries PackageManager for every invocation.
+     */
+    private val androidPermissionChecker: (permission: String, packageName: String) -> Boolean = { permission, packageName ->
+        context.packageManager.checkPermission(permission, packageName) == PackageManager.PERMISSION_GRANTED
+    },
 ) {
 
     /**
@@ -94,8 +101,7 @@ class ScopeEnforcer(
         val androidPermission = store.androidPermissionFor(scope)
         if (androidPermission != null && !identity.isSelf) {
             val granted = try {
-                context.packageManager.checkPermission(androidPermission, identity.packageName) ==
-                    PackageManager.PERMISSION_GRANTED
+                androidPermissionChecker(androidPermission, identity.packageName)
             } catch (e: Exception) {
                 false // Unknown package: fail closed.
             }
