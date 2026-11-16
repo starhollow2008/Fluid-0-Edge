@@ -106,6 +106,129 @@ object ModelManifestCodec {
         return json.encodeToString(manifest)
     }
 
+    private fun rejectUnknownFields(root: JsonObject, schemaVersion: Int) {
+        val rootFields = if (schemaVersion == 1) {
+            setOf(
+                "schemaVersion", "id", "revision", "sourceRepository", "licenseSpdxId",
+                "modalities", "tasks", "artifactFileName", "artifactFormat", "artifactSha256",
+                "artifactSizeBytes", "quantization", "backend", "maxContextTokens",
+                "maxInputTokens", "maxOutputTokens", "weightsBytes", "kvCacheBytesPerToken",
+                "runtimeOverheadBytes", "requiredHeadroomBytes", "estimatedPeakBytes",
+                "requiredDeviceFeatures",
+            )
+        } else {
+            setOf(
+                "schemaVersion", "id", "source", "license", "modalities", "tasks", "artifacts",
+                "backends", "context", "memory", "requiredDeviceFeatures",
+            )
+        }
+        ensureKnownKeys(root, "$", rootFields)
+        if (schemaVersion == 1) return
+
+        ensureKnownKeys(
+            root["source"], "$.source",
+            setOf("provider", "repository", "revision", "modelCardUrl"),
+        )
+        ensureKnownKeys(root["license"], "$.license", setOf("spdxId", "url"))
+        ensureKnownKeys(
+            root["context"], "$.context",
+            setOf("maxContextTokens", "maxInputTokens", "maxOutputTokens"),
+        )
+        ensureKnownKeys(
+            root["memory"], "$.memory",
+            setOf(
+                "weightsBytes", "kvCacheBytesPerToken", "runtimeOverheadBytes",
+                "requiredHeadroomBytes", "estimatedPeakBytes",
+            ),
+        )
+        (root["artifacts"] as? JsonArray)?.forEachIndexed { index, artifact ->
+            ensureKnownKeys(
+                artifact, "$.artifacts[$index]",
+                setOf("fileName", "kind", "format", "sha256", "sizeBytes", "quantization"),
+            )
+        }
+    }
+
+    private fun ensureKnownKeys(element: JsonElement?, path: String, allowed: Set<String>) {
+        val value = element as? JsonObject ?: return
+        val unknown = value.keys.firstOrNull { it !in allowed } ?: return
+        throw UnsupportedManifestFieldException(path, unknown)
+    }
+
+    private fun rejectUnknownEnumValues(root: JsonObject, schemaVersion: Int) {
+        if (schemaVersion == 1) {
+            ensureEnum(root, "artifactFormat", "$", setOf("GGUF", "SAFETENSORS", "ONNX", "TFLITE", "OTHER"))
+            ensureEnum(root, "backend", "$", setOf("LLAMA_CPP", "ONNX_RUNTIME", "TFLITE", "MEDIAPIPE", "OTHER"))
+            ensureEnumArray(root, "modalities", "$.modalities", setOf("TEXT", "IMAGE", "AUDIO", "VIDEO"))
+            ensureEnumArray(
+                root, "tasks", "$.tasks",
+                setOf(
+                    "TEXT_GENERATION", "EMBEDDINGS", "AUTOMATIC_SPEECH_RECOGNITION",
+                    "TEXT_TO_SPEECH", "IMAGE_GENERATION", "VISION", "OCR",
+                ),
+            )
+            ensureEnumArray(
+                root, "requiredDeviceFeatures", "$.requiredDeviceFeatures",
+                setOf("CPU", "ARM64", "VULKAN", "NNAPI", "GPU", "NPU"),
+            )
+            return
+        }
+
+        ensureEnum(
+            root["source"] as? JsonObject, "provider", "$.source",
+            setOf("HUGGING_FACE", "LOCAL_IMPORT", "LEGACY_CATALOG"),
+        )
+        ensureEnumArray(root, "modalities", "$.modalities", setOf("TEXT", "IMAGE", "AUDIO", "VIDEO"))
+        ensureEnumArray(
+            root, "tasks", "$.tasks",
+            setOf(
+                "TEXT_GENERATION", "EMBEDDINGS", "AUTOMATIC_SPEECH_RECOGNITION",
+                "TEXT_TO_SPEECH", "IMAGE_GENERATION", "VISION", "OCR",
+            ),
+        )
+        ensureEnumArray(
+            root, "backends", "$.backends",
+            setOf("LLAMA_CPP", "ONNX_RUNTIME", "TFLITE", "MEDIAPIPE", "OTHER"),
+        )
+        ensureEnumArray(
+            root, "requiredDeviceFeatures", "$.requiredDeviceFeatures",
+            setOf("CPU", "ARM64", "VULKAN", "NNAPI", "GPU", "NPU"),
+        )
+        (root["artifacts"] as? JsonArray)?.forEachIndexed { index, element ->
+            val artifact = element as? JsonObject ?: return@forEachIndexed
+            ensureEnum(
+                artifact, "kind", "$.artifacts[$index]",
+                setOf("WEIGHTS", "TOKENIZER", "PROCESSOR", "AUXILIARY"),
+            )
+            ensureEnum(
+                artifact, "format", "$.artifacts[$index]",
+                setOf("GGUF", "SAFETENSORS", "ONNX", "TFLITE", "OTHER"),
+            )
+        }
+    }
+
+    private fun ensureEnum(
+        objectValue: JsonObject?,
+        field: String,
+        prefix: String,
+        allowed: Set<String>,
+    ) {
+        val raw = (objectValue?.get(field) as? JsonPrimitive)?.contentOrNull ?: return
+        if (raw !in allowed) throw UnsupportedManifestValueException("$prefix.$field", raw)
+    }
+
+    private fun ensureEnumArray(
+        root: JsonObject,
+        field: String,
+        path: String,
+        allowed: Set<String>,
+    ) {
+        (root[field] as? JsonArray)?.forEachIndexed { index, item ->
+            val raw = (item as? JsonPrimitive)?.contentOrNull ?: return@forEachIndexed
+            if (raw !in allowed) throw UnsupportedManifestValueException("$path[$index]", raw)
+        }
+    }
+
     /**
      * Migrate the first catalog format to the current schema without dropping its verified
      * digest, size, task, backend, quantization, context or memory information.
