@@ -64,6 +64,15 @@ Local inference is default when available. No silent remote fallback. Before sen
 
 Record exact model source, revision/hash, license, quantization and adapter. Verify downloaded artifact hashes. Do not execute arbitrary code bundled with a model. Separate model data from executable native libraries. Keep third-party license notices.
 
+### Model intake enforcement details
+
+- Remote model intake is pinned to an immutable provider revision and verifies upstream repository ID, license, task declarations, artifact name and byte size before transfer.
+- HTTPS redirects remain HTTPS-only and bounded; the initial adapter has no credential support and must not place secrets in URLs or logs.
+- Downloads and explicit local imports stream into a staging file, enforce storage and byte bounds, and verify the final SHA-256 before atomic publication.
+- Partial, cancelled, interrupted, oversized or hash-mismatched files are never returned as usable model artifacts. An existing artifact is re-hashed before reuse.
+- Local import requires an explicit user-selected stream and `LOCAL_IMPORT` provenance. The importer does not scan shared storage or infer trust from a filename.
+- The application supplies an app-private storage root. Artifact path components are normalized and checked for symlinks before any write; partial/final files are opened without following links. Model artifacts are data and are not executable code; successful intake does not load a backend or authorize tool calls.
+
 ## 10. Diagnostics
 
 Collect performance metrics without prompt content, transcripts, contact details, filenames or images. Sensitive fields are redacted. Provide a user-accessible diagnostics export and explain what it contains.
