@@ -1,9 +1,7 @@
 package app.fluid.icons
 
 import android.graphics.Bitmap
-import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Paint
 import java.security.MessageDigest
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executor
@@ -96,12 +94,17 @@ class DimensionalIconPipelineTest {
 
     private fun sourceIcon(): Bitmap =
         Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888).apply {
-            eraseColor(Color.TRANSPARENT)
-            Canvas(this).drawCircle(
-                48f,
-                48f,
-                32f,
-                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(40, 125, 220) },
-            )
+            val pixels = IntArray(96 * 96) { index ->
+                val x = index % 96
+                val y = index / 96
+                val dx = x - 48f
+                val dy = y - 48f
+                if (dx * dx + dy * dy <= 32f * 32f) {
+                    Color.rgb(40, 125, 220)
+                } else {
+                    Color.TRANSPARENT
+                }
+            }
+            setPixels(pixels, 0, 96, 0, 0, 96, 96)
         }
 }
