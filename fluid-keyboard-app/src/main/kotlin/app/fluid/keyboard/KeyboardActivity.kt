@@ -20,7 +20,7 @@ import androidx.core.content.getSystemService
  * The activity never stores, logs or exports typed content.
  */
 class KeyboardActivity : ComponentActivity() {
-    private lateinit var status: TextView
+    internal lateinit var status: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
