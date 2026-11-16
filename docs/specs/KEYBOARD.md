@@ -17,6 +17,16 @@ A major product requirement is faithful transcription: the speech pipeline must 
 - **AI bridge:** explicit contextual rewrite/translate/summarize actions routed through Fluid AI.
 - **Privacy gate:** suppress learning and contextual extraction in password and sensitive fields.
 
+### 2.1 Initial native IME shell
+
+The first installable keyboard package is `app.fluid.keyboard`. Its manifest declares an exported `InputMethodService` protected by `android.permission.BIND_INPUT_METHOD` and a standard `android.view.im` metadata resource with English (US) and Spanish subtypes. A normal app activity links to Android's keyboard settings and picker and provides local test editors.
+
+The initial service supplies a small QWERTY surface and an editor connection for composing/committing characters, deleting the current composing text or previous Unicode code point, moving the cursor, selecting all text and invoking editor actions such as Search/Done/Next. The editor's IME action determines the action-key label. The IME uses no Core or AI dependency for typing and does not read surrounding text, access the clipboard, persist text, log keystrokes or collect vocabulary.
+
+Password, visible-password, web-password and numeric-password input types are detected from `EditorInfo.inputType`. The `IME_FLAG_NO_PERSONALIZED_LEARNING` flag is also honored. The service shows a private-input state and does not perform any learning or contextual extraction. This is a privacy gate in the shell, not yet a complete personalization/AI subsystem.
+
+This is only the service and editor-contract foundation. It does not claim a complete keyboard UX, physical-device default-IME certification, multilingual layout engine, prediction/correction, personal lexicon, dictation or AI writing toolbar. These remain separate implementation deliverables and release gates.
+
 ## 3. Typing behavior
 
 - Render key feedback immediately on touch-down.
