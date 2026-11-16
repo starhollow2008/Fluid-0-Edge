@@ -342,9 +342,11 @@ data class CancellationResult(
 data class BackendShutdownResult(
     val unloadedModels: Int,
     val cancelledRequests: Int,
+    val cancelledLoads: Int = 0,
 ) {
     init {
         require(unloadedModels >= 0)
         require(cancelledRequests >= 0)
+        require(cancelledLoads >= 0)
     }
 }
