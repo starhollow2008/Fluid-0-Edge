@@ -106,7 +106,7 @@ class IconRenderCache(
         key: IconRenderCacheKey,
         original: Bitmap,
         callbackExecutor: Executor,
-        transform: () -> Bitmap,
+        transform: () -> Bitmap?,
         onComplete: (IconRenderOutput) -> Unit,
     ): IconRenderRequest {
         require(!original.isRecycled) { "The original icon bitmap has been recycled." }
@@ -189,7 +189,7 @@ class IconRenderCache(
         key: IconRenderCacheKey,
         task: PendingTask,
         original: Bitmap,
-        transform: () -> Bitmap,
+        transform: () -> Bitmap?,
     ) {
         val generated = try {
             transform().takeUnless { it.isRecycled }
