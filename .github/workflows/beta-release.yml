@@ -1,0 +1,131 @@
+name: Fluid beta release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "SemVer prerelease version (without the v prefix)"
+        required: true
+        default: "0.0.0-beta.1"
+        type: string
+  push:
+    tags:
+      - "v*.*.*-beta.*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fluid-beta-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  beta-release:
+    name: Build, verify and publish beta
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Resolve and validate beta tag
+        id: version
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+          REF_NAME: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            [[ "$INPUT_VERSION" =~ ^0\.0\.0-beta\.[1-9][0-9]*$ ]] || {
+              echo "Initial beta track expects 0.0.0-beta.N (for example 0.0.0-beta.1)." >&2
+              exit 1
+            }
+            tag="v$INPUT_VERSION"
+            if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null 2>&1; then
+              echo "Tag $tag already exists; choose the next beta number." >&2
+              exit 1
+            fi
+          else
+            tag="$REF_NAME"
+            [[ "$tag" =~ ^v0\.0\.0-beta\.[1-9][0-9]*$ ]] || {
+              echo "Unsupported beta tag: $tag" >&2
+              exit 1
+            }
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up JDK
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x ./gradlew
+
+      - name: Build debug and release variants
+        run: ./gradlew --no-daemon --stacktrace assembleDebug assembleRelease
+
+      - name: Run debug and release unit tests
+        run: ./gradlew --no-daemon --stacktrace testDebugUnitTest testReleaseUnitTest
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Emulator UI smoke tests and screenshot gallery
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: python3 scripts/ci/capture_ui_gallery.py
+
+      - name: Prepare beta release assets
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          find fluid-core-app sample-provider sample-client -path '*/build/outputs/apk/*/*.apk' -type f -print -exec cp '{}' dist/ \;
+          test "$(find dist -maxdepth 1 -name '*.apk' | wc -l)" -eq 6
+          zip -qr "dist/fluid-ui-gallery-${{ steps.version.outputs.tag }}.zip" artifacts/ui-gallery
+          mkdir -p dist/test-results
+          find . -path '*/build/test-results/**/*.xml' -type f -exec cp --parents '{}' dist/test-results/ \;
+          zip -qr "dist/fluid-test-results-${{ steps.version.outputs.tag }}.zip" dist/test-results
+          cp docs/releases/BETA.md "dist/RELEASE-NOTES.md"
+
+      - name: Upload release-preparation evidence
+        uses: actions/upload-artifact@v7
+        with:
+          name: fluid-beta-${{ steps.version.outputs.tag }}-${{ github.sha }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish GitHub prerelease and create tag if dispatched
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: "Fluid ${{ steps.version.outputs.version }} — Foundation Preview"
+          body_path: docs/releases/BETA.md
+          prerelease: true
+          draft: false
+          make_latest: false
+          files: |
+            dist/*.apk
+            dist/*.zip
