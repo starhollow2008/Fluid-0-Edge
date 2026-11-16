@@ -269,8 +269,25 @@ class FluidCoreService : Service() {
             debugFingerprintProvider = ::installedSigningFingerprint,
         )
 
-        override fun expectedFingerprint(packageName: String): String? =
-            trustPolicy.expectedFingerprint(packageName)
+        override fun expectedFingerprint(packageName: String): String? {
+            if (packageName in providerPackages) {
+                return trustPolicy.expectedFingerprint(packageName)
+            }
+
+            // Third-party trust is based on a pin captured when the user enabled the provider.
+            // Never use the installed package's current certificate as its own expected value.
+            val preferences = context.getSharedPreferences(PREFS, MODE_PRIVATE)
+            val enabledPackages = preferences
+                .getStringSet(PREF_ENABLED_THIRD_PARTIES, emptySet())
+                .orEmpty()
+            val persistedPin = preferences.getString("pin.$packageName", null)
+            val pins = persistedPin?.let { mapOf(packageName to it) }.orEmpty()
+            return ThirdPartyProviderPinPolicy.expectedFingerprint(
+                packageName = packageName,
+                enabledPackages = enabledPackages,
+                persistedPins = pins,
+            )
+        }
 
         /**
          * Debug-only fallback. ProviderTrustPolicy guarantees this callback is never invoked
