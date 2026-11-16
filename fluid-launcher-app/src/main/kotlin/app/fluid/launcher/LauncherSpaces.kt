@@ -49,14 +49,14 @@ internal class SharedPreferencesLauncherCustomizationStore(context: Context) :
                 for (index in 0 until array.length()) {
                     val item = array.optJSONObject(index) ?: continue
                     val id = item.optString("id").trim()
-                    val name = normalizeSpaceName(item.optString("name"))
+                    val name = LauncherSpacePolicy.normalizeSpaceName(item.optString("name"))
                     if (id.isBlank() || name.isBlank()) continue
                     add(
                         LauncherSpace(
                             id = id,
                             name = name,
-                            includedAppIds = readStringArray(item.optJSONArray("apps")),
-                            favoriteIds = readStringArray(item.optJSONArray("favorites")),
+                            includedAppIds = readStringArray(runCatching { JSONArray(item.optString("apps")) }.getOrNull()),
+                            favoriteIds = readStringArray(runCatching { JSONArray(item.optString("favorites")) }.getOrNull()),
                         ),
                     )
                 }
@@ -67,7 +67,7 @@ internal class SharedPreferencesLauncherCustomizationStore(context: Context) :
     override fun saveSpaces(spaces: List<LauncherSpace>) {
         val array = JSONArray()
         spaces.distinctBy { it.id }.take(MAX_SPACES).forEach { space ->
-            val name = normalizeSpaceName(space.name)
+            val name = LauncherSpacePolicy.normalizeSpaceName(space.name)
             if (space.id.isBlank() || name.isBlank()) return@forEach
             val item = JSONObject()
                 .put("id", space.id)
