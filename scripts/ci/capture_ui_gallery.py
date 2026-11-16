@@ -304,6 +304,65 @@ def main() -> int:
                 "hierarchy": str(hierarchy.relative_to(OUTPUT)) if hierarchy.is_file() else None,
             })
 
+    # Open Android's HOME role chooser from the launcher's own setup control.
+    # CI deliberately dismisses the chooser instead of changing the emulator's default app.
+    home_flow = config.get("home_role_flow")
+    if home_flow and home_flow["package"] in installed:
+        package = home_flow["package"]
+        flow_dir = OUTPUT / package.replace(".", "_")
+        try:
+            launch(package, "Fluid Launcher")
+            entry_hierarchy = flow_dir / "home-role-entry.xml"
+            root, _ = wait_for_text(
+                package, home_flow["button_text"], entry_hierarchy, timeout_seconds=20
+            )
+            x, y = find_node_bounds(root, home_flow["button_text"])
+            adb("shell", "input", "tap", str(x), str(y))
+
+            chooser_hierarchy = flow_dir / "home-role-chooser.xml"
+            root, chooser_values = wait_for_text(
+                package, home_flow["chooser_text"], chooser_hierarchy, timeout_seconds=20
+            )
+            candidate = home_flow.get("candidate_text")
+            if candidate and not any(candidate.casefold() in value.casefold() for value in chooser_values):
+                raise SmokeFailure(
+                    f"Android HOME chooser did not list {candidate!r}. "
+                    f"Observed UI: {chooser_values[-30:]}"
+                )
+            chooser_shot = flow_dir / "home-role-chooser.png"
+            capture_png(chooser_shot)
+            results.append({
+                "title": "Fluid Launcher — Android HOME role chooser",
+                "status": "passed",
+                "detail": "Android exposed the HOME selection UI and listed Fluid Launcher as an eligible choice. CI does not accept the role.",
+                "screenshot": str(chooser_shot.relative_to(OUTPUT)),
+                "hierarchy": str(chooser_hierarchy.relative_to(OUTPUT)),
+            })
+
+            adb("shell", "input", "keyevent", "KEYCODE_BACK")
+            fallback_hierarchy = flow_dir / "home-role-dismissed.xml"
+            root, _ = wait_for_text(
+                package, home_flow["return_text"], fallback_hierarchy, timeout_seconds=20
+            )
+            fallback_shot = flow_dir / "home-role-dismissed.png"
+            capture_png(fallback_shot)
+            results.append({
+                "title": "Fluid Launcher — role chooser dismissed",
+                "status": "passed",
+                "detail": "Dismissing the HOME chooser returned to the launchable app; the default Home selection was left unchanged.",
+                "screenshot": str(fallback_shot.relative_to(OUTPUT)),
+                "hierarchy": str(fallback_hierarchy.relative_to(OUTPUT)),
+            })
+        except Exception as exc:
+            failures.append(f'Flow {home_flow["id"]}: {exc}')
+            results.append({
+                "title": "Fluid Launcher — Android HOME role chooser",
+                "status": "failed",
+                "detail": str(exc),
+                "hierarchy": str((flow_dir / "home-role-chooser.xml").relative_to(OUTPUT))
+                if (flow_dir / "home-role-chooser.xml").is_file() else None,
+            })
+
     # Exercise a real client-to-Core call using the UIAutomator button bounds,
     # avoiding brittle hard-coded screen coordinates.
     flow = config["flows"][0]

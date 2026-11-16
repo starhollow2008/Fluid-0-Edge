@@ -11,21 +11,42 @@
       "package": "app.fluid.core",
       "name": "Fluid Core",
       "screen": "status",
-      "expected_text": ["Fluid Core is installed"]
+      "expected_text": [
+        "Fluid Core is installed"
+      ]
+    },
+    {
+      "module": "fluid-launcher-app",
+      "package": "app.fluid.launcher",
+      "name": "Fluid Launcher",
+      "screen": "home-shell",
+      "expected_text": [
+        "Fluid Launcher",
+        "Your home, in motion",
+        "Set Fluid as default Home",
+        "Open Android Home settings"
+      ]
     },
     {
       "module": "sample-provider",
       "package": "app.fluid.sample.provider",
       "name": "Fluid Sample Provider",
       "screen": "capability-registration",
-      "expected_text": ["Fluid Sample Provider", "fluid.sample.echo", "fluid.sample.reverse"]
+      "expected_text": [
+        "Fluid Sample Provider",
+        "fluid.sample.echo",
+        "fluid.sample.reverse"
+      ]
     },
     {
       "module": "sample-client",
       "package": "app.fluid.sample.client",
       "name": "Fluid Sample Client",
       "screen": "core-connected",
-      "expected_text": ["Fluid Sample Client", "Core state: Connected"],
+      "expected_text": [
+        "Fluid Sample Client",
+        "Core state: Connected"
+      ],
       "wait_for_text": "Core state: Connected",
       "wait_timeout_seconds": 30
     }
@@ -35,8 +56,21 @@
       "id": "sample-client-echo",
       "package": "app.fluid.sample.client",
       "button_text": "Invoke fluid.sample.echo",
-      "result_any_text": ["hello fluid", "denied", "scope."],
+      "result_any_text": [
+        "hello fluid",
+        "denied",
+        "scope."
+      ],
       "description": "Invoke the real cross-package sample echo capability; either the expected permission denial or a granted success is an acceptable smoke result."
     }
-  ]
+  ],
+  "home_role_flow": {
+    "id": "launcher-home-role-decline",
+    "package": "app.fluid.launcher",
+    "button_text": "Set Fluid as default Home",
+    "chooser_text": "Home app",
+    "return_text": "Set Fluid as default Home",
+    "description": "Open Android's HOME role chooser, capture the eligible Fluid Launcher entry, then dismiss it to verify the app remains usable without becoming the default.",
+    "candidate_text": "Fluid Launcher"
+  }
 }
