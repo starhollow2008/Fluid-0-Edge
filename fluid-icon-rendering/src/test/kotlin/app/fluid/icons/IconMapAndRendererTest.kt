@@ -103,9 +103,6 @@ class IconMapExtractorTest {
         bitmap.setPixels(pixels, 0, width, 0, 0, width, height)
         return bitmap
     }
-
-    private fun circleIcon(size: Int = 96): Bitmap =
-        circleIcon(size = size, width = size, height = size, radius = size * 0.34f)
 }
 
 @RunWith(RobolectricTestRunner::class)
