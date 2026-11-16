@@ -79,7 +79,7 @@ class KeyboardImeInstrumentedTest {
                 device.wait(Until.hasObject(By.textContains("Flui")), 5_000),
             )
 
-            val search = device.wait(Until.findObject(By.text("Search")), 5_000)
+            val search = device.wait(Until.findObject(By.desc("Editor action Search")), 5_000)
             assertTrue("Editor action key did not use the Search label", search != null)
             search.click()
             assertTrue(
