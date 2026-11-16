@@ -45,10 +45,15 @@ jobs:
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
 
+      - name: Test CI verification reporter
+        run: python3 -m unittest scripts/ci/test_write_ci_summary.py
+
       - name: Build debug and release variants
+        id: build
         run: ./gradlew --no-daemon --stacktrace assembleDebug assembleRelease
 
       - name: Run debug and release unit tests
+        id: unit-tests
         run: ./gradlew --no-daemon --stacktrace testDebugUnitTest testReleaseUnitTest
 
       - name: Enable KVM for Android Emulator
@@ -58,6 +63,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: Emulator UI smoke tests and screenshot gallery
+        id: emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -69,6 +75,7 @@ jobs:
           script: python3 scripts/ci/capture_ui_gallery.py
 
       - name: Upload Fluid UI Gallery
+        id: gallery-upload
         if: always()
         uses: actions/upload-artifact@v7
         with:
@@ -78,18 +85,52 @@ jobs:
           retention-days: 14
 
       - name: Upload test results
+        id: test-results-upload
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: fluid-test-results-${{ github.sha }}
-          path: '**/build/test-results/**/*.xml'
+          path: |
+            **/build/test-results/**/*.xml
+            **/build/outputs/androidTest-results/**/*.xml
+            **/build/reports/androidTests/**
           if-no-files-found: ignore
           retention-days: 14
 
       - name: Upload APK artifacts
+        id: apk-upload
         uses: actions/upload-artifact@v7
         with:
           name: fluid-apks-${{ github.sha }}
-          path: '**/build/outputs/apk/**/*.apk'
+          path: |
+            **/build/outputs/apk/**/*.apk
+            !**/build/outputs/apk/androidTest/**/*.apk
           if-no-files-found: error
+          retention-days: 14
+
+      - name: Write consolidated CI verification report
+        id: ci-summary
+        if: always()
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+          GITHUB_PR_NUMBER: ${{ github.event.pull_request.number }}
+          BUILD_OUTCOME: ${{ steps.build.outcome }}
+          UNIT_TESTS_OUTCOME: ${{ steps.unit-tests.outcome }}
+          EMULATOR_OUTCOME: ${{ steps.emulator.outcome }}
+          GALLERY_UPLOAD_OUTCOME: ${{ steps.gallery-upload.outcome }}
+          TEST_RESULTS_UPLOAD_OUTCOME: ${{ steps.test-results-upload.outcome }}
+          APK_UPLOAD_OUTCOME: ${{ steps.apk-upload.outcome }}
+        run: python3 scripts/ci/write_ci_summary.py
+
+      - name: Upload CI verification report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: fluid-ci-report-${{ github.sha }}
+          path: artifacts/ci-summary/*
+          if-no-files-found: ignore
           retention-days: 14
