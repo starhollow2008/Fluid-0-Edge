@@ -21,7 +21,9 @@ import kotlinx.coroutines.flow.StateFlow
  *   request-scoped buffers/handles. Shared model resources stay loaded until explicit unload.
  * - [cancel] provides an external cancellation path by opaque request ID. It must be idempotent.
  * - [unloadModel] must either reject active work or cancel and await it according to [UnloadMode].
- * - [shutdown] is idempotent, cancels all active work, unloads every model and rejects new calls.
+ * - [shutdown] is idempotent, rejects new work, cancels active load/inference operations, awaits
+ *   their cleanup, unloads every model and rejects new calls. Its result reports cancelled load
+ *   operations separately from cancelled inference requests.
  *
  * Progress and stream ordering:
  * - Load progress fractions are monotonic within one load flow. Exactly one [ModelLoadEvent.Ready]
