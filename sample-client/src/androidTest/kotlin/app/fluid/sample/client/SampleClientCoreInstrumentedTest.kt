@@ -43,7 +43,7 @@ class SampleClientCoreInstrumentedTest {
         startApp("app.fluid.sample.client")
 
         onElement(30_000) {
-            textAsString().contains("Core state: Connected")
+            textAsString().orEmpty().contains("Core state: Connected")
         }
 
         onElement(10_000) {
