@@ -142,6 +142,47 @@ class ReleaseTrustTest {
     }
 
     @Test
+    fun `initial third party enablement captures a normalized pin`() {
+        val fingerprint = "A".repeat(64)
+        assertEquals(
+            fingerprint.lowercase(),
+            ThirdPartyProviderPinPolicy.pinOnInitialEnablement(
+                existingPin = null,
+                observedFingerprint = fingerprint,
+            ),
+        )
+    }
+
+    @Test
+    fun `re enabling third party cannot silently replace an existing pin`() {
+        val original = "a".repeat(64)
+        val replacement = "b".repeat(64)
+        assertEquals(
+            original,
+            ThirdPartyProviderPinPolicy.pinOnInitialEnablement(
+                existingPin = original,
+                observedFingerprint = replacement,
+            ),
+        )
+    }
+
+    @Test
+    fun `malformed existing or observed third party pin fails closed`() {
+        assertNull(
+            ThirdPartyProviderPinPolicy.pinOnInitialEnablement(
+                existingPin = "bad",
+                observedFingerprint = "a".repeat(64),
+            ),
+        )
+        assertNull(
+            ThirdPartyProviderPinPolicy.pinOnInitialEnablement(
+                existingPin = null,
+                observedFingerprint = "bad",
+            ),
+        )
+    }
+
+    @Test
     fun `default release variant is deny all when no pins are supplied`() {
         if (BuildConfig.IS_RELEASE_BUILD) {
             assertTrue(ProviderTrustPolicy.parseReleasePins(BuildConfig.RELEASE_FIRST_PARTY_PINS).isEmpty())
