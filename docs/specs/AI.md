@@ -29,6 +29,8 @@ The model catalog is a data-only Kotlin module independent of Android UI and inf
 - compatible inference backends and required device features;
 - input/output/context limits and conservative peak-memory components.
 
+The normative machine-readable contract is [model-manifest-v2.schema.json](../schemas/model-manifest-v2.schema.json). The v2 Kotlin codec mirrors this schema and performs additional cross-field checks that JSON Schema cannot express, including combined context-window limits and a conservative peak-memory floor.
+
 Catalog parsing is strict: malformed JSON, unknown fields/enums and unsupported schema versions fail closed. Model IDs, immutable revision identifiers, artifact paths/digests/sizes, context limits and memory estimates are validated before a manifest is accepted. A manifest is descriptive metadata only; it cannot grant permissions or load executable code.
 
 Schema v1 is migrated to v2 by preserving the legacy revision, license, task/modality declarations, artifact digest/size/format, backend, context and memory estimates. The migration marks source provenance as `LEGACY_CATALOG` because v1 did not record a provider or model-card URL; it does not invent missing provenance. Unknown future schema versions are rejected until an explicit migration is implemented.
