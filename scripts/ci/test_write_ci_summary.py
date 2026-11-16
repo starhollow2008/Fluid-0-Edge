@@ -64,16 +64,16 @@ class CiSummaryTests(unittest.TestCase):
             wrapper_dir = root / "gradle" / "wrapper"
             wrapper_dir.mkdir(parents=True)
             (wrapper_dir / "gradle-wrapper.properties").write_text(
-                "distributionUrl=https\\://services.gradle.org/distributions/gradle-9.2.1-bin.zip\\n",
+                "distributionUrl=https\://services.gradle.org/distributions/gradle-9.2.1-bin.zip\n",
                 encoding="utf-8",
             )
             catalog_dir = root / "gradle"
             (catalog_dir / "libs.versions.toml").write_text(
-                '[versions]\\nagp = "8.13.0"\\nkotlin = "2.4.21"\\n',
+                '[versions]\nagp = "8.13.0"\nkotlin = "2.4.21"\n',
                 encoding="utf-8",
             )
             java = mock.Mock()
-            java.stdout = 'openjdk version "17.0.18" 2026-01-20\\n'
+            java.stdout = 'openjdk version "17.0.18" 2026-01-20\n'
             with mock.patch.object(summary, "ROOT", root), mock.patch.object(
                 summary.subprocess, "run", return_value=java
             ):
