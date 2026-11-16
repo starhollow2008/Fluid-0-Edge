@@ -27,23 +27,7 @@ Do not assume an issue title is a complete specification. Resolve conflicts by p
 - Native Android APIs and roles take precedence over browser-only abstractions.
 - Design must account for accessibility, large text, screen readers, reduced motion and real-device behavior.
 
-## 3. Mandatory issue-to-merge policy
-
-**Every implementation issue uses its own branch and pull request. Do not commit implementation work directly to `main`.**
-
-1. Identify one open implementation issue. One issue is one deliverable; do not bundle unrelated issues into one branch or PR.
-2. Update local/base knowledge from the current `main` head before beginning.
-3. Create a dedicated branch named `issue-<number>-<short-slug>`, for example `issue-48-ui-gallery`. Never reuse a branch for a different issue.
-4. Implement only the issue's scope, update its acceptance evidence and add tests/screenshots where applicable.
-5. Open one PR from that branch to `main`. The PR body must contain a standalone closing line, `Closes #<number>`, matching the branch number.
-6. Wait for the required PR policy, build, unit-test, emulator smoke-test and artifact jobs to pass. Do not merge around a failed or missing check.
-7. Merge the PR to `main` using the repository's allowed merge method. GitHub's closing keyword closes the linked issue on merge; do not manually close an issue before its PR is merged.
-8. Verify the merge commit is on `main`, the linked issue is closed, and the CI run for the merge/push is healthy. Report evidence and any untested areas.
-9. Versioned beta releases are created only by the beta release workflow after its build, tests and emulator verification pass. Never tag an unverified commit.
-
-If GitHub branch protection is unavailable, still follow this process and report that UI-enforced protection is not active; do not imply that a workflow check alone prevents repository administrators from bypassing it.
-
-## 4. Working rules
+## 3. Working rules
 
 - Inspect the current tree, git status, relevant history and existing patterns before editing.
 - Keep changes scoped to the requested issue. Do not perform unrelated refactors or mass-format files.
@@ -55,7 +39,7 @@ If GitHub branch protection is unavailable, still follow this process and report
 - Avoid long-running polling, sleep loops and unbounded commands. Use bounded commands and report when a task needs a later check.
 - Do not add dependencies without checking maintenance, license, Android compatibility, size, security and whether the platform already provides the capability.
 
-## 5. Android and architecture rules
+## 4. Android and architecture rules
 
 - Use Kotlin for Android application/platform code and Compose for native UI where appropriate.
 - Respect package/process boundaries and per-app data ownership.
@@ -67,7 +51,7 @@ If GitHub branch protection is unavailable, still follow this process and report
 - Keep logs structured and redact personal content, credentials and tokens.
 - Do not introduce unrestricted shell execution as a general capability.
 
-## 6. AI and model handling
+## 5. AI and model handling
 
 - Treat model output, tool arguments, retrieved documents and remote content as untrusted.
 - Tool execution must go through typed capabilities with server/service-side authorization.
@@ -77,7 +61,7 @@ If GitHub branch protection is unavailable, still follow this process and report
 - Preserve verbatim speech by default; cleanup/formatting must be an explicit separate transformation where relevant.
 - Provide cancellation, bounded context/memory use and explicit retention controls.
 
-## 7. Testing and evidence
+## 6. Testing and evidence
 
 - Run the narrowest relevant tests first, then broader checks when practical.
 - Add tests for both success and failure paths, especially authorization, contract compatibility, cancellation, lifecycle and process death.
@@ -85,7 +69,7 @@ If GitHub branch protection is unavailable, still follow this process and report
 - State exactly what was run, what passed, and what remains untested. Never claim a command ran if it did not.
 - For performance claims, include device, Android version, model/build, configuration, sample size and measurement method.
 
-## 8. Documentation and changes
+## 7. Documentation and changes
 
 - Update the relevant specification when implementation changes a contract or user-visible behavior.
 - Record significant architecture choices as ADRs rather than burying them in code.
@@ -93,11 +77,11 @@ If GitHub branch protection is unavailable, still follow this process and report
 - Add migration and rollback notes for persisted schema or contract changes.
 - Do not commit generated binaries, model weights, credentials, local machine paths, private logs or personal data.
 
-## 9. Pull request expectations
+## 8. Pull request expectations
 
 Every PR should explain purpose, scope, architectural decisions, tests, physical-device validation, security/privacy impact and known limitations. Link related issues. Keep changes focused and make it possible for a maintainer to review the diff without reconstructing an agent's hidden reasoning.
 
-## 10. Agent completion report
+## 9. Agent completion report
 
 At the end of a task, report:
 - files changed and why;
