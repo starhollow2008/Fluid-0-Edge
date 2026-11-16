@@ -1,7 +1,11 @@
 package app.fluid.sample.client
 
+import android.net.Uri
+import android.os.ParcelFileDescriptor
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.uiAutomator
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -47,5 +51,38 @@ class SampleClientCoreInstrumentedTest {
         onElement(20_000) {
             textAsString().contains("capability.unknown")
         }
+    }
+
+    @Test
+    fun largeProviderContentIsStreamedThroughAContentUriFileDescriptor() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val uri = Uri.parse("content://app.fluid.sample.provider.large/report.txt")
+        assertTrue("Provider should declare a text MIME type", context.contentResolver.getType(uri) == "text/plain")
+
+        val descriptor = requireNotNull(context.contentResolver.openFileDescriptor(uri, "r")) {
+            "Sample Provider should return a read-only pipe descriptor"
+        }
+        val prefix = ByteArray(256)
+        var prefixBytes = 0
+        var totalBytes = 0
+
+        ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { stream ->
+            val buffer = ByteArray(8 * 1024)
+            while (true) {
+                val read = stream.read(buffer)
+                if (read < 0) break
+                if (read == 0) continue
+                if (prefixBytes < prefix.size) {
+                    val copyCount = minOf(read, prefix.size - prefixBytes)
+                    buffer.copyInto(prefix, destinationOffset = prefixBytes, startIndex = 0, endIndex = copyCount)
+                    prefixBytes += copyCount
+                }
+                totalBytes += read
+            }
+        }
+
+        val preview = prefix.copyOf(prefixBytes).toString(Charsets.UTF_8)
+        assertTrue("Expected at least 200 KiB through the file descriptor, got $totalBytes bytes", totalBytes >= 200 * 1024)
+        assertTrue("Expected the generated provider content, got: $preview", preview.contains("Fluid large-content transport verification line"))
     }
 }
