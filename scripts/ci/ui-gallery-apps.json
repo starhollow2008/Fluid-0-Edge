@@ -28,6 +28,19 @@
       ]
     },
     {
+      "module": "fluid-keyboard-app",
+      "package": "app.fluid.keyboard",
+      "name": "Fluid Keyboard",
+      "screen": "ime-setup",
+      "expected_text": [
+        "Fluid Keyboard",
+        "Open Android keyboard settings",
+        "Show keyboard picker",
+        "Try keyboard",
+        "Sensitive field"
+      ]
+    },
+    {
       "module": "sample-provider",
       "package": "app.fluid.sample.provider",
       "name": "Fluid Sample Provider",
