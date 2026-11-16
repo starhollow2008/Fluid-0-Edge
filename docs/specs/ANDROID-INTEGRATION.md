@@ -4,17 +4,19 @@
 
 Fluid is Android-native. Use Kotlin/Compose for application UI and native Android APIs for default roles and system integration. Do not use a web/PWA layer as the implementation foundation for launcher, IME, dialer or assistant services.
 
-## 2. Proposed packages
+## 2. Application IDs and packaging
 
-Application IDs are provisional and must be confirmed before publishing. Suggested namespace: `app.fluid.*`.
+Canonical first-party application IDs, pre-publication status, API support policy, signing ownership and the device matrix are recorded in [ADR 0007](../adr/0007-android-application-identity-and-support-policy.md). The IDs use `app.fluid.*`; planned apps remain reserved and are not evidence of implemented APKs.
 
-- `app.fluid.core`
-- `app.fluid.launcher`
-- `app.fluid.ai` (may initially ship as a Core-owned service module; keep package boundary open)
-- `app.fluid.keyboard`
-- `app.fluid.capture`
-- `app.fluid.connect`
-- `app.fluid.files`
+- `app.fluid.core` — implemented.
+- `app.fluid.launcher` — reserved.
+- `app.fluid.ai` — reserved installable AI control/runtime host; inference may initially be Core-managed.
+- `app.fluid.keyboard` — reserved.
+- `app.fluid.capture` — reserved.
+- `app.fluid.connect` — reserved.
+- `app.fluid.files` — reserved.
+
+Development fixtures use `app.fluid.sample.provider` and `app.fluid.sample.client`; they are not consumer applications.
 
 ## 3. Roles and system APIs
 
@@ -48,10 +50,12 @@ Each app owns its domain records. Core owns shared preferences, registry metadat
 ## 7. Build and compatibility
 
 - Use Android Gradle Plugin/Kotlin versions pinned in the version catalog.
-- Build a baseline ARM64 package; optional native backends must have CPU fallback.
-- Test the declared minimum API and current target API.
-- Record OEM-specific behavior and unsupported integrations.
-- Keep app IDs, signing and role eligibility in an architecture decision record before public distribution.
+- Ecosystem minSdk is 26 (Android 8.0); compileSdk follows the latest stable SDK supported by the pinned AGP, and targetSdk follows the latest stable API required by the intended distribution channel. See ADR 0007.
+- Build baseline packages for ARM64. Optional native inference backends are runtime-detected; use CPU fallback where feasible and clearly disable inference where it is not. Core app workflows must not require AI.
+- Test the declared minimum API and current target API; preview OS versions remain experimental until validated.
+- Record exact physical device/OS evidence before marking a low/mid/high profile as verified.
+- Android HOME, IME, assistant, dialer and SMS roles require their actual platform contracts and system role flow. Declined/unavailable roles must leave a usable fallback.
+- Keep application IDs, signing ownership, certificate rotation and role eligibility in ADR 0007 before public distribution.
 
 ## 8. Validation matrix
 
@@ -69,9 +73,14 @@ Test at minimum:
 
 ## 9. Acceptance criteria
 
-- [ ] Each system's actual Android integration contract is documented and implemented before role request.
+- [x] Canonical application IDs and pre-publication status are recorded in ADR 0007.
+- [x] minSdk/compileSdk/targetSdk policy and supported Android range are documented in ADR 0007.
+- [x] Low/mid/high ARM64 profiles and CPU fallback expectations are documented; device certification remains evidence-gated.
+- [x] HOME, IME, assistant, dialer and SMS eligibility/fallback contracts are documented.
+- [x] Signing ownership and certificate rotation expectations are documented; no production key is claimed as configured.
+- [ ] Each system's actual Android integration contract is implemented and validated before role request.
 - [ ] App clients tolerate Core/service absence.
 - [ ] Caller identity and permissions are checked at IPC boundary.
 - [ ] AI inference is not initialized on app startup paths.
-- [ ] A real-device/OEM compatibility matrix is maintained.
+- [ ] A real-device/OEM compatibility matrix is maintained with physical evidence.
 - [ ] System role setup and fallback states are tested.

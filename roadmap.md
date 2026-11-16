@@ -16,7 +16,7 @@ A deliberate design decision: Fluid will **not** create or distribute icon packs
 - [x] Write individual system specifications.
 - [x] Define Fluid Core as the shared platform and capability boundary.
 - [x] Define generated app icon direction (no icon packs).
-- [ ] Confirm final application IDs, minimum Android API, target API policy and support matrix — tracked in [Foundation issue #4](https://github.com/starhollow2008/Fluid/issues/4).
+- [x] Confirm canonical pre-publication application IDs, minimum Android API, target API policy, role fallbacks and signing ownership — [ADR 0007](docs/adr/0007-android-application-identity-and-support-policy.md). Physical-device tier certification remains evidence-gated.
 - [x] Record core package, IPC, data ownership and security decisions as ADRs 0001–0006.
 
 ## Milestone 1 — Fluid Core (Issue #1)
