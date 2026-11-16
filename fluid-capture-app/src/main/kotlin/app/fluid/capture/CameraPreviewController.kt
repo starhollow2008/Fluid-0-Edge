@@ -5,6 +5,7 @@ import android.graphics.ImageFormat
 import android.os.Build
 import android.hardware.camera2.CameraCharacteristics
 import androidx.camera.camera2.interop.Camera2CameraInfo
+import androidx.camera.camera2.interop.ExperimentalCamera2Interop
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.CameraState
@@ -37,6 +38,7 @@ data class CameraPreviewUiState(
  * use case when the Compose surface is removed or permission is revoked, without unbinding
  * unrelated use cases from the provider.
  */
+@OptIn(ExperimentalCamera2Interop::class)
 internal class CameraPreviewController(
     context: Context,
     private val lifecycleOwner: LifecycleOwner,
