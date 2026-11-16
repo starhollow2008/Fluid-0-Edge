@@ -77,7 +77,7 @@ A deliberate design decision: Fluid will **not** create or distribute icon packs
 
 **Tracking epic:** [Issue #7 — Fluid Keyboard MVP](https://github.com/starhollow2008/Fluid/issues/7) (four implementation issues).
 
-- [ ] IME lifecycle and default-keyboard setup.
+- [ ] IME lifecycle and default-keyboard setup (initial InputMethodService shell and editor contract implemented; emulator and physical-device role verification remain required).
 - [ ] Layouts, composition, cursor control and personal dictionary.
 - [ ] Baseline prediction/correction independent of generative AI.
 - [ ] Streaming ASR prototype preserving profanity and informal speech.
