@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Bundle
 import android.app.role.RoleManager
 import android.provider.Settings
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.spacedBy
 import androidx.compose.foundation.layout.verticalScroll
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -39,7 +39,7 @@ import androidx.core.view.WindowCompat
  * It remains a normal launchable activity until the user explicitly selects it as HOME.
  * The activity does not start Core, AI, network work, or icon generation on its first frame.
  */
-class LauncherActivity : Activity() {
+class LauncherActivity : ComponentActivity() {
     private var homeRoleStatus by mutableStateOf(HomeRoleStatus.NOT_DEFAULT)
     private var setupNotice by mutableStateOf<String?>(null)
 
