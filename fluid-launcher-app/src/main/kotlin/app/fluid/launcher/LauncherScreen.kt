@@ -453,6 +453,9 @@ internal fun LauncherScreen(
                     value = newSpaceName,
                     onValueChange = { newSpaceName = it.take(LauncherSpacePolicy.MAX_SPACE_NAME_LENGTH) },
                     label = { Text("Space name") },
+                    modifier = Modifier.semantics {
+                        contentDescription = "Create Space name"
+                    },
                     singleLine = true,
                 )
             },
