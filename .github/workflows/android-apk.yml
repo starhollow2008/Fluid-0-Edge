@@ -37,8 +37,8 @@ jobs:
       - name: Build debug and release variants
         run: ./gradlew --no-daemon --stacktrace assembleDebug assembleRelease
 
-      - name: Run unit tests
-        run: ./gradlew --no-daemon --stacktrace testDebugUnitTest
+      - name: Run debug and release unit tests
+        run: ./gradlew --no-daemon --stacktrace testDebugUnitTest testReleaseUnitTest
 
       - name: Upload test results
         if: always()

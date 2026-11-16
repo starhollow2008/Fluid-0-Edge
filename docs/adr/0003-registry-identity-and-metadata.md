@@ -17,9 +17,20 @@ see/use an offering? Declarations are untrusted external input.
   (`app.fluid.core.CAPABILITIES`), pipe-separated spec strings parsed by `CapabilitySpecParser`.
   The source-owner package remains authoritative for what it offers; Core reads and verifies.
 - **Identity verification:** the registry computes the provider's signing-certificate SHA-256 and
-  compares it to the pinned fingerprint (compile-time pins for first-party providers; captured at
-  user enablement for third parties). Mismatch revokes the package's capabilities (state becomes
-  `Unavailable("identity.mismatch")`) — fail closed, never a silent downgrade.
+  compares it to the expected fingerprint. First-party release builds use only the explicit
+  compile-time pin map generated for the `release` build variant; no pin means deny. Debug builds
+  may read the installed signing certificate to support local debug keys. Third-party pins are
+  captured at user enablement. Mismatch revokes the package's capabilities
+  (state becomes `Unavailable("identity.mismatch")`) — fail closed, never a silent downgrade.
+- **Build-variant enforcement:** `fluid-core-service` generates `BuildConfig.IS_RELEASE_BUILD`
+  from the Android Gradle build type (`false` for debug, `true` for release). The release
+  self-report fallback is structurally gated by that generated flag and is covered by both
+  `testDebugUnitTest` and `testReleaseUnitTest`.
+- **Release pin configuration:** pass public certificate SHA-256 pins to Gradle with
+  `-Pfluid.release.firstPartyPins=package.name=<64-hex-sha256>[;other.package=<64-hex-sha256>]`.
+  The property is validated for package syntax, 64-digit SHA-256 values and duplicate packages.
+  It is not a signing secret. When omitted, release builds compile with an empty pin map and
+  reject all first-party providers until maintainers configure the correct release certificate.
 - **Per-entry parsing isolation:** one malformed spec string rejects that capability only; the
   rest of a provider's declaration still registers. Unknown execution modes, malformed IDs and
   invalid scopes are rejected with reasons.
@@ -40,8 +51,10 @@ external JSON registry files (rejected: another untrusted input path with no add
 
 - Providers update capabilities by shipping a new package version; there is no runtime
   registration in this iteration. A future ADR can add a signed dynamic-registration path.
-- Debug builds accept self-reported fingerprints (the sample slice must run with debug keys);
-  release builds must pin release-certificate hashes — tracked in the release checklist.
+- Debug builds may use the installed certificate only as a development fallback.
+- Release builds never use the installed-certificate fallback. The default empty pin map is
+  deliberately deny-all; shipping an operational release requires configuring a pin that matches
+  each first-party provider's release signing certificate.
 - Availability changes emit redacted events (`capability.availability.changed`) carrying only the
   capability ID and state.
 

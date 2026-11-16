@@ -90,8 +90,10 @@ roadmap.md            Canonical project roadmap
 .github/              Issue templates and CI workflows
 ```
 
-Fluid Core (Milestone 1) is implemented: `./gradlew assembleDebug testDebugUnitTest` builds all
-modules and runs the unit suite. Start with
+Fluid Core (Milestone 1) is implemented: `./gradlew assembleDebug assembleRelease testDebugUnitTest testReleaseUnitTest`
+builds both variants and runs the debug and release unit suites. Release builds trust only
+certificate pins supplied through `-Pfluid.release.firstPartyPins`; without pins, release provider
+trust is deny-all. See [ADR 0003](docs/adr/0003-registry-identity-and-metadata.md). Start with
 [docs/registering-a-capability.md](docs/registering-a-capability.md) to integrate an application.
 
 ## Development order

@@ -248,29 +248,30 @@ class FluidCoreService : Service() {
         app.fluid.core.registry.FirstPartyRegistryConfig {
         override val providerPackages: Set<String> = FIRST_PARTY_PROVIDERS
 
-        override fun expectedFingerprint(packageName: String): String? {
-            // Release builds: ONLY compile-time pins are trusted. A provider whose signing
-            // certificate is not pinned here is rejected (fail closed) — self-reported
-            // fingerprints are never accepted.
-            RELEASE_FIRST_PARTY_PINS[packageName]?.let { return it }
+        private val trustPolicy = ProviderTrustPolicy(
+            isReleaseBuild = BuildConfig.IS_RELEASE_BUILD,
+            releasePins = ProviderTrustPolicy.parseReleasePins(BuildConfig.RELEASE_FIRST_PARTY_PINS),
+            debugFingerprintProvider = ::installedSigningFingerprint,
+        )
 
-            if (!IS_RELEASE_BUILD) {
-                // Debug/development builds accept the package's self-reported fingerprint so
-                // the vertical slice runs with debug-signature packages. ADR 0003.
-                try {
-                    val signatures = context.packageManager.getPackageInfo(
-                        packageName,
-                        android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES,
-                    ).signingInfo?.apkContentsSigners
-                    signatures?.firstOrNull()?.toByteArray()?.let { bytes ->
-                        return java.security.MessageDigest.getInstance("SHA-256").digest(bytes)
-                            .joinToString("") { "%02x".format(it) }
-                    }
-                } catch (e: Exception) {
-                    return null
-                }
+        override fun expectedFingerprint(packageName: String): String? =
+            trustPolicy.expectedFingerprint(packageName)
+
+        /**
+         * Debug-only fallback. ProviderTrustPolicy guarantees this callback is never invoked
+         * in release builds; release trust comes exclusively from validated build-time pins.
+         */
+        private fun installedSigningFingerprint(packageName: String): String? = try {
+            val signatures = context.packageManager.getPackageInfo(
+                packageName,
+                android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES,
+            ).signingInfo?.apkContentsSigners
+            signatures?.firstOrNull()?.toByteArray()?.let { bytes ->
+                java.security.MessageDigest.getInstance("SHA-256").digest(bytes)
+                    .joinToString("") { "%02x".format(it) }
             }
-            return null
+        } catch (e: Exception) {
+            null
         }
 
         override fun recordThirdPartyPin(packageName: String, fingerprint: String) {
@@ -329,16 +330,6 @@ class FluidCoreService : Service() {
 
         /** First-party provider packages compiled into this build. */
         val FIRST_PARTY_PROVIDERS = setOf("app.fluid.sample.provider")
-
-        /**
-         * Release-build signing-certificate pins (lowercase hex SHA-256) per provider
-         * package. Populated from the release signing keystore at release build time —
-         * an empty map in release means no provider is trusted, never that all are.
-         */
-        val RELEASE_FIRST_PARTY_PINS: Map<String, String> = emptyMap()
-
-        /** Set to true by release build config; debug builds keep the self-report path. */
-        const val IS_RELEASE_BUILD = false
 
         /** UID threshold below which packages are considered platform/first-party. */
         const val FIRST_PARTY_UID_THRESHOLD = 10_000
