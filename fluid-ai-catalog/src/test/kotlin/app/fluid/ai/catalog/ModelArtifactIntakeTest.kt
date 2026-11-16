@@ -1,0 +1,330 @@
+package app.fluid.ai.catalog
+
+import java.io.ByteArrayInputStream
+import java.io.File
+import java.io.InputStream
+import java.nio.file.Files
+import java.security.MessageDigest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ModelArtifactIntakeTest {
+    private val payload = ByteArray(256 * 1024) { index -> ((index * 31) % 251).toByte() }
+
+    private fun sha256(bytes: ByteArray): String =
+        MessageDigest.getInstance("SHA-256").digest(bytes)
+            .joinToString("") { "%02x".format(it) }
+
+    private fun manifest(
+        bytes: ByteArray = payload,
+        provider: ModelSourceProvider = ModelSourceProvider.HUGGING_FACE,
+        digest: String = sha256(bytes),
+        fileName: String = "weights/model.gguf",
+    ): ModelManifest = ModelManifest(
+        id = "fluid/test-model",
+        source = ModelSource(
+            provider = provider,
+            repository = "fluid/test-model",
+            revision = "0123456789abcdef0123456789abcdef01234567",
+            modelCardUrl = "https://huggingface.co/fluid/test-model",
+        ),
+        license = ModelLicense(
+            spdxId = "Apache-2.0",
+            url = "https://www.apache.org/licenses/LICENSE-2.0",
+        ),
+        modalities = setOf(ModelModality.TEXT),
+        tasks = setOf(ModelTask.TEXT_GENERATION),
+        artifacts = listOf(
+            ModelArtifact(
+                fileName = fileName,
+                kind = ArtifactKind.WEIGHTS,
+                format = ArtifactFormat.GGUF,
+                sha256 = digest,
+                sizeBytes = bytes.size.toLong(),
+                quantization = "Q4_K_M",
+            ),
+        ),
+        backends = setOf(InferenceBackend.LLAMA_CPP),
+        context = ModelContextLimits(
+            maxContextTokens = 1_024,
+            maxInputTokens = 768,
+            maxOutputTokens = 256,
+        ),
+        memory = ModelMemoryEstimate(
+            weightsBytes = bytes.size.toLong(),
+            kvCacheBytesPerToken = 0,
+            runtimeOverheadBytes = 4_096,
+            requiredHeadroomBytes = 4_096,
+            estimatedPeakBytes = bytes.size.toLong() + 8_192,
+        ),
+        requiredDeviceFeatures = setOf(DeviceFeature.CPU),
+    )
+
+    private class FakeResponse(
+        override val statusCode: Int,
+        override val rangeStart: Long?,
+        override val totalBytes: Long?,
+        override val body: InputStream,
+    ) : ArtifactTransportResponse {
+        var closed = false
+            private set
+
+        override fun close() {
+            closed = true
+            body.close()
+        }
+    }
+
+    private class FakeTransport(
+        private val responder: (rangeStart: Long) -> ArtifactTransportResponse,
+    ) : ArtifactTransport {
+        val requestedOffsets = mutableListOf<Long>()
+        val requestedUrls = mutableListOf<String>()
+
+        override fun open(url: java.net.URL, rangeStart: Long): ArtifactTransportResponse {
+            requestedOffsets += rangeStart
+            requestedUrls += url.toExternalForm()
+            return responder(rangeStart)
+        }
+    }
+
+    @Test
+    fun `download publishes only exact size and SHA verified artifacts`() {
+        val root = Files.createTempDirectory("fluid-artifact-success").toFile()
+        val fixture = manifest()
+        val response = FakeResponse(
+            statusCode = 200,
+            rangeStart = null,
+            totalBytes = payload.size.toLong(),
+            body = ByteArrayInputStream(payload),
+        )
+        val transport = FakeTransport { response }
+        val updates = mutableListOf<ArtifactIntakeProgress>()
+        try {
+            val verified = ModelArtifactIntake(transport).downloadFromHuggingFace(
+                manifest = fixture,
+                artifact = fixture.artifacts.single(),
+                storageRoot = root,
+                progress = ArtifactIntakeProgressListener { updates += it },
+            )
+
+            assertTrue(verified.file.isFile)
+            assertEquals(payload.size.toLong(), verified.file.length())
+            assertEquals(sha256(payload), verified.verifiedSha256)
+            assertEquals(fixture.license, verified.manifest.license)
+            assertEquals(fixture.source, verified.manifest.source)
+            assertTrue(transport.requestedUrls.single().startsWith("https://huggingface.co/"))
+            assertEquals(payload.size.toLong(), updates.last().bytesReceived)
+            assertTrue(response.closed)
+            assertFalse(File(verified.file.parentFile, ".${verified.file.name}.part").exists())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `interrupted transfer resumes from partial length and atomically publishes`() {
+        val root = Files.createTempDirectory("fluid-artifact-resume").toFile()
+        val fixture = manifest()
+        val resumeAt = 64 * 1024
+        val transport = FakeTransport { offset ->
+            if (offset == 0L) {
+                FakeResponse(
+                    statusCode = 206,
+                    rangeStart = 0,
+                    totalBytes = payload.size.toLong(),
+                    body = ByteArrayInputStream(payload.copyOfRange(0, resumeAt)),
+                )
+            } else {
+                FakeResponse(
+                    statusCode = 206,
+                    rangeStart = offset,
+                    totalBytes = payload.size.toLong(),
+                    body = ByteArrayInputStream(payload.copyOfRange(offset.toInt(), payload.size)),
+                )
+            }
+        }
+        val intake = ModelArtifactIntake(transport)
+        try {
+            try {
+                intake.downloadFromHuggingFace(fixture, fixture.artifacts.single(), root)
+                throw AssertionError("Expected an incomplete transfer")
+            } catch (error: ArtifactDownloadIncompleteException) {
+                assertEquals(resumeAt.toLong(), error.receivedBytes)
+                assertTrue(error.partialFile.isFile)
+                assertFalse(File(error.partialFile.parentFile, fixture.artifacts.single().fileName).exists())
+            }
+
+            val verified = intake.downloadFromHuggingFace(fixture, fixture.artifacts.single(), root)
+
+            assertEquals(listOf(0L, resumeAt.toLong()), transport.requestedOffsets)
+            assertEquals(payload.toList(), verified.file.readBytes().toList())
+            assertEquals(sha256(payload), verified.verifiedSha256)
+            assertFalse(File(verified.file.parentFile, ".model.gguf.part").exists())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `cancellation retains an unverified part but never publishes a ready file`() {
+        val root = Files.createTempDirectory("fluid-artifact-cancel").toFile()
+        val fixture = manifest()
+        var cancelled = false
+        val stream = object : ByteArrayInputStream(payload) {
+            override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                val count = super.read(buffer, offset, minOf(length, 16 * 1024))
+                if (count > 0) cancelled = true
+                return count
+            }
+        }
+        val transport = FakeTransport {
+            FakeResponse(200, null, payload.size.toLong(), stream)
+        }
+        try {
+            try {
+                ModelArtifactIntake(transport).downloadFromHuggingFace(
+                    fixture,
+                    fixture.artifacts.single(),
+                    root,
+                    cancellation = IntakeCancellation { cancelled },
+                )
+                throw AssertionError("Expected cancellation")
+            } catch (error: ArtifactIntakeCancelledException) {
+                assertTrue(error.partialFile.isFile)
+                assertTrue(error.partialFile.length() > 0)
+                assertTrue(error.partialFile.length() < payload.size)
+                assertFalse(File(error.partialFile.parentFile, fixture.artifacts.single().fileName).exists())
+            }
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `hash mismatch removes the partial file and never yields a usable artifact`() {
+        val root = Files.createTempDirectory("fluid-artifact-hash").toFile()
+        val fixture = manifest()
+        val wrongBytes = payload.copyOf().also { it[0] = (it[0].toInt() xor 0x7f).toByte() }
+        val transport = FakeTransport {
+            FakeResponse(200, null, payload.size.toLong(), ByteArrayInputStream(wrongBytes))
+        }
+        try {
+            try {
+                ModelArtifactIntake(transport).downloadFromHuggingFace(
+                    fixture,
+                    fixture.artifacts.single(),
+                    root,
+                )
+                throw AssertionError("Expected hash mismatch")
+            } catch (error: ArtifactIntegrityException) {
+                assertTrue(error.message!!.contains("SHA-256"))
+            }
+            assertFalse(root.walkTopDown().any { it.name.endsWith(".part") })
+            assertFalse(root.walkTopDown().any { it.name == "model.gguf" })
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `explicit local import retains manifest license and verifies bytes`() {
+        val root = Files.createTempDirectory("fluid-artifact-local").toFile()
+        val fixture = manifest(provider = ModelSourceProvider.LOCAL_IMPORT)
+        try {
+            val verified = ModelArtifactIntake().importLocalArtifact(
+                manifest = fixture,
+                artifact = fixture.artifacts.single(),
+                input = ByteArrayInputStream(payload),
+                storageRoot = root,
+            )
+
+            assertEquals(payload.toList(), verified.file.readBytes().toList())
+            assertEquals(fixture.license, verified.manifest.license)
+            assertEquals(fixture.source, verified.manifest.source)
+            assertEquals(sha256(payload), verified.verifiedSha256)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `invalid digest is rejected before transport is opened`() {
+        val root = Files.createTempDirectory("fluid-artifact-invalid").toFile()
+        val fixture = manifest(digest = "invalid")
+        var opened = false
+        val transport = FakeTransport {
+            opened = true
+            FakeResponse(200, null, payload.size.toLong(), ByteArrayInputStream(payload))
+        }
+        try {
+            try {
+                ModelArtifactIntake(transport).downloadFromHuggingFace(
+                    fixture,
+                    fixture.artifacts.single(),
+                    root,
+                )
+                throw AssertionError("Expected manifest validation failure")
+            } catch (_: InvalidModelManifestException) {
+                // Invalid metadata never reaches the transport.
+            }
+            assertFalse(opened)
+            assertTrue(root.listFiles().isNullOrEmpty())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `unsafe artifact path is rejected before creating model files`() {
+        val root = Files.createTempDirectory("fluid-artifact-traversal").toFile()
+        val fixture = manifest(fileName = "../outside.gguf")
+        val transport = FakeTransport {
+            throw AssertionError("Transport must not be opened for invalid artifact paths")
+        }
+        try {
+            try {
+                ModelArtifactIntake(transport).downloadFromHuggingFace(
+                    fixture,
+                    fixture.artifacts.single(),
+                    root,
+                )
+                throw AssertionError("Expected unsafe path rejection")
+            } catch (_: InvalidModelManifestException) {
+                // Manifest validator rejects traversal components.
+            }
+            assertTrue(root.listFiles().isNullOrEmpty())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `non Hugging Face manifests cannot use the remote downloader`() {
+        val root = Files.createTempDirectory("fluid-artifact-source").toFile()
+        val fixture = manifest(provider = ModelSourceProvider.LOCAL_IMPORT)
+        var opened = false
+        val transport = FakeTransport {
+            opened = true
+            FakeResponse(200, null, payload.size.toLong(), ByteArrayInputStream(payload))
+        }
+        try {
+            try {
+                ModelArtifactIntake(transport).downloadFromHuggingFace(
+                    fixture,
+                    fixture.artifacts.single(),
+                    root,
+                )
+                throw AssertionError("Expected unsupported source")
+            } catch (_: UnsupportedArtifactSourceException) {
+                // Local sources require an explicit user-selected stream.
+            }
+            assertFalse(opened)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+}
