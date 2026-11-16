@@ -328,21 +328,41 @@ class ModelArtifactIntake(
         // Hash the model ID and immutable revision into a single path segment. Untrusted
         // repository/model identifiers never become filesystem path components.
         val modelKey = sha256Hex((manifest.id + "@" + manifest.source.revision).toByteArray(StandardCharsets.UTF_8))
-        val modelDirectory = File(root, modelKey).canonicalFile
+        val modelDirectory = File(root, modelKey).absoluteFile.normalize()
         requireInside(root, modelDirectory)
+        if (Files.isSymbolicLink(modelDirectory.toPath())) {
+            throw UnsafeArtifactDestinationException("Model artifact directory cannot be a symbolic link.")
+        }
         if (!modelDirectory.exists() && !modelDirectory.mkdirs()) {
             throw UnsafeArtifactDestinationException("Could not create model artifact directory.")
         }
-
-        val target = File(modelDirectory, artifact.fileName).canonicalFile
-        requireInside(modelDirectory, target)
-        val parent = target.parentFile
-            ?: throw UnsafeArtifactDestinationException("Artifact destination has no parent directory.")
-        if (!parent.exists() && !parent.mkdirs()) {
-            throw UnsafeArtifactDestinationException("Could not create artifact destination directory.")
+        if (!modelDirectory.isDirectory) {
+            throw UnsafeArtifactDestinationException("Model artifact destination is not a directory.")
         }
 
-        val partial = File(parent, "." + target.name + ".part").canonicalFile
+        // Walk the validated relative filename one component at a time. Check the lexical path
+        // before resolving it: canonicalizing first would hide an in-root symlink by replacing
+        // the symlink path with its target path.
+        val segments = artifact.fileName.split('/')
+        var parent = modelDirectory
+        for (segment in segments.dropLast(1)) {
+            val next = File(parent, segment).absoluteFile.normalize()
+            requireInside(modelDirectory, next)
+            if (Files.isSymbolicLink(next.toPath())) {
+                throw UnsafeArtifactDestinationException("Symbolic-link artifact directories are not accepted.")
+            }
+            if (!next.exists() && !next.mkdir()) {
+                throw UnsafeArtifactDestinationException("Could not create artifact destination directory.")
+            }
+            if (!next.isDirectory) {
+                throw UnsafeArtifactDestinationException("Artifact destination component is not a directory.")
+            }
+            parent = next
+        }
+
+        val target = File(parent, segments.last()).absoluteFile.normalize()
+        val partial = File(parent, "." + target.name + ".part").absoluteFile.normalize()
+        requireInside(modelDirectory, target)
         requireInside(modelDirectory, partial)
         if (Files.isSymbolicLink(target.toPath()) || Files.isSymbolicLink(partial.toPath())) {
             throw UnsafeArtifactDestinationException("Symbolic-link artifact destinations are not accepted.")
