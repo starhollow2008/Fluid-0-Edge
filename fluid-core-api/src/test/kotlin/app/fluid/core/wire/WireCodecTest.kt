@@ -162,6 +162,20 @@ class WireCodecTest {
         }
     }
 
+    @Test
+    fun `multi byte UTF8 outbound payload cannot bypass Binder byte limit`() {
+        val request = CapabilityRequest(
+            capabilityId = CapabilityId("fluid.sample.echo"),
+            arguments = (0 until 17).associate { "k$it" to "é".repeat(6_000) },
+        )
+        try {
+            WireCodec.encodeRequest(request)
+            throw AssertionError("expected oversized UTF-8 payload rejection")
+        } catch (error: WireCodec.WireCodecException) {
+            assertTrue(error.message!!.contains("Binder bound"))
+        }
+    }
+
     @Test(expected = WireCodec.WireCodecException::class)
     fun `oversized wire payload is rejected before binder`() {
         val request = CapabilityRequest(
