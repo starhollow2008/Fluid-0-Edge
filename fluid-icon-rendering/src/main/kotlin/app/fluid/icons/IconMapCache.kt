@@ -47,7 +47,6 @@ class IconMapCache(
 
     fun getOrExtract(
         key: IconMapCacheKey,
-        source: Bitmap,
         extract: () -> IconMapExtraction,
     ): IconMapExtraction = synchronized(lock) {
         cache.get(key)?.let {
