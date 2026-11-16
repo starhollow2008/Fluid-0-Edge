@@ -437,6 +437,40 @@ class ModelArtifactIntakeTest {
     }
 
     @Test
+    fun `symlinked artifact directory inside storage root is rejected before writing`() {
+        val root = Files.createTempDirectory("fluid-artifact-symlink").toFile()
+        val fixture = manifest()
+        val modelKey = sha256(
+            (fixture.id + "@" + fixture.source.revision).toByteArray(Charsets.UTF_8),
+        )
+        val modelDirectory = File(root, modelKey)
+        val redirectedDirectory = File(modelDirectory, "redirected")
+        assertTrue(redirectedDirectory.mkdirs())
+        val symlinkedDirectory = File(modelDirectory, "weights")
+        Files.createSymbolicLink(symlinkedDirectory.toPath(), redirectedDirectory.toPath())
+
+        val transport = FakeTransport {
+            throw AssertionError("Symlinked destinations must be rejected before HTTP")
+        }
+        try {
+            try {
+                ModelArtifactIntake(transport, validProvenanceVerifier()).downloadFromHuggingFace(
+                    fixture,
+                    fixture.artifacts.single(),
+                    root,
+                )
+                throw AssertionError("Expected symlink destination rejection")
+            } catch (_: UnsafeArtifactDestinationException) {
+                // The lexical weights/ component is a symlink, even though its target is in-root.
+            }
+            assertTrue(redirectedDirectory.listFiles().isNullOrEmpty())
+            assertTrue(transport.requestedOffsets.isEmpty())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun `non Hugging Face manifests cannot use the remote downloader`() {
         val root = Files.createTempDirectory("fluid-artifact-source").toFile()
         val fixture = manifest(provider = ModelSourceProvider.LOCAL_IMPORT)
