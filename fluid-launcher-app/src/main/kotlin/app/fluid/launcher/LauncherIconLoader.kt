@@ -68,7 +68,7 @@ internal class LauncherIconLoader private constructor(
         WORKER_COUNT,
         0L,
         TimeUnit.MILLISECONDS,
-        PriorityBlockingQueue(),
+        PriorityBlockingQueue<Runnable>(),
         ThreadFactory { runnable ->
             Thread(runnable, "FluidLauncherIcon-${sequence.incrementAndGet()}").apply {
                 priority = Thread.NORM_PRIORITY - 1
@@ -127,7 +127,7 @@ internal class LauncherIconLoader private constructor(
         onUpdate: (IconRenderOutput) -> Unit,
     ) {
         val normalized = loadNormalizedSource(app) ?: return
-        if (request.isCancelled || Thread.currentThread().isInterrupted) return
+        if (request.isCancelled || closed.get() || Thread.currentThread().isInterrupted) return
 
         // A changed package update time creates a new source revision even when the app reuses
         // identical pixels. Old package builds therefore cannot be mistaken for the new source.
@@ -136,7 +136,7 @@ internal class LauncherIconLoader private constructor(
         )
 
         callbackExecutor.execute {
-            if (!request.isCancelled) {
+            if (!request.isCancelled && !closed.get()) {
                 onUpdate(
                     IconRenderOutput(
                         bitmap = normalized.bitmap,
@@ -146,7 +146,7 @@ internal class LauncherIconLoader private constructor(
                 )
             }
         }
-        if (request.isCancelled || Thread.currentThread().isInterrupted) return
+        if (request.isCancelled || closed.get() || Thread.currentThread().isInterrupted) return
 
         val renderRequest = pipeline.request(
             packageName = app.packageName,
@@ -155,7 +155,7 @@ internal class LauncherIconLoader private constructor(
             preset = DimensionalIconPreset.CERAMIC,
             callbackExecutor = callbackExecutor,
             onComplete = { output ->
-                if (!request.isCancelled) onUpdate(output)
+                if (!request.isCancelled && !closed.get()) onUpdate(output)
             },
         )
         request.attachRenderRequest(renderRequest)
