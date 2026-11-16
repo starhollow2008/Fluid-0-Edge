@@ -65,9 +65,10 @@ class CiSummaryTests(unittest.TestCase):
             (root / "sample-client" / "build" / "outputs" / "apk" / "androidTest" / "debug" / "sample-client-debug-androidTest.apk").write_bytes(b"test-apk")
             with mock.patch.object(summary, "ROOT", root), mock.patch.object(summary, "GALLERY", root):
                 status, failures = summary.determine_status(checks, junit, gallery, [f"a{i}.apk" for i in range(6)])
+                app_apks = summary.collect_apks()
         self.assertEqual(status, "PASSED")
         self.assertEqual(failures, [])
-        self.assertEqual(summary.collect_apks(), ["sample-client/build/outputs/apk/debug/sample-client-debug.apk"])
+        self.assertEqual(app_apks, ["sample-client/build/outputs/apk/debug/sample-client-debug.apk"])
 
     def test_read_toolchain_extracts_project_versions(self):
         with tempfile.TemporaryDirectory() as temporary:
