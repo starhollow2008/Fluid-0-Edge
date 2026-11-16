@@ -188,6 +188,14 @@ class FluidCoreService : Service() {
                 }
             }?.toSet() ?: emptySet()
 
+            // requiredScopes is client input, not proof of a grant. Verify the caller's
+            // current Android/Fluid grants before storing the filter.
+            val scopeDecision = enforcer.checkScopes(
+                requiredScopes = scopes,
+                foregroundNow = isCallerForeground(identity),
+            )
+            if (scopeDecision is app.fluid.core.ScopeDecision.Denied) return false
+
             val handle = eventHub.subscribe(
                 app.fluid.core.EventFilter(types = types.toSet(), requiredScopes = scopes),
             ) { envelope ->
