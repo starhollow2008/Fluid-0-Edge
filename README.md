@@ -86,6 +86,9 @@ fluid-core-permissions/  Service-side scope enforcement and audit
 fluid-core-events/    Bounded lifecycle-aware event hub and reconciliation
 fluid-core-settings/  Shared settings schema and migrations
 fluid-ai-catalog/    Versioned model metadata and verified artifact intake
+fluid-launcher-app/  Independent HOME/launcher Android application
+fluid-capture-app/   CameraX preview and runtime camera capability discovery
+fluid-ai-catalog/    Versioned model metadata and verified artifact intake
 fluid-launcher-app/  Independent HOME/launcher application
 fluid-capture-app/   CameraX preview and runtime camera capabilities
 sample-provider/      Sample provider package (two harmless capabilities)
@@ -111,7 +114,7 @@ download `fluid-apks-<full-commit-sha>` from the **Artifacts** section at the bo
 summary.
 
 The ZIP contains debug and unsigned release APKs for each application module that produces an APK
-(for example, `fluid-core-app`, `sample-provider`, and `sample-client`). Release APKs are CI
+(for example, `fluid-core-app`, `fluid-launcher-app`, `fluid-capture-app`, `sample-provider`, and `sample-client`). Release APKs are CI
 validation artifacts, not signed distribution packages. Test XML reports are uploaded separately
 as `fluid-test-results-<full-commit-sha>`. Both artifact types are retained for 14 days.
 
