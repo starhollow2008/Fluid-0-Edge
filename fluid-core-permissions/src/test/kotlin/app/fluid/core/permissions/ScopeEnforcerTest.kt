@@ -104,6 +104,35 @@ class ScopeEnforcerTest {
     }
 
     @Test
+    fun `Android runtime permission revocation is rechecked on every invocation`() {
+        val packageName = context.packageName
+        val store = TestStore(
+            policies = mapOf(
+                "$packageName:sample.echo" to PermissionPolicyState(PermissionPolicy.ALLOW_PERSISTENT),
+            ),
+            androidPermission = "android.permission.CAMERA",
+        )
+        var permissionGranted = true
+        val verifier = object : CallerIdentityVerifier {
+            override fun verifyCurrentCaller(): CallerIdentity = caller(packageName)
+        }
+        val enforcer = ScopeEnforcer(
+            context = context,
+            verifier = verifier,
+            store = store,
+            androidPermissionChecker = { _, _ -> permissionGranted },
+        )
+
+        assertEquals(ScopeDecision.Allowed, enforcer.check(echoDescriptor, foregroundNow = true))
+
+        // Simulate Android revoking the runtime permission while the Fluid scope remains granted.
+        permissionGranted = false
+        val revoked = enforcer.check(echoDescriptor, foregroundNow = true)
+        val error = (revoked as ScopeDecision.Denied).error
+        assertEquals("android.permission.missing", error.code)
+    }
+
+    @Test
     fun `denied fluid scope rejects with typed error`() {
         val decision = enforcer(caller(), TestStore()).check(echoDescriptor, foregroundNow = true)
         val error = (decision as ScopeDecision.Denied).error
