@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -197,7 +198,7 @@ internal fun LauncherScreen(
                     Spacer(modifier = Modifier.width(4.dp))
                     Column(
                         modifier = Modifier
-                            .width(34.dp)
+                            .width(40.dp)
                             .verticalScroll(rememberScrollState())
                             .background(
                                 MaterialTheme.colorScheme.surfaceVariant,
@@ -218,9 +219,8 @@ internal fun LauncherScreen(
                                             scope.launch { listState.animateScrollToItem(index) }
                                         }
                                     }
-                                    .padding(vertical = 2.dp)
-                                    .width(30.dp)
-                                    .height(28.dp),
+                                    .sizeIn(minWidth = 36.dp, minHeight = 32.dp)
+                                    .padding(horizontal = 4.dp, vertical = 3.dp),
                             )
                         }
                     }
