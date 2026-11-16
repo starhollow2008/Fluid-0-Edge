@@ -292,6 +292,32 @@ class ModelArtifactIntakeTest {
     }
 
     @Test
+    fun `local import with a digest mismatch never publishes the artifact`() {
+        val root = Files.createTempDirectory("fluid-artifact-local-hash").toFile()
+        val fixture = manifest(provider = ModelSourceProvider.LOCAL_IMPORT)
+        val wrongBytes = payload.copyOf().also {
+            it[it.lastIndex] = (it[it.lastIndex].toInt() xor 0x55).toByte()
+        }
+        try {
+            try {
+                ModelArtifactIntake().importLocalArtifact(
+                    manifest = fixture,
+                    artifact = fixture.artifacts.single(),
+                    input = ByteArrayInputStream(wrongBytes),
+                    storageRoot = root,
+                )
+                throw AssertionError("Expected local artifact digest rejection")
+            } catch (error: ArtifactIntegrityException) {
+                assertTrue(error.message!!.contains("SHA-256"))
+            }
+            assertFalse(root.walkTopDown().any { it.name.endsWith(".part") })
+            assertFalse(root.walkTopDown().any { it.name == "model.gguf" })
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun `local import requires explicit local import provenance`() {
         val root = Files.createTempDirectory("fluid-artifact-local-source").toFile()
         val fixture = manifest(provider = ModelSourceProvider.HUGGING_FACE)
