@@ -21,10 +21,16 @@ class CiSummaryTests(unittest.TestCase):
                 encoding="utf-8",
             )
             (target / "broken.xml").write_text("<testsuite", encoding="utf-8")
+            android_target = root / "sample-app" / "build" / "outputs" / "androidTest-results" / "connected" / "debug"
+            android_target.mkdir(parents=True)
+            (android_target / "TEST-instrumented.xml").write_text(
+                '<testsuite tests="2" failures="0" errors="0" skipped="0"></testsuite>',
+                encoding="utf-8",
+            )
             with mock.patch.object(summary, "ROOT", root):
                 self.assertEqual(
                     summary.parse_junit(),
-                    {"files": 1, "tests": 5, "failures": 1, "errors": 1, "skipped": 1},
+                    {"files": 2, "tests": 7, "failures": 1, "errors": 1, "skipped": 1},
                 )
 
     def test_determine_status_passes_complete_evidence(self):
@@ -53,10 +59,15 @@ class CiSummaryTests(unittest.TestCase):
             root = Path(temporary)
             (root / "core.png").write_bytes(b"png")
             (root / "core.xml").write_text("<hierarchy/>", encoding="utf-8")
-            with mock.patch.object(summary, "GALLERY", root):
+            (root / "sample-client" / "build" / "outputs" / "apk" / "debug").mkdir(parents=True)
+            (root / "sample-client" / "build" / "outputs" / "apk" / "debug" / "sample-client-debug.apk").write_bytes(b"apk")
+            (root / "sample-client" / "build" / "outputs" / "apk" / "androidTest" / "debug").mkdir(parents=True)
+            (root / "sample-client" / "build" / "outputs" / "apk" / "androidTest" / "debug" / "sample-client-debug-androidTest.apk").write_bytes(b"test-apk")
+            with mock.patch.object(summary, "ROOT", root), mock.patch.object(summary, "GALLERY", root):
                 status, failures = summary.determine_status(checks, junit, gallery, [f"a{i}.apk" for i in range(6)])
         self.assertEqual(status, "PASSED")
         self.assertEqual(failures, [])
+        self.assertEqual(summary.collect_apks(), ["sample-client/build/outputs/apk/debug/sample-client-debug.apk"])
 
     def test_read_toolchain_extracts_project_versions(self):
         with tempfile.TemporaryDirectory() as temporary:
