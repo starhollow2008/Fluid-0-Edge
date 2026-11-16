@@ -7,7 +7,6 @@ import java.nio.file.Files
 import java.security.MessageDigest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -246,6 +245,28 @@ class ModelArtifactIntakeTest {
             assertEquals(fixture.license, verified.manifest.license)
             assertEquals(fixture.source, verified.manifest.source)
             assertEquals(sha256(payload), verified.verifiedSha256)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `local import requires explicit local import provenance`() {
+        val root = Files.createTempDirectory("fluid-artifact-local-source").toFile()
+        val fixture = manifest(provider = ModelSourceProvider.HUGGING_FACE)
+        try {
+            try {
+                ModelArtifactIntake().importLocalArtifact(
+                    manifest = fixture,
+                    artifact = fixture.artifacts.single(),
+                    input = ByteArrayInputStream(payload),
+                    storageRoot = root,
+                )
+                throw AssertionError("Expected source provenance rejection")
+            } catch (_: UnsupportedArtifactSourceException) {
+                // The caller must label an explicitly selected local source as LOCAL_IMPORT.
+            }
+            assertTrue(root.listFiles().isNullOrEmpty())
         } finally {
             root.deleteRecursively()
         }
