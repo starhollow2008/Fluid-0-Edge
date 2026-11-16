@@ -122,6 +122,7 @@ class LauncherIconLoaderTest {
         try {
             val request = loader.request(app(), favorite = false) {
                 callbackCount.incrementAndGet()
+                callbackReceived.countDown()
             }
             assertTrue("Icon source did not begin", sourceStarted.await(5, TimeUnit.SECONDS))
             request.cancel()
