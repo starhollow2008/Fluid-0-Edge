@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -33,6 +34,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -58,6 +61,7 @@ internal fun LauncherScreen(
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     val filtered = remember(apps, query) { LauncherSearch.rank(apps, query) }
+    val homeSettingsActionVisible = remember(query) { LauncherSearch.offersHomeSettings(query) }
     val favorites = remember(apps, favoriteIds) {
         favoriteIds.mapNotNull { id -> apps.firstOrNull { it.id == id } }
     }
@@ -146,8 +150,30 @@ internal fun LauncherScreen(
                     } else {
                         item(key = "search-results-header") {
                             SectionHeader(
-                                if (filtered.isEmpty()) "No matching apps" else "Search results",
+                                if (filtered.isEmpty() && !homeSettingsActionVisible) "No matching apps" else "Search results",
                             )
+                        }
+                    }
+
+                    if (query.isNotBlank() && homeSettingsActionVisible) {
+                        item(key = "launcher-action:home-settings") {
+                            Card(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable(onClick = onOpenHomeSettings),
+                            ) {
+                                Column(modifier = Modifier.padding(14.dp)) {
+                                    Text(
+                                        "Open Android Home settings",
+                                        style = MaterialTheme.typography.bodyLarge,
+                                    )
+                                    Text(
+                                        "Launcher setting · Android system",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
                         }
                     }
 
@@ -171,7 +197,8 @@ internal fun LauncherScreen(
                     Spacer(modifier = Modifier.width(4.dp))
                     Column(
                         modifier = Modifier
-                            .width(26.dp)
+                            .width(34.dp)
+                            .verticalScroll(rememberScrollState())
                             .background(
                                 MaterialTheme.colorScheme.surfaceVariant,
                                 RoundedCornerShape(14.dp),
@@ -191,7 +218,9 @@ internal fun LauncherScreen(
                                             scope.launch { listState.animateScrollToItem(index) }
                                         }
                                     }
-                                    .padding(vertical = 1.dp),
+                                    .padding(vertical = 2.dp)
+                                    .width(30.dp)
+                                    .height(28.dp),
                             )
                         }
                     }
@@ -256,12 +285,27 @@ private fun LauncherAppRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            TextButton(onClick = onToggleFavorite) {
+            TextButton(
+                onClick = onToggleFavorite,
+                modifier = Modifier.semantics {
+                    contentDescription = if (favorite) {
+                        "Remove ${app.label} from favorites"
+                    } else {
+                        "Add ${app.label} to favorites"
+                    }
+                },
+            ) {
                 Text(if (favorite) "★" else "☆")
             }
             if (showReorder) {
-                TextButton(onClick = { onMoveUp?.invoke() }) { Text("↑") }
-                TextButton(onClick = { onMoveDown?.invoke() }) { Text("↓") }
+                TextButton(
+                    onClick = { onMoveUp?.invoke() },
+                    modifier = Modifier.semantics { contentDescription = "Move ${app.label} up" },
+                ) { Text("↑") }
+                TextButton(
+                    onClick = { onMoveDown?.invoke() },
+                    modifier = Modifier.semantics { contentDescription = "Move ${app.label} down" },
+                ) { Text("↓") }
             }
         }
     }
