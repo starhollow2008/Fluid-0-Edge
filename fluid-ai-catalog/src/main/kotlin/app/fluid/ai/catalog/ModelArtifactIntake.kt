@@ -232,6 +232,11 @@ class ModelArtifactIntake(
         progress: ArtifactIntakeProgressListener = ArtifactIntakeProgressListener.NONE,
     ): VerifiedModelArtifact {
         validateArtifactMembership(manifest, artifact)
+        if (manifest.source.provider != ModelSourceProvider.LOCAL_IMPORT) {
+            throw UnsupportedArtifactSourceException(
+                "Explicit local import requires a manifest with LOCAL_IMPORT provenance.",
+            )
+        }
         val paths = resolvePaths(storageRoot, manifest, artifact)
         existingVerified(paths.target, manifest, artifact)?.let { return it }
 
@@ -577,14 +582,27 @@ class HttpsArtifactTransport(
         override val rangeStart: Long?,
         override val totalBytes: Long?,
     ) : ArtifactTransportResponse {
+        private var openedBody: InputStream? = null
+
         override val body: InputStream
-            get() = connection.inputStream
+            get() {
+                val existing = openedBody
+                if (existing != null) return existing
+                return connection.inputStream.also { openedBody = it }
+            }
 
         override fun close() {
             try {
-                connection.disconnect()
+                openedBody?.close()
+                connection.errorStream?.close()
             } catch (_: Exception) {
-                // Disconnect is best-effort after the stream has been closed by the caller.
+                // Closing the response body is best-effort during transport teardown.
+            } finally {
+                try {
+                    connection.disconnect()
+                } catch (_: Exception) {
+                    // Disconnect is best-effort after stream closure.
+                }
             }
         }
     }
