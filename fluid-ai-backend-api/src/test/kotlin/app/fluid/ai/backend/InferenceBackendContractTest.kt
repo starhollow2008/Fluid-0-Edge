@@ -14,7 +14,6 @@ import app.fluid.ai.catalog.ModelSource
 import app.fluid.ai.catalog.ModelSourceProvider
 import app.fluid.ai.catalog.ModelTask
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.flow.take
@@ -23,7 +22,6 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -113,7 +111,7 @@ abstract class InferenceBackendContractTest {
 
             assertTrue(progress.size >= 3)
             assertTrue(progress.zipWithNext().all { (left, right) -> right.fraction >= left.fraction })
-            assertEquals(1f, progress.last().fraction)
+            assertEquals(1f, progress.last().fraction, 0f)
             assertEquals(ExecutionTarget.CPU, ready.executionTarget)
             assertTrue(ready.id in backend.state.value.loadedModels)
         }
@@ -140,6 +138,56 @@ abstract class InferenceBackendContractTest {
             assertTrue(exception is UnsupportedModelException)
             assertEquals(BackendPhase.IDLE, backend.state.value.phase)
             assertTrue(backend.state.value.loadedModels.isEmpty())
+        }
+    }
+
+    @Test
+    fun loadFailureIsTypedAndRollsBackPartiallyCreatedModelState() = runBlocking {
+        val backend = FakeInferenceBackend(failLoad = true)
+        try {
+            val error = try {
+                backend.loadModel(
+                    supportedManifest(),
+                    ModelLoadOptions(contextTokens = 1024),
+                ).toList()
+                null
+            } catch (failure: BackendException) {
+                failure
+            }
+            assertTrue(error is BackendLoadException)
+            assertTrue(backend.state.value.loadedModels.isEmpty())
+            assertEquals(BackendPhase.IDLE, backend.state.value.phase)
+        } finally {
+            backend.shutdown()
+        }
+    }
+
+    @Test
+    fun cancellingLoadBeforeReadyRollsBackPreparedModel() = runBlocking {
+        val beforeReady = CompletableDeferred<Unit>()
+        val releaseReady = CompletableDeferred<Unit>()
+        val backend = FakeInferenceBackend(
+            beforeReady = {
+                beforeReady.complete(Unit)
+                releaseReady.await()
+            },
+        )
+        try {
+            val collector = launch {
+                backend.loadModel(
+                    supportedManifest(),
+                    ModelLoadOptions(contextTokens = 1024),
+                ).collect()
+            }
+            withTimeout(5_000) { beforeReady.await() }
+            collector.cancelAndJoin()
+            releaseReady.complete(Unit)
+
+            assertTrue(backend.state.value.loadedModels.isEmpty())
+            assertEquals(BackendPhase.IDLE, backend.state.value.phase)
+        } finally {
+            releaseReady.complete(Unit)
+            backend.shutdown()
         }
     }
 
@@ -230,8 +278,18 @@ abstract class InferenceBackendContractTest {
     fun shutdownCancelsRequestsAndMakesFutureCallsFailClosed() = runBlocking {
         val backend = createBackend()
         val model = loadSupportedModel(backend)
+        val started = CompletableDeferred<Unit>()
+        val collector = launch {
+            backend.stream(request(model, id = "shutdown-request")).collect { event ->
+                if (event is InferenceEvent.Started) started.complete(Unit)
+            }
+        }
+        withTimeout(5_000) { started.await() }
+
         val result = backend.shutdown()
+        collector.join()
         assertEquals(1, result.unloadedModels)
+        assertEquals(1, result.cancelledRequests)
         assertEquals(BackendPhase.CLOSED, backend.state.value.phase)
 
         val exception = try {
