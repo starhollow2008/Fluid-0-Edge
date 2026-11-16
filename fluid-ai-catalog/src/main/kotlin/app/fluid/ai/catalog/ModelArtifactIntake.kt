@@ -1,6 +1,5 @@
 package app.fluid.ai.catalog
 
-import java.io.ByteArrayInputStream
 import java.io.Closeable
 import java.io.File
 import java.io.IOException
