@@ -96,6 +96,11 @@ class ArtifactTransportException(message: String, cause: Throwable? = null) :
  * the exact byte count and SHA-256 digest match the manifest is that file atomically renamed to
  * its final artifact name. A returned VerifiedModelArtifact is the only success/ready signal;
  * partial files are never returned as usable artifacts.
+ *
+ * All public operations are synchronous and may block on network or storage I/O. Call them from
+ * a bounded worker/IO executor, never from the Android main thread or a Binder transaction.
+ * Cancellation is cooperative between bounded read operations; progress callbacks execute on
+ * the calling thread and should return quickly.
  */
 class ModelArtifactIntake(
     private val transport: ArtifactTransport = HttpsArtifactTransport(),
