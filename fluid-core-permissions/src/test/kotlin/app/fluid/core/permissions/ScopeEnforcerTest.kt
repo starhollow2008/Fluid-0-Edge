@@ -150,6 +150,26 @@ class ScopeEnforcerTest {
     }
 
     @Test
+    fun `event subscription scope checks use the current caller grants`() {
+        val scope = FluidScope("contacts.read")
+        val allowedStore = TestStore(
+            policies = mapOf(
+                "app.fluid.sample.client:contacts.read" to
+                    PermissionPolicyState(PermissionPolicy.ALLOW_PERSISTENT),
+            ),
+        )
+        assertEquals(
+            ScopeDecision.Allowed,
+            enforcer(caller(), allowedStore).checkScopes(setOf(scope), foregroundNow = true),
+        )
+
+        val denied = enforcer(caller(), TestStore())
+            .checkScopes(setOf(scope), foregroundNow = true)
+        val error = (denied as ScopeDecision.Denied).error
+        assertEquals("scope.denied", error.code)
+    }
+
+    @Test
     fun `revoked persistent scope grant is denied on the next invocation`() {
         val key = "app.fluid.sample.client:sample.echo"
         val policies = mutableMapOf(
