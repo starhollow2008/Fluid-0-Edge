@@ -7,7 +7,6 @@ import android.graphics.Paint
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -118,7 +117,7 @@ class SoftwareDimensionalIconRendererTest {
 
         assertFalse(ceramic.usedOriginalFallback)
         assertFalse(metal.usedOriginalFallback)
-        assertNotEquals(pixelBytes(ceramic.bitmap), pixelBytes(metal.bitmap))
+        assertFalse(pixelBytes(ceramic.bitmap).contentEquals(pixelBytes(metal.bitmap)))
         assertArrayEquals(pixelBytes(ceramic.bitmap), pixelBytes(ceramicAgain.bitmap))
         assertEquals(96, ceramic.bitmap.width)
         assertEquals(96, metal.bitmap.height)
