@@ -66,7 +66,7 @@ A deliberate design decision: Fluid will **not** create or distribute icon packs
 
 - [ ] Model manifest and compatibility metadata.
 - [ ] Model download/import, integrity validation and storage management.
-- [ ] Inference backend interface and llama.cpp adapter.
+- [ ] Inference backend interface and llama.cpp adapter. (#52 contract API in review; #53 native adapter remains separate)
 - [ ] Runtime memory budgeting, load/unload and cancellation.
 - [ ] One text-model end-to-end test on supported Android hardware.
 - [ ] Capability tool execution with permission checks.
