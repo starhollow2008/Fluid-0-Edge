@@ -14,8 +14,6 @@ import android.graphics.drawable.Drawable
 import org.robolectric.RuntimeEnvironment
 import android.content.Context
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -53,10 +51,16 @@ class DrawableIconNormalizerTest {
         assertEquals(80, normalized.bitmap.height)
         assertTrue(normalized.bitmap.hasAlpha())
         assertFalse(normalized.bitmap.isRecycled)
+        val pixels = IntArray(normalized.bitmap.width * normalized.bitmap.height)
+        normalized.bitmap.getPixels(
+            pixels, 0, normalized.bitmap.width, 0, 0,
+            normalized.bitmap.width, normalized.bitmap.height,
+        )
+        assertTrue(pixels.any { Color.alpha(it) > 0 })
     }
 
     @Test
-    fun adaptiveIconDrawableKeepsItsBackgroundAndForegroundLayers() {
+    fun adaptiveIconDrawableNormalizesAndRestoresInputBounds() {
         val foreground = Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888).apply {
             eraseColor(Color.WHITE)
         }
