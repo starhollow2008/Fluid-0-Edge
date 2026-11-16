@@ -40,7 +40,7 @@ class IconMapExtractorTest {
 
     @Test
     fun oversizedSourceIsDownsampledBeforeMapAllocation() {
-        val source = circleIcon(width = 1024, height = 512, radius = 180)
+        val source = circleIcon(width = 1024, height = 512, radius = 180f)
 
         val extraction = IconMapExtractor(maximumInputDimension = 128).extract(source)
         assertNotNull(extraction.maps)
