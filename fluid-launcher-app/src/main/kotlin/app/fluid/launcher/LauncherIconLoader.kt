@@ -41,13 +41,7 @@ internal class LauncherIconLoader private constructor(
         packageManager: PackageManager,
         callbackExecutor: Executor,
     ) : this(
-        sourceLoader = { app ->
-            PackageManagerIconSource(packageManager).loadActivityIcon(
-                packageName = app.packageName,
-                className = app.className,
-                requestedSize = ICON_SOURCE_SIZE,
-            )
-        },
+        sourceLoader = sourceFor(packageManager),
         callbackExecutor = callbackExecutor,
         mapCache = IconMapCache(),
         renderCache = IconRenderCache(),
@@ -222,6 +216,17 @@ internal class LauncherIconLoader private constructor(
     }
 
     private companion object {
+        fun sourceFor(packageManager: PackageManager): (LauncherApp) -> NormalizedIcon? {
+            val source = PackageManagerIconSource(packageManager)
+            return { app ->
+                source.loadActivityIcon(
+                    packageName = app.packageName,
+                    className = app.className,
+                    requestedSize = ICON_SOURCE_SIZE,
+                )
+            }
+        }
+
         const val ICON_SOURCE_SIZE = 96
         const val MAX_SOURCE_CACHE_BYTES = 4 * 1024 * 1024
         const val FAVORITE_PRIORITY = 0
