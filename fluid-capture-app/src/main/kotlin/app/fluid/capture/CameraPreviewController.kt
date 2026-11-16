@@ -158,15 +158,37 @@ internal class CameraPreviewController(
                         if (released) return@Observer
                         val cameraError = state.error
                         if (cameraError != null) {
-                            emit(
-                                CameraPreviewUiState(
-                                    phase = CameraPreviewPhase.UNAVAILABLE,
-                                    message = "Camera interrupted (code ${cameraError.code}): " +
-                                        (cameraError.cause?.message ?: "camera unavailable"),
-                                    cameras = capabilities,
-                                    selectedCameraId = selected.cameraId,
-                                ),
-                            )
+                            val message = "Camera interrupted (code ${cameraError.code}): " +
+                                (cameraError.cause?.message ?: "camera unavailable")
+                            if (cameraError.code == CameraState.ERROR_CAMERA_REMOVED) {
+                                // A removed USB/external camera is terminal in CameraX 1.6+.
+                                // Unbind its use case and refresh the remaining camera list.
+                                stopActivePreview()
+                                val remaining = try {
+                                    provider?.availableCameraInfos
+                                        ?.mapNotNull { info -> runCatching { info.toCapabilities() }.getOrNull() }
+                                        .orEmpty()
+                                        .filterNot { it.cameraId == selected.cameraId }
+                                } catch (_: Exception) {
+                                    capabilities.filterNot { it.cameraId == selected.cameraId }
+                                }
+                                emit(
+                                    CameraPreviewUiState(
+                                        phase = CameraPreviewPhase.UNAVAILABLE,
+                                        message = "Camera was removed. Select another available lens.",
+                                        cameras = remaining,
+                                    ),
+                                )
+                            } else {
+                                emit(
+                                    CameraPreviewUiState(
+                                        phase = CameraPreviewPhase.UNAVAILABLE,
+                                        message = message,
+                                        cameras = capabilities,
+                                        selectedCameraId = selected.cameraId,
+                                    ),
+                                )
+                            }
                         } else {
                             when (state.type) {
                                 CameraState.Type.OPEN -> emit(
@@ -211,6 +233,11 @@ internal class CameraPreviewController(
 
     fun release() {
         released = true
+        stopActivePreview()
+    }
+
+    /** Removes this controller's observer and use case without affecting other CameraX clients. */
+    private fun stopActivePreview() {
         val currentInfo = observedCameraInfo
         val currentObserver = cameraStateObserver
         observedCameraInfo = null
