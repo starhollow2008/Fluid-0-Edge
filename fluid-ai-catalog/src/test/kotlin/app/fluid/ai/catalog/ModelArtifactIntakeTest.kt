@@ -314,6 +314,78 @@ class ModelArtifactIntakeTest {
     }
 
     @Test
+    fun `upstream provenance mismatch blocks the network artifact request`() {
+        val root = Files.createTempDirectory("fluid-artifact-provenance-gate").toFile()
+        val fixture = manifest()
+        var transportOpened = false
+        val transport = FakeTransport {
+            transportOpened = true
+            FakeResponse(200, null, payload.size.toLong(), ByteArrayInputStream(payload))
+        }
+        val verifier = ModelProvenanceVerifier {
+            throw ModelProvenanceException("Upstream license did not match the manifest.")
+        }
+        try {
+            try {
+                ModelArtifactIntake(transport, verifier).downloadFromHuggingFace(
+                    fixture,
+                    fixture.artifacts.single(),
+                    root,
+                )
+                throw AssertionError("Expected provenance rejection")
+            } catch (_: ModelProvenanceException) {
+                // Provenance must be checked before opening the artifact transport.
+            }
+            assertFalse(transportOpened)
+            assertTrue(root.listFiles().isNullOrEmpty())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `range server that ignores resume restarts the staged file from zero`() {
+        val root = Files.createTempDirectory("fluid-artifact-range-restart").toFile()
+        val fixture = manifest()
+        val resumeAt = 48 * 1024
+        val transport = FakeTransport { offset ->
+            if (offset == 0L) {
+                FakeResponse(
+                    statusCode = 206,
+                    rangeStart = 0,
+                    totalBytes = payload.size.toLong(),
+                    body = ByteArrayInputStream(payload.copyOfRange(0, resumeAt)),
+                )
+            } else {
+                // A few CDNs ignore Range and respond with the complete entity.
+                FakeResponse(
+                    statusCode = 200,
+                    rangeStart = null,
+                    totalBytes = payload.size.toLong(),
+                    body = ByteArrayInputStream(payload),
+                )
+            }
+        }
+        val intake = ModelArtifactIntake(transport, validProvenanceVerifier())
+        try {
+            try {
+                intake.downloadFromHuggingFace(fixture, fixture.artifacts.single(), root)
+                throw AssertionError("Expected the first transfer to be incomplete")
+            } catch (_: ArtifactDownloadIncompleteException) {
+                // The .part is retained, but the final artifact is still absent.
+            }
+
+            val verified = intake.downloadFromHuggingFace(fixture, fixture.artifacts.single(), root)
+
+            assertEquals(listOf(0L, resumeAt.toLong()), transport.requestedOffsets)
+            assertEquals(payload.toList(), verified.file.readBytes().toList())
+            assertEquals(sha256(payload), verified.verifiedSha256)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun `unsafe artifact path is rejected before creating model files`() {
         val root = Files.createTempDirectory("fluid-artifact-traversal").toFile()
         val fixture = manifest(fileName = "../outside.gguf")
