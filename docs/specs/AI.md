@@ -104,7 +104,7 @@ The interface is suspending or Flow-based; it performs no Android UI work and ma
 - A flow collector owns its request subscription. Cancelling collection stops that request and releases request-scoped buffers/native handles. Shared model weights and context remain owned by the adapter until explicit unload or shutdown.
 - External `cancel(requestId)` is idempotent and returns only after the adapter has observed request termination and completed request-scoped cleanup. Unknown/already-completed IDs return `cancelled = false`.
 - Unload defaults to `REJECT_IF_BUSY`. Cancelling other consumers is only allowed with explicit `CANCEL_ACTIVE_REQUESTS`; that operation waits for all affected requests to terminate before the model is released.
-- Shutdown is idempotent, rejects new work, cancels active requests, awaits their cleanup, releases all loaded resources and publishes `CLOSED`.
+- Shutdown is idempotent, rejects new work, cancels active load operations and inference requests, awaits their cleanup, releases all loaded resources and publishes `CLOSED`. Its result reports cancelled loads separately from cancelled inference requests.
 - Load progress is monotonic within one load. Successful load emits exactly one `Ready`; a failed or cancelled load emits no `Ready` and must roll back any partially initialized native resources.
 - A successful stream starts with `Started`, has monotonically sequenced text deltas, may report progress/telemetry, and ends with one `Completed`. Cancellation is not reported as successful completion.
 - State and telemetry contain IDs, counters and measurements only. They must not retain prompt/output text, user content, model secrets or access credentials.
