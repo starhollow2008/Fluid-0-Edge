@@ -14,6 +14,7 @@ import app.fluid.ai.catalog.ModelSource
 import app.fluid.ai.catalog.ModelSourceProvider
 import app.fluid.ai.catalog.ModelTask
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.toList
@@ -276,6 +277,32 @@ abstract class InferenceBackendContractTest {
     }
 
     @Test
+    fun shutdownCancelsAnInFlightLoadAndReleasesItsPreparedModel() = runBlocking {
+        val loadStarted = CompletableDeferred<Unit>()
+        val backend = FakeInferenceBackend(
+            beforeReady = {
+                loadStarted.complete(Unit)
+                awaitCancellation()
+            },
+        )
+        val collector = launch {
+            backend.loadModel(
+                supportedManifest(),
+                ModelLoadOptions(contextTokens = 1024),
+            ).toList()
+        }
+        withTimeout(5_000) { loadStarted.await() }
+
+        val result = backend.shutdown()
+        collector.join()
+
+        assertEquals(1, result.cancelledLoads)
+        assertEquals(0, result.cancelledRequests)
+        assertTrue(backend.state.value.loadedModels.isEmpty())
+        assertEquals(BackendPhase.CLOSED, backend.state.value.phase)
+    }
+
+    @Test
     fun shutdownCancelsRequestsAndMakesFutureCallsFailClosed() = runBlocking {
         val backend = createBackend()
         val model = loadSupportedModel(backend)
@@ -291,6 +318,7 @@ abstract class InferenceBackendContractTest {
         collector.join()
         assertEquals(1, result.unloadedModels)
         assertEquals(1, result.cancelledRequests)
+        assertEquals(0, result.cancelledLoads)
         assertEquals(BackendPhase.CLOSED, backend.state.value.phase)
 
         val exception = try {
