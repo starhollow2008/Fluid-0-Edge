@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "emulator": {
+    "api_level": 35,
+    "profile": "pixel_7",
+    "architecture": "x86_64"
+  },
+  "apps": [
+    {
+      "module": "fluid-core-app",
+      "package": "app.fluid.core",
+      "name": "Fluid Core",
+      "screen": "status",
+      "expected_text": ["Fluid Core is installed"]
+    },
+    {
+      "module": "sample-provider",
+      "package": "app.fluid.sample.provider",
+      "name": "Fluid Sample Provider",
+      "screen": "capability-registration",
+      "expected_text": ["Fluid Sample Provider", "fluid.sample.echo", "fluid.sample.reverse"]
+    },
+    {
+      "module": "sample-client",
+      "package": "app.fluid.sample.client",
+      "name": "Fluid Sample Client",
+      "screen": "core-connected",
+      "expected_text": ["Fluid Sample Client", "Core state: Connected"],
+      "wait_for_text": "Core state: Connected",
+      "wait_timeout_seconds": 30
+    }
+  ],
+  "flows": [
+    {
+      "id": "sample-client-echo",
+      "package": "app.fluid.sample.client",
+      "button_text": "Invoke fluid.sample.echo",
+      "result_any_text": ["hello fluid", "denied", "scope."],
+      "description": "Invoke the real cross-package sample echo capability; either the expected permission denial or a granted success is an acceptable smoke result."
+    }
+  ]
+}
