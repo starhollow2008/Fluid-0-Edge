@@ -57,6 +57,76 @@ class IconMapCacheTest {
     }
 
     @Test
+    fun duplicateConcurrentLookupsShareOneExtraction() {
+        val cache = IconMapCache()
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val calls = AtomicInteger()
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(2)
+        val key = key()
+        try {
+            val first = pool.submit<IconMapExtraction> {
+                cache.getOrExtract(key) {
+                    calls.incrementAndGet()
+                    started.countDown()
+                    release.await(5, java.util.concurrent.TimeUnit.SECONDS)
+                    IconMapExtraction(null, "fixture")
+                }
+            }
+            assertTrue(started.await(5, java.util.concurrent.TimeUnit.SECONDS))
+            val second = pool.submit<IconMapExtraction> {
+                cache.getOrExtract(key) {
+                    calls.incrementAndGet()
+                    IconMapExtraction(null, "duplicate must not run")
+                }
+            }
+            release.countDown()
+            assertSame(
+                first.get(5, java.util.concurrent.TimeUnit.SECONDS),
+                second.get(5, java.util.concurrent.TimeUnit.SECONDS),
+            )
+            assertEquals(1, calls.get())
+        } finally {
+            release.countDown()
+            pool.shutdownNow()
+        }
+    }
+
+    @Test
+    fun differentSourceKeysCanExtractConcurrently() {
+        val cache = IconMapCache()
+        val started = CountDownLatch(2)
+        val release = CountDownLatch(1)
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(2)
+        try {
+            val first = pool.submit {
+                cache.getOrExtract(key(fingerprint = "first")) {
+                    started.countDown()
+                    release.await(5, java.util.concurrent.TimeUnit.SECONDS)
+                    IconMapExtraction(null, "first")
+                }
+            }
+            val second = pool.submit {
+                cache.getOrExtract(key(fingerprint = "second")) {
+                    started.countDown()
+                    release.await(5, java.util.concurrent.TimeUnit.SECONDS)
+                    IconMapExtraction(null, "second")
+                }
+            }
+            assertTrue(
+                "Unrelated icon extraction was serialized",
+                started.await(5, java.util.concurrent.TimeUnit.SECONDS),
+            )
+            release.countDown()
+            first.get(5, java.util.concurrent.TimeUnit.SECONDS)
+            second.get(5, java.util.concurrent.TimeUnit.SECONDS)
+        } finally {
+            release.countDown()
+            pool.shutdownNow()
+        }
+    }
+
+    @Test
     fun cacheClearDropsMapEntriesAndAllowsRecomputation() {
         val cache = IconMapCache()
         val calls = AtomicInteger()
