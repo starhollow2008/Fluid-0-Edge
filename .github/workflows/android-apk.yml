@@ -34,6 +34,9 @@ jobs:
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
 
+      - name: Test CI verification reporter
+        run: python3 -m unittest scripts/ci/test_write_ci_summary.py
+
       - name: Build debug and release variants
         id: build
         run: ./gradlew --no-daemon --stacktrace assembleDebug assembleRelease

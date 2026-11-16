@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Create a deterministic CI verification report from build, JUnit and UI Gallery evidence."""
+"""Create a CI verification report from build, JUnit and UI Gallery evidence."""
 
 from __future__ import annotations
 
@@ -7,7 +7,6 @@ import json
 import os
 import re
 import subprocess
-import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
@@ -27,6 +26,40 @@ def step_outcome(name: str) -> str:
     return value if value in {"success", "failure", "cancelled", "skipped"} else "not recorded"
 
 
+def read_toolchain() -> dict[str, str]:
+    wrapper = ROOT / "gradle" / "wrapper" / "gradle-wrapper.properties"
+    catalog = ROOT / "gradle" / "libs.versions.toml"
+    wrapper_text = wrapper.read_text(encoding="utf-8") if wrapper.is_file() else ""
+    catalog_text = catalog.read_text(encoding="utf-8") if catalog.is_file() else ""
+
+    gradle_match = re.search(r"gradle-([0-9][^/]+?)-(?:bin|all)\\.zip", wrapper_text)
+    agp_match = re.search(r"^agp\\s*=\\s*\"([^\"]+)\"", catalog_text, re.MULTILINE)
+    kotlin_match = re.search(r"^kotlin\\s*=\\s*\"([^\"]+)\"", catalog_text, re.MULTILINE)
+
+    java_version = "not recorded"
+    try:
+        result = subprocess.run(
+            ["java", "-version"],
+            check=False,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            timeout=5,
+        )
+        match = re.search(r'version\s+\"([^\"]+)\"', result.stdout)
+        if match:
+            java_version = match.group(1)
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+
+    return {
+        "java": java_version,
+        "gradle": gradle_match.group(1) if gradle_match else "not recorded",
+        "agp": agp_match.group(1) if agp_match else "not recorded",
+        "kotlin": kotlin_match.group(1) if kotlin_match else "not recorded",
+    }
+
+
 def parse_junit() -> dict[str, int]:
     totals = {"files": 0, "tests": 0, "failures": 0, "errors": 0, "skipped": 0}
     for path in ROOT.rglob("*.xml"):
@@ -40,22 +73,23 @@ def parse_junit() -> dict[str, int]:
         suites = [node for node in root.iter() if node.tag.rsplit("}", 1)[-1] == "testsuite"]
         if not suites and root.tag.rsplit("}", 1)[-1] == "testcase":
             suites = [root]
+        if not suites:
+            continue
 
-        if suites:
-            totals["files"] += 1
-            for suite in suites:
-                for field in ("tests", "failures", "errors", "skipped"):
-                    value = suite.attrib.get(field)
-                    if value is not None:
-                        try:
-                            totals[field] += int(value)
-                        except ValueError:
-                            pass
-                if "tests" not in suite.attrib:
-                    totals["tests"] += sum(
-                        1 for child in suite.iter()
-                        if child.tag.rsplit("}", 1)[-1] == "testcase"
-                    )
+        totals["files"] += 1
+        for suite in suites:
+            for field in ("tests", "failures", "errors", "skipped"):
+                value = suite.attrib.get(field)
+                if value is not None:
+                    try:
+                        totals[field] += int(value)
+                    except ValueError:
+                        pass
+            if "tests" not in suite.attrib:
+                totals["tests"] += sum(
+                    1 for child in suite.iter()
+                    if child.tag.rsplit("}", 1)[-1] == "testcase"
+                )
     return totals
 
 
@@ -69,6 +103,9 @@ def parse_gallery() -> dict[str, Any]:
         "screens": [],
         "png_count": 0,
         "hierarchy_count": 0,
+        "index_available": False,
+        "gallery_json_available": False,
+        "crash_buffer_available": False,
     }
     metadata_file = GALLERY / "test-results.json"
     if metadata_file.is_file():
@@ -111,27 +148,47 @@ def determine_status(
 ) -> tuple[str, list[str]]:
     failures: list[str] = []
     for name, outcome in checks.items():
-        if outcome in {"failure", "cancelled"}:
+        if outcome != "success":
             failures.append(f"{name} step: {outcome}")
-        elif outcome == "not recorded":
-            failures.append(f"{name} step: outcome not recorded")
 
     if junit["files"] == 0:
         failures.append("JUnit XML evidence missing")
     if junit["failures"] or junit["errors"]:
         failures.append("JUnit reports contain failures or errors")
-    if not gallery["available"] or not gallery["index_available"]:
-        failures.append("UI Gallery result/index missing")
+
+    if not gallery["available"]:
+        failures.append("UI Gallery test-results.json missing")
+    if not gallery["index_available"]:
+        failures.append("UI Gallery index.html missing")
+    if not gallery["gallery_json_available"]:
+        failures.append("UI Gallery gallery.json manifest missing")
+    if not gallery["crash_buffer_available"]:
+        failures.append("UI Gallery crash buffer missing")
     if gallery.get("status") != "passed":
         failures.append(f"UI Gallery status: {gallery.get('status', 'not recorded')}")
     if gallery["png_count"] == 0:
         failures.append("UI Gallery contains no screenshots")
+    if gallery["hierarchy_count"] == 0:
+        failures.append("UI Gallery contains no UI hierarchy evidence")
+
+    screens = gallery.get("screens", [])
+    if not screens:
+        failures.append("UI Gallery contains no screen results")
+    for screen in screens:
+        title = screen.get("title", "unnamed screen")
+        if screen.get("status") != "passed":
+            failures.append(f"Gallery screen {title}: {screen.get('status', 'not recorded')}")
+        screenshot = screen.get("screenshot")
+        hierarchy = screen.get("hierarchy")
+        if not screenshot or not (GALLERY / screenshot).is_file():
+            failures.append(f"Gallery screenshot missing for {title}")
+        if not hierarchy or not (GALLERY / hierarchy).is_file():
+            failures.append(f"Gallery hierarchy missing for {title}")
+
     if len(apk_paths) != 6:
         failures.append(f"expected 6 APKs, found {len(apk_paths)}")
 
-    if failures:
-        return "FAILED", failures
-    return "PASSED", []
+    return ("FAILED", failures) if failures else ("PASSED", [])
 
 
 def render_markdown(report: dict[str, Any]) -> str:
@@ -140,6 +197,7 @@ def render_markdown(report: dict[str, Any]) -> str:
     gallery = report["gallery"]
     repo = report["repository"]
     run_url = report["run_url"]
+    toolchain = report["toolchain"]
     lines = [
         "# Fluid CI verification",
         "",
@@ -153,6 +211,13 @@ def render_markdown(report: dict[str, Any]) -> str:
         lines.append(f"- Pull request: [#{report['pr_number']}](https://github.com/{repo}/pull/{report['pr_number']})")
 
     lines.extend([
+        "",
+        "## Toolchain",
+        "",
+        f"- Java: {toolchain['java']}",
+        f"- Gradle: {toolchain['gradle']}",
+        f"- Android Gradle Plugin: {toolchain['agp']}",
+        f"- Kotlin: {toolchain['kotlin']}",
         "",
         "## Validation",
         "",
@@ -187,16 +252,17 @@ def render_markdown(report: dict[str, Any]) -> str:
         detail = screen.get("detail", "")
         lines.append(f"- {status.upper()}: {title}" + (f" — {detail}" if detail else ""))
 
-    lines.extend([
-        "",
-        "## APK outputs",
-        "",
-    ])
+    lines.extend(["", "## APK outputs", ""])
     lines.extend(f"- `{path}`" for path in report["apk_paths"])
     if not report["apk_paths"]:
         lines.append("- No APK files found.")
 
     lines.extend([
+        "",
+        "## Device coverage limits",
+        "",
+        "- Physical-device validation: **NOT TESTED** by this emulator-only workflow.",
+        "- Camera hardware, telephony/SMS roles, IME latency, OEM behavior, physical touch feel, battery and thermal behavior: **NOT TESTED** here.",
         "",
         "## Artifact downloads",
         "",
@@ -240,6 +306,7 @@ def main() -> int:
         "event": env_value("GITHUB_EVENT_NAME"),
         "ref": env_value("GITHUB_REF_NAME"),
         "pr_number": os.environ.get("GITHUB_PR_NUMBER", "").strip() or None,
+        "toolchain": read_toolchain(),
         "checks": checks,
         "junit": junit,
         "gallery": gallery,
