@@ -32,9 +32,9 @@ def read_toolchain() -> dict[str, str]:
     wrapper_text = wrapper.read_text(encoding="utf-8") if wrapper.is_file() else ""
     catalog_text = catalog.read_text(encoding="utf-8") if catalog.is_file() else ""
 
-    gradle_match = re.search(r"gradle-([0-9][^/]+?)-(?:bin|all)\\.zip", wrapper_text)
-    agp_match = re.search(r"^agp\\s*=\\s*\"([^\"]+)\"", catalog_text, re.MULTILINE)
-    kotlin_match = re.search(r"^kotlin\\s*=\\s*\"([^\"]+)\"", catalog_text, re.MULTILINE)
+    gradle_match = re.search(r"gradle-([0-9][^/]+?)-(?:bin|all)\.zip", wrapper_text)
+    agp_match = re.search(r"^agp\s*=\s*\"([^\"]+)\"", catalog_text, re.MULTILINE)
+    kotlin_match = re.search(r"^kotlin\s*=\s*\"([^\"]+)\"", catalog_text, re.MULTILINE)
 
     java_version = "not recorded"
     try:
