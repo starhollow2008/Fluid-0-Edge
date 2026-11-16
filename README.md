@@ -85,6 +85,9 @@ fluid-core-registry/  Capability registry: declarations, identity, discovery
 fluid-core-permissions/  Service-side scope enforcement and audit
 fluid-core-events/    Bounded lifecycle-aware event hub and reconciliation
 fluid-core-settings/  Shared settings schema and migrations
+fluid-ai-catalog/    Versioned model metadata and verified artifact intake
+fluid-launcher-app/  Independent HOME/launcher Android application
+fluid-keyboard-app/  Native InputMethodService and editor integration shell
 sample-provider/      Sample provider package (two harmless capabilities)
 sample-client/        Sample client package (discovery + invocation demo)
 docs/specs/           Product and technical specifications
