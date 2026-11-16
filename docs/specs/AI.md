@@ -35,6 +35,18 @@ Catalog parsing is strict: malformed JSON, unknown fields/enums and unsupported 
 
 Schema v1 is migrated to v2 by preserving the legacy revision, license, task/modality declarations, artifact digest/size/format, backend, context and memory estimates. The migration marks source provenance as `LEGACY_CATALOG` because v1 did not record a provider or model-card URL; it does not invent missing provenance. Unknown future schema versions are rejected until an explicit migration is implemented.
 
+## 2.2 Explicit model intake and provenance verification
+
+Remote intake is limited to an exact, immutable Hugging Face repository revision. Before any remote bytes are fetched or an existing file is reported as verified, the intake verifies the upstream repository ID, resolved revision SHA, declared license, supported task tags, artifact name and provider-reported byte size against the manifest. Missing or mismatched provenance is a hard failure; a display name or mutable branch is not provenance.
+
+The initial HTTPS adapter uses bounded metadata responses, explicit timeouts, a small redirect limit and HTTPS-only redirects. It does not accept credentials. Private or gated model repositories therefore remain unavailable until a separate secure credential flow is designed; no token is embedded in URLs or logs.
+
+Artifact files are written to app-private storage in a hidden `.part` file. Downloads use bounded streaming buffers, byte-range resume, cancellation checks, progress callbacks and available-space checks with a reserve. A completed transfer must match both the manifest's exact byte count and SHA-256 digest. Only a verified file is atomically renamed to its final path and returned as `VerifiedModelArtifact`; partial files are never ready entries. If the filesystem cannot provide atomic publication, intake fails rather than weakening this invariant.
+
+Local import is a separate explicit path. The caller supplies the stream from a user-selected document; the intake does not scan shared storage. The manifest must identify `LOCAL_IMPORT`, and the imported stream must match the declared size and digest. Source, revision and license remain attached to the returned artifact record. Local streams are not resumable; cancelled imports remain unverified and are restarted on the next explicit attempt.
+
+Model metadata and artifact bytes remain data only. The intake never loads native code or invokes an inference backend. Storage roots must be app-private and supplied by the owning application; download/import does not grant model execution or capability permissions.
+
 ## 3. Model strategy
 
 LFM3 is the preferred initial general-model family to evaluate, not a hard dependency. Specialist candidates named for evaluation include EmbeddingGemma 2, Audio8 TTS, Cactus Compute micro-models, ORC/ORC-family components, MiniCPM vision models, compact ASR and OCR models, and other models that meet device, license and task-quality requirements.
