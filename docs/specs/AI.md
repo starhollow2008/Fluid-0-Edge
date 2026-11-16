@@ -18,6 +18,23 @@ Fluid AI is an infrastructure service first and a chatbot UI second. It routes s
 - **Tool runtime:** typed capability calls with schema validation, permission checks, confirmation and audit events.
 - **Diagnostics:** token/audio throughput, time-to-first-token, load times, peak memory, thermal behavior and failure reasons.
 
+## 2.1 Model manifest and catalog contract
+
+The model catalog is a data-only Kotlin module independent of Android UI and inference runtimes. Its current manifest schema is version 2 and records:
+
+- stable model ID and resolved source/provider revision;
+- explicit SPDX/custom license identifier and optional HTTPS license/model-card URLs;
+- supported input modalities and task types;
+- one or more artifact records with kind, format, quantization, byte size and SHA-256 digest;
+- compatible inference backends and required device features;
+- input/output/context limits and conservative peak-memory components.
+
+The normative machine-readable contract is [model-manifest-v2.schema.json](../schemas/model-manifest-v2.schema.json). The v2 Kotlin codec mirrors this schema and performs additional cross-field checks that JSON Schema cannot express, including combined context-window limits and a conservative peak-memory floor.
+
+Catalog parsing is strict: malformed JSON, unknown fields/enums and unsupported schema versions fail closed. Model IDs, immutable revision identifiers, artifact paths/digests/sizes, context limits and memory estimates are validated before a manifest is accepted. A manifest is descriptive metadata only; it cannot grant permissions or load executable code.
+
+Schema v1 is migrated to v2 by preserving the legacy revision, license, task/modality declarations, artifact digest/size/format, backend, context and memory estimates. The migration marks source provenance as `LEGACY_CATALOG` because v1 did not record a provider or model-card URL; it does not invent missing provenance. Unknown future schema versions are rejected until an explicit migration is implemented.
+
 ## 3. Model strategy
 
 LFM3 is the preferred initial general-model family to evaluate, not a hard dependency. Specialist candidates named for evaluation include EmbeddingGemma 2, Audio8 TTS, Cactus Compute micro-models, ORC/ORC-family components, MiniCPM vision models, compact ASR and OCR models, and other models that meet device, license and task-quality requirements.
