@@ -292,6 +292,49 @@ class ModelArtifactIntakeTest {
     }
 
     @Test
+    fun `cancelled local import remains unready and a later import restarts cleanly`() {
+        val root = Files.createTempDirectory("fluid-artifact-local-cancel").toFile()
+        val fixture = manifest(provider = ModelSourceProvider.LOCAL_IMPORT)
+        var cancelled = false
+        val stream = object : ByteArrayInputStream(payload) {
+            override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                val count = super.read(buffer, offset, minOf(length, 12 * 1024))
+                if (count > 0) cancelled = true
+                return count
+            }
+        }
+        try {
+            val partial = try {
+                ModelArtifactIntake().importLocalArtifact(
+                    fixture,
+                    fixture.artifacts.single(),
+                    stream,
+                    root,
+                    cancellation = IntakeCancellation { cancelled },
+                )
+                throw AssertionError("Expected local import cancellation")
+            } catch (error: ArtifactIntakeCancelledException) {
+                error.partialFile
+            }
+            assertTrue(partial.isFile)
+            assertTrue(partial.length() in 1 until payload.size.toLong())
+            assertFalse(File(partial.parentFile, "model.gguf").exists())
+
+            val verified = ModelArtifactIntake().importLocalArtifact(
+                fixture,
+                fixture.artifacts.single(),
+                ByteArrayInputStream(payload),
+                root,
+            )
+            assertEquals(sha256(payload), verified.verifiedSha256)
+            assertFalse(partial.exists())
+            assertEquals(payload.size.toLong(), verified.file.length())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun `local import with a digest mismatch never publishes the artifact`() {
         val root = Files.createTempDirectory("fluid-artifact-local-hash").toFile()
         val fixture = manifest(provider = ModelSourceProvider.LOCAL_IMPORT)
