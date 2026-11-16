@@ -13,6 +13,7 @@ import java.util.concurrent.Executor
 class DimensionalIconPipeline(
     private val mapExtractor: IconMapExtractor = IconMapExtractor(),
     private val renderer: SoftwareDimensionalIconRenderer = SoftwareDimensionalIconRenderer(),
+    private val mapCache: IconMapCache = IconMapCache(),
     private val cache: IconRenderCache,
 ) {
     fun request(
@@ -43,7 +44,15 @@ class DimensionalIconPipeline(
             original = original,
             callbackExecutor = callbackExecutor,
             transform = transform@{
-                val maps = mapExtractor.extract(original).maps ?: return@transform null
+                val mapKey = IconMapCacheKey(
+                    packageName = packageName,
+                    componentName = componentName,
+                    sourceFingerprint = normalized.sourceFingerprint,
+                    algorithmVersion = IconMaps.CURRENT_ALGORITHM_VERSION,
+                )
+                val maps = mapCache.getOrExtract(mapKey) {
+                    mapExtractor.extract(original)
+                }.maps ?: return@transform null
                 if (!maps.isRenderable) return@transform null
                 val result = renderer.render(original, maps, preset, outputSize)
                 if (result.usedOriginalFallback) null else result.bitmap
