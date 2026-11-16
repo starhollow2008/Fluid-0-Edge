@@ -56,6 +56,31 @@ class SampleClientCoreInstrumentedTest {
     }
 
     @Test
+    fun clientRemainsUsableWhenCorePackageIsUnavailable() = uiAutomator {
+        val disableResult = executeShellCommand("pm disable-user --user 0 app.fluid.core")
+        assertTrue(
+            "Core must be disabled for the unavailable-path test: $disableResult",
+            disableResult.contains("disabled-user"),
+        )
+
+        try {
+            clearAppData("app.fluid.sample.client")
+            startApp("app.fluid.sample.client")
+
+            // The client retries a bounded number of times before settling at Unavailable.
+            onElement(60_000) {
+                textAsString().orEmpty().contains("Core state: Unavailable")
+            }
+            onElement(10_000) {
+                textAsString() == "Invoke fluid.sample.echo"
+            }
+        } finally {
+            // Restore the clean-emulator package state even if the assertion fails.
+            executeShellCommand("pm enable --user 0 app.fluid.core")
+        }
+    }
+
+    @Test
     fun largeProviderContentIsStreamedThroughAContentUriFileDescriptor() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val uri = Uri.parse("content://app.fluid.sample.provider.large/report.txt")
@@ -86,5 +111,13 @@ class SampleClientCoreInstrumentedTest {
         val preview = prefix.copyOf(prefixBytes).toString(Charsets.UTF_8)
         assertTrue("Expected at least 200 KiB through the file descriptor, got $totalBytes bytes", totalBytes >= 200 * 1024)
         assertTrue("Expected the generated provider content, got: $preview", preview.contains("Fluid large-content transport verification line"))
+    }
+
+    private fun executeShellCommand(command: String): String {
+        val descriptor = InstrumentationRegistry.getInstrumentation()
+            .uiAutomation.executeShellCommand(command)
+        return ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { stream ->
+            stream.readBytes().toString(Charsets.UTF_8).trim()
+        }
     }
 }
