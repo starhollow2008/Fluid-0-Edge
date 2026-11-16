@@ -59,6 +59,10 @@ Fluid combines a Niagara-inspired information-first launcher, Apple-inspired phy
 
 Each installable application is a separate Android package. Shared Kotlin libraries provide common code; Binder/AIDL or other explicit IPC provides cross-process capabilities. No design assumes that separate APKs share an in-memory singleton or unrestricted database.
 
+## Android platform baseline
+
+Fluid's canonical pre-publication package IDs, Android API support policy, device compatibility profiles, role eligibility/fallback behavior and signing/certificate-rotation policy are recorded in [ADR 0007](docs/adr/0007-android-application-identity-and-support-policy.md). The ecosystem baseline is minSdk 26 (Android 8.0); compileSdk follows the latest stable SDK supported by the pinned toolchain, and targetSdk follows the latest stable API required by the intended distribution channel. Planned app IDs are reserved, not claims that those apps are already implemented.
+
 ## Initial technology direction
 
 - Kotlin for Android application and platform code.
