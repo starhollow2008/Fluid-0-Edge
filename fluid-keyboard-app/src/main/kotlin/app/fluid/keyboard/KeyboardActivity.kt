@@ -1,0 +1,142 @@
+package app.fluid.keyboard
+
+import android.content.Intent
+import android.graphics.Typeface
+import android.os.Bundle
+import android.provider.Settings
+import android.text.InputType
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import androidx.activity.ComponentActivity
+import androidx.core.content.getSystemService
+
+/**
+ * User-facing setup surface and a local editor to exercise the system IME.
+ * The activity never stores, logs or exports typed content.
+ */
+class KeyboardActivity : ComponentActivity() {
+    private lateinit var status: TextView
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(24), dp(20), dp(28))
+        }
+        val scroll = ScrollView(this).apply {
+            addView(content)
+        }
+
+        content.addView(
+            TextView(this).apply {
+                text = "Fluid Keyboard"
+                textSize = 26f
+                typeface = Typeface.DEFAULT_BOLD
+            },
+        )
+        content.addView(
+            TextView(this).apply {
+                text = "A native Android keyboard. Normal typing stays independent of Fluid Core and AI."
+                textSize = 15f
+                setPadding(0, dp(8), 0, dp(14))
+            },
+        )
+
+        content.addView(
+            Button(this).apply {
+                text = "Open Android keyboard settings"
+                setOnClickListener {
+                    runCatching {
+                        startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
+                    }.onFailure {
+                        status.text = "Android keyboard settings could not be opened."
+                    }
+                }
+            },
+        )
+        content.addView(
+            Button(this).apply {
+                text = "Show keyboard picker"
+                setOnClickListener {
+                    getSystemService<InputMethodManager>()?.showInputMethodPicker()
+                }
+            },
+        )
+
+        content.addView(
+            TextView(this).apply {
+                text = "Try keyboard"
+                textSize = 18f
+                typeface = Typeface.DEFAULT_BOLD
+                setPadding(0, dp(18), 0, dp(6))
+            },
+        )
+
+        val textEditor = EditText(this).apply {
+            hint = "Type here to try Fluid Keyboard"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            imeOptions = EditorInfo.IME_ACTION_SEARCH or EditorInfo.IME_FLAG_NO_EXTRACT_UI
+            setSingleLine(true)
+            contentDescription = "Standard text input test field"
+            setOnEditorActionListener { _, actionId, _ ->
+                if (actionId == EditorInfo.IME_ACTION_SEARCH) {
+                    status.text = "Search editor action received."
+                    true
+                } else {
+                    false
+                }
+            }
+        }
+        content.addView(
+            textEditor,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(56),
+            ),
+        )
+
+        content.addView(
+            TextView(this).apply {
+                text = "Sensitive field"
+                textSize = 18f
+                typeface = Typeface.DEFAULT_BOLD
+                setPadding(0, dp(18), 0, dp(6))
+            },
+        )
+
+        val passwordEditor = EditText(this).apply {
+            hint = "Password input (learning disabled)"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            imeOptions = EditorInfo.IME_ACTION_DONE or
+                EditorInfo.IME_FLAG_NO_EXTRACT_UI or
+                EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+            setSingleLine(true)
+            contentDescription = "Sensitive password input test field"
+        }
+        content.addView(
+            passwordEditor,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(56),
+            ),
+        )
+
+        status = TextView(this).apply {
+            text = "The test fields are local. Fluid Keyboard does not save or log what you type."
+            textSize = 13f
+            setPadding(0, dp(16), 0, dp(8))
+        }
+        content.addView(status)
+
+        setContentView(scroll)
+    }
+
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density).toInt()
+}
