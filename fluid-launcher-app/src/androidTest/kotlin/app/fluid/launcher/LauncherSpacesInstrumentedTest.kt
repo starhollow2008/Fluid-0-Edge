@@ -154,16 +154,26 @@ class LauncherSpacesInstrumentedTest {
     fun gesturePreferencesPersistAndConfiguredSwipeActionExecutesInHeaderArea() {
         resetLauncherData()
         ActivityScenario.launch(LauncherActivity::class.java).use { scenario ->
-            device.findObject(By.text("Gestures")).click()
-            device.findObject(By.text("Swipe up: Focus search")).click()
-            device.wait(Until.findObject(By.text("Clear search")), 5_000).click()
+            val settingsButton = device.wait(Until.findObject(By.text("Gestures")), 8_000)
+            assertTrue("Gesture settings entry point was not visible", settingsButton != null)
+            settingsButton.click()
+
+            val swipeUpSetting = device.wait(Until.findObject(By.text("Swipe up: Focus search")), 5_000)
+            assertTrue("Swipe-up setting was not available", swipeUpSetting != null)
+            swipeUpSetting.click()
+
+            val clearSearchOption = device.wait(Until.findObject(By.text("Clear search")), 5_000)
+            assertTrue("Clear-search action was not offered", clearSearchOption != null)
+            clearSearchOption.click()
             assertTrue(
                 "Swipe-up gesture preference was not updated",
                 device.wait(Until.hasObject(By.text("Swipe up: Clear search")), 5_000),
             )
 
             scenario.recreate()
-            device.findObject(By.text("Gestures")).click()
+            val restoredSettingsButton = device.wait(Until.findObject(By.text("Gestures")), 8_000)
+            assertTrue("Gesture settings entry point was not restored", restoredSettingsButton != null)
+            restoredSettingsButton.click()
             assertTrue(
                 "Swipe preference did not survive Activity recreation",
                 device.wait(Until.hasObject(By.text("Swipe up: Clear search")), 5_000),
@@ -173,7 +183,7 @@ class LauncherSpacesInstrumentedTest {
             assertTrue("Search field was not available", search != null)
             search.setText("Fluid Core")
             device.pressBack()
-            val gestureLabel = device.findObject(By.text("Swipe ↑ / ↓"))
+            val gestureLabel = device.wait(Until.findObject(By.text("Swipe ↑ / ↓")), 8_000)
             assertTrue("Gesture surface was not visible", gestureLabel != null)
             val bounds = gestureLabel.visibleBounds
             device.swipe(
@@ -183,12 +193,10 @@ class LauncherSpacesInstrumentedTest {
                 bounds.centerY() - 130,
                 12,
             )
+            val clearedSearch = searchField()
             assertTrue(
                 "Configured swipe-up action did not clear local search",
-                device.wait(
-                    Until.findObject(By.text("Search apps")),
-                    5_000,
-                ) != null && search.text.isNullOrEmpty(),
+                clearedSearch != null && clearedSearch.text.isNullOrEmpty(),
             )
         }
     }
