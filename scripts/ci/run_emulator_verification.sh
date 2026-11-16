@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+cd "$ROOT"
+
+ARTIFACT_DIR="$ROOT/artifacts/ui-gallery"
+CORE_APK="$ROOT/fluid-core-app/build/outputs/apk/debug/fluid-core-app-debug.apk"
+PROVIDER_APK="$ROOT/sample-provider/build/outputs/apk/debug/sample-provider-debug.apk"
+mkdir -p "$ARTIFACT_DIR"
+
+instrumentation_status=0
+gallery_status=0
+
+adb wait-for-device
+
+if [[ ! -s "$CORE_APK" ]]; then
+  echo "Missing Core debug APK: $CORE_APK" >&2
+  instrumentation_status=1
+elif ! timeout 90 adb install -r "$CORE_APK"; then
+  echo "Could not install Fluid Core debug APK." >&2
+  instrumentation_status=1
+fi
+
+if [[ ! -s "$PROVIDER_APK" ]]; then
+  echo "Missing Sample Provider debug APK: $PROVIDER_APK" >&2
+  instrumentation_status=1
+elif ! timeout 90 adb install -r "$PROVIDER_APK"; then
+  echo "Could not install Sample Provider debug APK." >&2
+  instrumentation_status=1
+fi
+
+if [[ "$instrumentation_status" -eq 0 ]]; then
+  if timeout 1800 ./gradlew --no-daemon --stacktrace :sample-client:connectedDebugAndroidTest; then
+    echo "Android instrumentation tests passed."
+  else
+    instrumentation_status=$?
+    echo "Android instrumentation tests failed with exit code $instrumentation_status." >&2
+  fi
+fi
+
+if [[ "$instrumentation_status" -ne 0 ]]; then
+  adb shell uiautomator dump --compressed /sdcard/fluid-instrumentation-failure.xml >/dev/null 2>&1 || true
+  adb pull /sdcard/fluid-instrumentation-failure.xml "$ARTIFACT_DIR/instrumentation-failure.xml" >/dev/null 2>&1 || true
+  adb exec-out screencap -p > "$ARTIFACT_DIR/instrumentation-failure.png" 2>/dev/null || true
+fi
+
+if python3 scripts/ci/capture_ui_gallery.py; then
+  gallery_status=0
+else
+  gallery_status=$?
+fi
+
+adb logcat -d -t 1500 -v time > "$ARTIFACT_DIR/emulator-logcat.txt" 2>&1 || true
+
+if [[ "$instrumentation_status" -ne 0 ]]; then
+  exit "$instrumentation_status"
+fi
+exit "$gallery_status"
