@@ -73,7 +73,7 @@ class IconMapExtractorTest {
 
     @Test
     fun outputDimensionsNeverExceedConfiguredBound() {
-        val source = circleIcon(size = 128)
+        val source = circleIcon(size = 128, radius = 40f)
         val extraction = IconMapExtractor(maximumInputDimension = 64).extract(source)
 
         assertNotNull(extraction.maps)
