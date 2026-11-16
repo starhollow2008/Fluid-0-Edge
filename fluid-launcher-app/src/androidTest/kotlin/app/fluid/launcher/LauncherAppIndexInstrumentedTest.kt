@@ -39,9 +39,10 @@ class LauncherAppIndexInstrumentedTest {
             )
             assertTrue("Favorite action was not exposed", favorite != null)
             favorite.click()
+            search.setText("")
 
             assertTrue(
-                "Favorite section did not appear after favoriting an app",
+                "Favorite section did not appear after clearing search",
                 device.wait(Until.hasObject(By.text("Favorites")), 5_000),
             )
 
