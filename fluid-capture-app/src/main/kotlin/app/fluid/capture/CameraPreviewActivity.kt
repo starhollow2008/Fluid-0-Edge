@@ -7,13 +7,18 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -32,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import java.util.Locale
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
@@ -145,6 +151,7 @@ private fun CameraPreviewScreen() {
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
+            .windowInsetsPadding(WindowInsets.safeDrawing)
             .padding(horizontal = 20.dp, vertical = 28.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
@@ -157,42 +164,48 @@ private fun CameraPreviewScreen() {
                 Text("Grant camera permission")
             }
         } else {
-            if (previewState.phase == CameraPreviewPhase.READY) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(3f / 4f),
+            ) {
+                // Keep PreviewView attached while CameraX opens so its SurfaceProvider is
+                // available before binding completes.
                 AndroidView(
                     factory = { previewView },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(3f / 4f),
+                    modifier = Modifier.fillMaxSize(),
                 )
-            } else {
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(3f / 4f),
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                ) {
-                    Column(
-                        modifier = Modifier.padding(20.dp),
-                        verticalArrangement = Arrangement.Center,
+                if (previewState.phase != CameraPreviewPhase.READY) {
+                    Surface(
+                        modifier = Modifier.fillMaxSize(),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.96f),
                     ) {
-                        Text(
-                            when (previewState.phase) {
-                                CameraPreviewPhase.LOADING -> "Starting preview…"
-                                CameraPreviewPhase.UNAVAILABLE -> "Camera unavailable"
-                                CameraPreviewPhase.ERROR -> "Preview error"
-                                CameraPreviewPhase.READY -> "Camera active"
-                            },
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(previewState.message, style = MaterialTheme.typography.bodySmall)
+                        Column(
+                            modifier = Modifier.padding(20.dp),
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Text(
+                                when (previewState.phase) {
+                                    CameraPreviewPhase.LOADING -> "Starting preview…"
+                                    CameraPreviewPhase.UNAVAILABLE -> "Camera unavailable"
+                                    CameraPreviewPhase.ERROR -> "Preview error"
+                                    CameraPreviewPhase.READY -> "Camera active"
+                                },
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(previewState.message, style = MaterialTheme.typography.bodySmall)
+                        }
                     }
                 }
             }
 
             if (previewState.cameras.isNotEmpty()) {
                 Text("Available lenses", style = MaterialTheme.typography.titleMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     previewState.cameras.forEach { camera ->
                         OutlinedButton(
                             enabled = camera.cameraId != previewState.selectedCameraId,
@@ -214,28 +227,25 @@ private fun CameraPreviewScreen() {
                 Text("Detected capabilities", style = MaterialTheme.typography.titleMedium)
                 Text("Lens: ${selected.lensFacing.displayName()}")
                 Text("Flash: ${if (selected.hasFlashUnit) "available" else "not available"}")
+                val visibleSizes = selected.jpegResolutions.take(8)
+                val hiddenSizeCount = (selected.jpegResolutions.size - visibleSizes.size).coerceAtLeast(0)
                 Text(
                     "JPEG output sizes: " +
-                        (selected.jpegResolutions.take(8).joinToString { it.label }
-                            .ifBlank { "not reported" }),
+                        visibleSizes.joinToString { it.label }.ifBlank { "not reported" } +
+                        if (hiddenSizeCount > 0) " (+$hiddenSizeCount more)" else "",
                 )
-                Text(
-                    "Video stabilization: " +
-                        selected.videoStabilizationModes
-                            .filter { it != 0 }
-                            .sorted()
-                            .joinToString { mode ->
-                                when (mode) {
-                                    1 -> "on"
-                                    2 -> "preview"
-                                    else -> "mode $mode"
-                                }
-                            }
-                            .ifBlank { "not reported" },
-                )
+                val stabilization = selected.videoStabilizationModes.sorted().joinToString { mode ->
+                    when (mode) {
+                        0 -> "off"
+                        1 -> "on"
+                        2 -> "preview"
+                        else -> "mode $mode"
+                    }
+                }.ifBlank { "not reported" }
+                Text("Video stabilization modes: $stabilization")
                 Text(
                     "Focal lengths: " +
-                        selected.focalLengthsMm.joinToString { "%.1f mm".format(it) }
+                        selected.focalLengthsMm.joinToString { String.format(Locale.ROOT, "%.1f mm", it) }
                             .ifBlank { "not reported" },
                 )
             }
