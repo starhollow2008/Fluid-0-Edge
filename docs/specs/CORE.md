@@ -55,6 +55,14 @@ Permission grants are scoped to a capability and data class, not to the AI model
 
 Policies must support: denied, allowed for this operation, allowed while in use, and explicitly persistent grants where Android permits them. A model cannot request or elevate its own permissions. Destructive or externally visible operations must require a user gesture or confirmation policy as defined by the owning system.
 
+### Binder identity and event authorization addendum
+
+- Resolve every Binder UID to exactly one installed package. Shared-UID ambiguity, a mismatch between the process UID and Core's own package, or an unavailable signing fingerprint must be rejected rather than selecting an arbitrary package.
+- Bind the verified caller identity to the resolved package's current signing-certificate SHA-256 fingerprint.
+- The capability ID supplied to the Binder method is the authorization target. The serialized request must carry the same ID; mismatches are malformed requests and are rejected before dispatch.
+- Apply the inbound serialized-byte limit before JSON parsing as well as the outbound limit before Binder encoding.
+- Event subscribers' declared scopes are checked against the caller's current grants at subscription time. Publishers must label scoped event data so the event hub can deliver only to subscribers holding every required scope.
+
 ## 7. Event system
 
 Events are versioned, typed, bounded and non-authoritative. Examples: `app.installed`, `media.created`, `contact.updated`, `model.state.changed`, `capability.availability.changed`.
