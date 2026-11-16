@@ -165,6 +165,9 @@ internal fun LauncherScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                // Keep drag recognition outside Android's usual 24dp edge-navigation region.
+                // The rest of the launcher does not install pointer handlers on screen edges.
+                .padding(horizontal = 10.dp)
                 .pointerInput(gesturePreferences) {
                     var dragDistance = 0f
                     detectVerticalDragGestures(
