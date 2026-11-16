@@ -75,7 +75,7 @@ class DrawableIconNormalizer(
             sourceFingerprint = fingerprint,
             originalWidth = sourceWidth,
             originalHeight = sourceHeight,
-            wasDownsampled = sourceTooLarge || sourceWidth != requestedSize || sourceHeight != requestedSize,
+            wasDownsampled = sourceTooLarge || sourceWidth > requestedSize || sourceHeight > requestedSize,
         )
     }
 
