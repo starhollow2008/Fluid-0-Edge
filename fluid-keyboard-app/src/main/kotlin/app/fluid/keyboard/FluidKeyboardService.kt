@@ -265,6 +265,11 @@ class FluidKeyboardService : InputMethodService() {
         // sets IME_FLAG_NO_ENTER_ACTION (that flag only suppresses Enter-key default actions).
         val performed = action != EditorInfo.IME_ACTION_UNSPECIFIED &&
             sendDefaultEditorAction(fromEnterKey = false)
+        privacyStatus?.text = if (performed) {
+            "Fluid Keyboard · dispatched ${actionLabel()}"
+        } else {
+            "Fluid Keyboard · no editor action; sending Enter"
+        }
         if (!performed) {
             // Preserve a usable fallback for editors that expose no supported action.
             sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
