@@ -108,6 +108,7 @@ class SoftwareDimensionalIconRenderer(
         val sourceWidth = source.width
         val sourceHeight = source.height
         for (y in 0 until outputSize) {
+            ensureNotInterrupted()
             val sourceY = ((y.toLong() * sourceHeight) / outputSize).toInt().coerceAtMost(sourceHeight - 1)
             for (x in 0 until outputSize) {
                 val sourceX = ((x.toLong() * sourceWidth) / outputSize).toInt().coerceAtMost(sourceWidth - 1)
@@ -188,6 +189,7 @@ class SoftwareDimensionalIconRenderer(
             val opacity = (0.16f + (maxSteps - step).toFloat() / maxSteps * 0.16f)
                 .coerceIn(0f, 0.32f)
             for (sourceY in 0 until sourceHeight) {
+                ensureNotInterrupted()
                 val targetY = (sourceY.toLong() * outputSize / sourceHeight).toInt() + offsetY
                 if (targetY !in 0 until outputSize) continue
                 for (sourceX in 0 until sourceWidth) {
@@ -205,6 +207,12 @@ class SoftwareDimensionalIconRenderer(
                     output[index] = over(output[index], withAlpha(dark, alpha))
                 }
             }
+        }
+    }
+
+    private fun ensureNotInterrupted() {
+        if (Thread.currentThread().isInterrupted) {
+            throw InterruptedException("Dimensional icon rendering was cancelled.")
         }
     }
 
