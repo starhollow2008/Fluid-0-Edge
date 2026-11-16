@@ -92,12 +92,18 @@ class KeyboardActivity : ComponentActivity() {
             imeOptions = EditorInfo.IME_ACTION_SEARCH or EditorInfo.IME_FLAG_NO_EXTRACT_UI
             setSingleLine(true)
             contentDescription = "Standard text input test field"
-            setOnEditorActionListener { _, actionId, _ ->
-                if (actionId == EditorInfo.IME_ACTION_SEARCH) {
-                    status.text = "Search editor action received."
-                    true
-                } else {
-                    false
+            setOnEditorActionListener { _, actionId, event ->
+                when {
+                    actionId == EditorInfo.IME_ACTION_SEARCH -> {
+                        status.text = "Search editor action received (id=$actionId)."
+                        true
+                    }
+                    event?.keyCode == android.view.KeyEvent.KEYCODE_ENTER &&
+                        event.action == android.view.KeyEvent.ACTION_DOWN -> {
+                        status.text = "Enter fallback received (id=$actionId)."
+                        true
+                    }
+                    else -> false
                 }
             }
         }
