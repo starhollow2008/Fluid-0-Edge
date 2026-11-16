@@ -21,6 +21,7 @@ class SampleClientCoreInstrumentedTest {
 
     @Test
     fun clientConnectsToCoreAndDisplaysFailClosedScopeDenial() = uiAutomator {
+        clearAppData("app.fluid.sample.client")
         startApp("app.fluid.sample.client")
 
         onElement(30_000) {
@@ -38,6 +39,7 @@ class SampleClientCoreInstrumentedTest {
 
     @Test
     fun unknownCapabilityReturnsTypedUnavailableFailure() = uiAutomator {
+        clearAppData("app.fluid.sample.client")
         startApp("app.fluid.sample.client")
 
         onElement(30_000) {
