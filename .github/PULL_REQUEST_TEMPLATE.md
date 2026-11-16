@@ -2,6 +2,8 @@
 <!-- What changed and why? Keep one issue per PR. -->
 
 ## Issue
+<!-- Use exactly one issue-specific branch: issue-<number>-<short-slug>. -->
+<!-- This closing line must match the issue number in the branch. -->
 Closes #<issue-number>
 
 ## Scope

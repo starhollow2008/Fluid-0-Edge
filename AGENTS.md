@@ -29,19 +29,20 @@ Do not assume an issue title is a complete specification. Resolve conflicts by p
 
 ## 3. Mandatory issue-to-merge policy
 
-**Every implementation issue uses its own branch and pull request. Do not commit implementation work directly to `main`.**
+> [!IMPORTANT]
+> **POLICY — one issue, one branch, one pull request.** Implementation work must never be committed directly to `main`. An issue is complete only after its focused PR passes the required checks, merges to `main`, and GitHub closes the issue through the PR's closing keyword.
 
-1. Identify one open implementation issue. One issue is one deliverable; do not bundle unrelated issues into one branch or PR.
-2. Update local/base knowledge from the current `main` head before beginning.
-3. Create a dedicated branch named `issue-<number>-<short-slug>`, for example `issue-48-ui-gallery`. Never reuse a branch for a different issue.
-4. Implement only the issue's scope, update its acceptance evidence and add tests/screenshots where applicable.
-5. Open one PR from that branch to `main`. The PR body must contain a standalone closing line, `Closes #<number>`, matching the branch number.
-6. Wait for the required PR policy, build, unit-test, emulator smoke-test and artifact jobs to pass. Do not merge around a failed or missing check.
-7. Merge the PR to `main` using the repository's allowed merge method. GitHub's closing keyword closes the linked issue on merge; do not manually close an issue before its PR is merged.
-8. Verify the merge commit is on `main`, the linked issue is closed, and the CI run for the merge/push is healthy. Report evidence and any untested areas.
-9. Versioned beta releases are created only by the beta release workflow after its build, tests and emulator verification pass. Never tag an unverified commit.
+1. Identify one open implementation issue. One issue is one independently reviewable deliverable; split unrelated or oversized work into child issues before implementation.
+2. Refresh from the current `main` head before beginning. Do not base work on a stale branch.
+3. Create exactly one dedicated branch named `issue-<number>-<short-slug>`, for example `issue-97-pr-policy-gate`. Never reuse a branch for another issue.
+4. Implement only that issue's scope. Update acceptance evidence and add tests, UI verification and screenshots where applicable.
+5. Open exactly one PR from that branch to `main`. Include exactly one standalone closing line such as `Closes #97`, matching the issue number in the branch. Do not manually close the issue.
+6. The PR must pass the `Issue branch and PR linkage` policy check, Android builds, unit tests, instrumentation/emulator checks applicable to its scope, and required artifact uploads. A missing check is not a pass.
+7. Merge only after review and all required checks pass. Do not merge around a failure, skip, missing artifact or unresolved security finding.
+8. Verify the merge commit is on `main`, the closing keyword closed the intended issue, and the post-merge CI run is healthy. Add the run/artifact URLs and exact test outcomes to the issue or PR evidence.
+9. Beta tags/releases are created only from a verified `main` commit after required build, test and emulator checks pass. Never tag an unverified commit, move an existing tag, or publish unsigned APKs as production-signed releases.
 
-If GitHub branch protection is unavailable, still follow this process and report that UI-enforced protection is not active; do not imply that a workflow check alone prevents repository administrators from bypassing it.
+The CI policy workflow checks branch/PR metadata; it does not itself enforce merge restrictions. Repository administrators must configure a `main` branch ruleset requiring pull requests and the named required status checks, with bypass disabled or tightly controlled. Until that ruleset is verified, agents must follow the policy manually and report that GitHub-side enforcement is incomplete.
 
 ## 4. Working rules
 
