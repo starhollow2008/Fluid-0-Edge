@@ -29,6 +29,7 @@ class LauncherIconLoaderTest {
         val completed = CountDownLatch(4)
         val loader = LauncherIconLoader(
             sourceLoader = {
+                assertFalse("Icon source must not run on the main thread", Thread.currentThread().name == "main")
                 sourceCalls.incrementAndGet()
                 sourceStarted.countDown()
                 allowSourceToFinish.await(5, TimeUnit.SECONDS)
