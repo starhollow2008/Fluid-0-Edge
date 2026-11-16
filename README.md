@@ -118,6 +118,10 @@ files. Download `fluid-ui-gallery-<full-commit-sha>` and open its `index.html` t
 UI Gallery**. See [docs/ci/ANDROID-UI-GALLERY.md](docs/ci/ANDROID-UI-GALLERY.md) for local use and
 validation limits.
 
+## Development workflow
+
+Implementation work is tracked as milestone epics with smaller issue-sized deliverables. Every implementation issue gets its own `issue-<number>-<slug>` branch and one PR; required CI must pass before merge, and the merged PR closes its linked issue. See [Development workflow](docs/DEVELOPMENT-WORKFLOW.md), [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Development order
 
 1. Fluid Core contracts, permission enforcement, app registry, event delivery and service lifecycle.

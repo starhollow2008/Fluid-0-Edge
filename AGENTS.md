@@ -7,9 +7,10 @@ This file applies to every coding agent, autonomous agent, AI assistant and huma
 Before planning or editing, read:
 1. `README.md` — project purpose, principles, architecture and current status.
 2. `roadmap.md` — canonical milestones and completion criteria.
-3. The relevant file(s) under `docs/specs/` — component boundaries and acceptance criteria.
-4. `docs/specs/SECURITY-PRIVACY.md` and `SECURITY.md` for security- or data-sensitive work.
-5. Relevant ADRs, issue descriptions, tests and existing implementation before changing established behavior.
+3. `docs/DEVELOPMENT-WORKFLOW.md` — issue sizing, validation evidence and release workflow.
+4. The relevant file(s) under `docs/specs/` — component boundaries and acceptance criteria.
+5. `docs/specs/SECURITY-PRIVACY.md` and `SECURITY.md` for security- or data-sensitive work.
+6. Relevant ADRs, issue descriptions, tests and existing implementation before changing established behavior.
 
 Do not assume an issue title is a complete specification. Resolve conflicts by preserving explicit product principles and raising an issue/comment when a decision is genuinely ambiguous. Do not silently rewrite product requirements.
 
@@ -31,7 +32,7 @@ Do not assume an issue title is a complete specification. Resolve conflicts by p
 
 **Every implementation issue uses its own branch and pull request. Do not commit implementation work directly to `main`.**
 
-1. Identify one open implementation issue. One issue is one deliverable; do not bundle unrelated issues into one branch or PR.
+1. Identify one open implementation issue sized according to `docs/DEVELOPMENT-WORKFLOW.md`. One issue is one deliverable; use milestone/subsystem epics with child checklists for larger bodies of work. Do not bundle unrelated issues into one branch or PR.
 2. Update local/base knowledge from the current `main` head before beginning.
 3. Create a dedicated branch named `issue-<number>-<short-slug>`, for example `issue-48-ui-gallery`. Never reuse a branch for a different issue.
 4. Implement only the issue's scope, update its acceptance evidence and add tests/screenshots where applicable.
