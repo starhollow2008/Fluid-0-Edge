@@ -140,6 +140,28 @@ class WireCodecTest {
         assertEquals(null, WireCodec.versionFromCode(0))
     }
 
+    @Test
+    fun `oversized inbound payload with ignored fields is rejected before JSON parsing`() {
+        val raw = """{"wireVersion":1,"capabilityId":"fluid.sample.echo","deadlineMillis":100,"futureField":"${"x".repeat(PayloadLimits.MAX_BINDER_PAYLOAD_BYTES + 1)}"}"""
+        try {
+            WireCodec.decodeRequest(raw)
+            throw AssertionError("expected oversized inbound payload rejection")
+        } catch (error: WireCodec.WireCodecException) {
+            assertTrue(error.message!!.contains("Binder bound"))
+        }
+    }
+
+    @Test
+    fun `multi byte UTF8 payload cannot bypass inbound byte limit`() {
+        val raw = """{"wireVersion":1,"capabilityId":"fluid.sample.echo","deadlineMillis":100,"futureField":"${"é".repeat(PayloadLimits.MAX_BINDER_PAYLOAD_BYTES / 2 + 1)}"}"""
+        try {
+            WireCodec.decodeRequest(raw)
+            throw AssertionError("expected oversized UTF-8 payload rejection")
+        } catch (error: WireCodec.WireCodecException) {
+            assertTrue(error.message!!.contains("Binder bound"))
+        }
+    }
+
     @Test(expected = WireCodec.WireCodecException::class)
     fun `oversized wire payload is rejected before binder`() {
         val request = CapabilityRequest(
