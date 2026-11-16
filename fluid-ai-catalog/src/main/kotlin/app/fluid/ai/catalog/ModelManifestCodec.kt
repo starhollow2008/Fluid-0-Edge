@@ -8,7 +8,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.parseToJsonElement
 
 sealed class ModelCatalogException(
     message: String,
@@ -167,6 +166,7 @@ object ModelManifestCodec {
 object ModelManifestValidator {
     private val modelIdPattern = Regex("^[A-Za-z0-9][A-Za-z0-9._/-]{1,127}$")
     private val sha256Pattern = Regex("^[0-9a-fA-F]{64}$")
+    private val immutableRevisionPattern = Regex("^[0-9a-fA-F]{40}([0-9a-fA-F]{24})?$")
     private val licensePattern = Regex("^[A-Za-z0-9][A-Za-z0-9.+-]{0,63}$")
     private val mutableRevisionAliases = setOf("main", "master", "latest", "head")
 
@@ -180,11 +180,13 @@ object ModelManifestValidator {
         if (manifest.source.repository.isBlank()) {
             add("source.repository is required.")
         }
-        if (manifest.source.revision.isBlank() ||
-            manifest.source.revision.any(Char::isWhitespace) ||
-            manifest.source.revision.lowercase() in mutableRevisionAliases
-        ) {
+        val revision = manifest.source.revision
+        if (revision.isBlank() || revision.any(Char::isWhitespace) || revision.lowercase() in mutableRevisionAliases) {
             add("source.revision must be an explicit, immutable revision identifier.")
+        } else if (manifest.source.provider != ModelSourceProvider.LEGACY_CATALOG &&
+            !immutableRevisionPattern.matches(revision)
+        ) {
+            add("source.revision must be a resolved 40- or 64-character commit/digest for this provider.")
         }
         if (!licensePattern.matches(manifest.license.spdxId)) {
             add("license.spdxId is required and must be an explicit identifier.")
