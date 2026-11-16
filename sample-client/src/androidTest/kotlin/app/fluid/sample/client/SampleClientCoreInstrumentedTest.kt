@@ -73,6 +73,9 @@ class SampleClientCoreInstrumentedTest {
             }
             onElement(10_000) {
                 textAsString() == "Invoke fluid.sample.echo"
+            }.click()
+            onElement(20_000) {
+                textAsString().orEmpty().contains("core.unavailable")
             }
         } finally {
             // Restore the clean-emulator package state even if the assertion fails.
