@@ -98,7 +98,8 @@ class LauncherSpacePolicyTest {
                 apps, null, hidden, manageSpaceApps = false, manageHiddenApps = true,
             ),
         )
-        assertEquals(setOf(camera.id, maps.id), LauncherSpacePolicy.toggleHidden(hidden, notes.id) + camera.id + maps.id)
+        assertEquals(emptySet<String>(), LauncherSpacePolicy.toggleHidden(hidden, notes.id))
+        assertEquals(hidden + camera.id, LauncherSpacePolicy.toggleHidden(hidden, camera.id))
     }
 
     private fun space(id: String, name: String) = LauncherSpace(id = id, name = name)
