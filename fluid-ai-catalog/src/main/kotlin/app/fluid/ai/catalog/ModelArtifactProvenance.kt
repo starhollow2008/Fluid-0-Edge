@@ -177,7 +177,7 @@ class HttpsHuggingFaceModelMetadataSource(
         )
     }
 
-    private fun parseMetadata(raw: String): HuggingFaceModelMetadata {
+    internal fun parseMetadata(raw: String): HuggingFaceModelMetadata {
         val root = try {
             Json.parseToJsonElement(raw) as? JsonObject
                 ?: throw ModelProvenanceException("Hugging Face model metadata root must be an object.")
