@@ -11,55 +11,133 @@ on:
   push:
     tags:
       - "v*.*.*-beta.*"
+  issue_comment:
+    types: [created]
 
 permissions:
   contents: read
+  issues: read
 
+# Serialize manual, issue-command and generated-tag events. The tag event caused
+# by a dispatch waits until the first run publishes, then exits as an idempotent no-op.
 concurrency:
-  group: fluid-beta-release-${{ github.ref }}
+  group: fluid-beta-release
   cancel-in-progress: false
 
 jobs:
-  beta-release:
-    name: Build, verify and publish beta
+  resolve:
+    name: Validate release source and tag
+    if: >-
+      ${{ github.event_name != 'issue_comment' ||
+        (github.event.issue.number == 102 &&
+         github.event.issue.pull_request == null &&
+         github.event.comment.user.login == github.repository_owner &&
+         startsWith(github.event.comment.body, '/publish-beta ')) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 5
     permissions:
-      contents: write
+      contents: read
+      issues: read
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      version: ${{ steps.version.outputs.version }}
+      skip_publish: ${{ steps.version.outputs.skip_publish }}
     steps:
-      - name: Check out source
+      - name: Check out source history
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          # Preflight must fetch origin/main to verify ancestry; checkout persists the read-only token.
 
-      - name: Resolve and validate beta tag
+      - name: Validate source commit and resolve immutable tag
         id: version
         env:
           EVENT_NAME: ${{ github.event_name }}
           INPUT_VERSION: ${{ inputs.version }}
           REF_NAME: ${{ github.ref_name }}
+          GITHUB_REF: ${{ github.ref }}
+          GITHUB_SHA: ${{ github.sha }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_IS_PULL_REQUEST: ${{ github.event.issue.pull_request && 'true' || 'false' }}
+          COMMENT_USER: ${{ github.event.comment.user.login }}
+          COMMENT_BODY: ${{ github.event.comment.body }}
+          REPO_OWNER: ${{ github.repository_owner }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+
           if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            [[ "$GITHUB_REF" == "refs/heads/main" ]] || {
+              echo "Beta releases can only be dispatched from main (received: $GITHUB_REF)." >&2
+              exit 1
+            }
+          elif [[ "$EVENT_NAME" == "issue_comment" ]]; then
+            [[ "$ISSUE_NUMBER" == "102" && "$ISSUE_IS_PULL_REQUEST" == "false" && "$COMMENT_USER" == "$REPO_OWNER" ]] || {
+              echo "Release commands are accepted only from the repository owner on issue #102." >&2
+              exit 1
+            }
+            [[ "$GITHUB_REF" == "refs/heads/main" ]] || {
+              echo "Issue-command releases must use the default main branch." >&2
+              exit 1
+            }
+            [[ "$COMMENT_BODY" =~ ^/publish-beta[[:space:]]+(0\.0\.0-beta\.[1-9][0-9]*)$ ]] || {
+              echo "Use exactly: /publish-beta 0.0.0-beta.N" >&2
+              exit 1
+            }
+            INPUT_VERSION="${BASH_REMATCH[1]}"
+          fi
+
+          if [[ "$EVENT_NAME" == "workflow_dispatch" || "$EVENT_NAME" == "issue_comment" ]]; then
             [[ "$INPUT_VERSION" =~ ^0\.0\.0-beta\.[1-9][0-9]*$ ]] || {
               echo "Initial beta track expects 0.0.0-beta.N (for example 0.0.0-beta.1)." >&2
               exit 1
             }
             tag="v$INPUT_VERSION"
             if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null 2>&1; then
-              echo "Tag $tag already exists; choose the next beta number." >&2
+              echo "Tag $tag already exists; tags are immutable. Choose the next beta number." >&2
               exit 1
             fi
+            skip_publish="false"
           else
             tag="$REF_NAME"
             [[ "$tag" =~ ^v0\.0\.0-beta\.[1-9][0-9]*$ ]] || {
               echo "Unsupported beta tag: $tag" >&2
               exit 1
             }
+            if gh release view "$tag" >/dev/null 2>&1; then
+              echo "Release $tag already exists; skipping duplicate tag-push publication."
+              skip_publish="true"
+            else
+              skip_publish="false"
+            fi
           fi
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+
+          git fetch --no-tags origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" FETCH_HEAD || {
+            echo "Refusing to publish: $GITHUB_SHA is not reachable from origin/main." >&2
+            exit 1
+          }
+
+          {
+            echo "tag=$tag"
+            echo "version=${tag#v}"
+            echo "skip_publish=$skip_publish"
+          } >> "$GITHUB_OUTPUT"
+          echo "Validated $tag from main-reachable commit $GITHUB_SHA (skip_publish=$skip_publish)."
+
+  beta-release:
+    name: Build, verify and publish beta
+    needs: resolve
+    if: needs.resolve.outputs.skip_publish != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    steps:
+      - name: Check out verified source
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - name: Set up JDK
         uses: actions/setup-java@v6
@@ -97,21 +175,49 @@ jobs:
           script: python3 scripts/ci/capture_ui_gallery.py
 
       - name: Prepare beta release assets
+        env:
+          RELEASE_TAG: ${{ needs.resolve.outputs.tag }}
         run: |
           set -euo pipefail
           mkdir -p dist
-          find fluid-core-app sample-provider sample-client -path '*/build/outputs/apk/*/*.apk' -type f -print -exec cp '{}' dist/ \;
+
+          # Prefix every APK with its owning module to avoid basename collisions.
+          for module in fluid-core-app sample-provider sample-client; do
+            while IFS= read -r -d '' apk; do
+              case "$apk" in
+                */debug/*.apk) variant="debug" ;;
+                */release/*.apk) variant="release" ;;
+                *) echo "Unexpected APK output path: $apk" >&2; exit 1 ;;
+              esac
+              cp "$apk" "dist/$module-$variant.apk"
+            done < <(find "$module/build/outputs/apk" -type f -name '*.apk' -print0 | sort -z)
+
+            test "$(find dist -maxdepth 1 -name "$module-*.apk" | wc -l)" -eq 2
+          done
+
           test "$(find dist -maxdepth 1 -name '*.apk' | wc -l)" -eq 6
-          zip -qr "dist/fluid-ui-gallery-${{ steps.version.outputs.tag }}.zip" artifacts/ui-gallery
+          test -s artifacts/ui-gallery/index.html
+          test -s artifacts/ui-gallery/gallery.json
+          test -s artifacts/ui-gallery/test-results.json
+          test -s artifacts/ui-gallery/crash-buffer.txt
+
+          zip -qr "dist/fluid-ui-gallery-$RELEASE_TAG.zip" artifacts/ui-gallery
+
           mkdir -p dist/test-results
           find . -path '*/build/test-results/**/*.xml' -type f -exec cp --parents '{}' dist/test-results/ \;
-          zip -qr "dist/fluid-test-results-${{ steps.version.outputs.tag }}.zip" dist/test-results
-          cp docs/releases/BETA.md "dist/RELEASE-NOTES.md"
+          test "$(find dist/test-results -name '*.xml' | wc -l)" -gt 0
+          zip -qr "dist/fluid-test-results-$RELEASE_TAG.zip" dist/test-results
+
+          cp docs/releases/BETA.md dist/RELEASE-NOTES.md
+          (
+            cd dist
+            sha256sum ./*.apk ./*.zip ./RELEASE-NOTES.md | sort -k2 > SHA256SUMS
+          )
 
       - name: Upload release-preparation evidence
         uses: actions/upload-artifact@v7
         with:
-          name: fluid-beta-${{ steps.version.outputs.tag }}-${{ github.sha }}
+          name: fluid-beta-${{ needs.resolve.outputs.tag }}-${{ github.sha }}
           path: dist/*
           if-no-files-found: error
           retention-days: 30
@@ -119,9 +225,9 @@ jobs:
       - name: Publish GitHub prerelease and create tag if dispatched
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: ${{ steps.version.outputs.tag }}
+          tag_name: ${{ needs.resolve.outputs.tag }}
           target_commitish: ${{ github.sha }}
-          name: "Fluid ${{ steps.version.outputs.version }} — Foundation Preview"
+          name: "Fluid ${{ needs.resolve.outputs.version }} — Foundation Preview"
           body_path: docs/releases/BETA.md
           prerelease: true
           draft: false
@@ -129,3 +235,4 @@ jobs:
           files: |
             dist/*.apk
             dist/*.zip
+            dist/SHA256SUMS
