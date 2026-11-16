@@ -106,6 +106,7 @@ class FluidKeyboardService : InputMethodService() {
         labels.forEach { label ->
             val button = Button(this).apply {
                 text = displayLabel(label)
+                tag = label
                 textSize = when (label) {
                     "Space" -> 11f
                     "Shift", "Delete", "Select", "Enter" -> 10f
