@@ -63,6 +63,8 @@ data class VerifiedModelArtifact(
     val artifact: ModelArtifact,
     val file: File,
     val verifiedSha256: String,
+    /** Provider revision/license/task evidence; null only for explicit local imports. */
+    val provenance: VerifiedModelProvenance? = null,
 )
 
 open class ArtifactIntakeException(message: String, cause: Throwable? = null) :
@@ -98,6 +100,7 @@ class ArtifactTransportException(message: String, cause: Throwable? = null) :
  */
 class ModelArtifactIntake(
     private val transport: ArtifactTransport = HttpsArtifactTransport(),
+    private val provenanceVerifier: ModelProvenanceVerifier = HuggingFaceModelProvenanceVerifier(),
 ) {
     fun downloadFromHuggingFace(
         manifest: ModelManifest,
@@ -113,8 +116,11 @@ class ModelArtifactIntake(
             )
         }
 
+        // Verify the upstream repository, immutable revision, license, task declaration,
+        // and artifact name/size before downloading or treating an existing file as ready.
+        val provenance = provenanceVerifier.verify(manifest)
         val paths = resolvePaths(storageRoot, manifest, artifact)
-        existingVerified(paths.target, manifest, artifact)?.let { return it }
+        existingVerified(paths.target, manifest, artifact, provenance)?.let { return it }
 
         var offset = paths.partial.length()
         if (offset > artifact.sizeBytes) {
@@ -156,7 +162,7 @@ class ModelArtifactIntake(
                 }
                 416 -> {
                     if (offset == artifact.sizeBytes) {
-                        return completeStagedArtifact(paths, manifest, artifact)
+                        return completeStagedArtifact(paths, manifest, artifact, provenance)
                     }
                     throw ArtifactRangeException(
                         "Server rejected the resume offset; the partial file remains unverified.",
@@ -215,6 +221,7 @@ class ModelArtifactIntake(
                 manifest = manifest,
                 artifact = artifact,
                 digest = digest,
+                provenance = provenance,
             )
         }
     }
@@ -349,6 +356,7 @@ class ModelArtifactIntake(
         target: File,
         manifest: ModelManifest,
         artifact: ModelArtifact,
+        provenance: VerifiedModelProvenance? = null,
     ): VerifiedModelArtifact? {
         if (!target.exists()) return null
         if (Files.isSymbolicLink(target.toPath()) ||
@@ -359,13 +367,14 @@ class ModelArtifactIntake(
                 "An existing artifact at the destination does not match its declared size and digest.",
             )
         }
-        return VerifiedModelArtifact(manifest, artifact, target, artifact.sha256.lowercase())
+        return VerifiedModelArtifact(manifest, artifact, target, artifact.sha256.lowercase(), provenance)
     }
 
     private fun completeStagedArtifact(
         paths: ArtifactPaths,
         manifest: ModelManifest,
         artifact: ModelArtifact,
+        provenance: VerifiedModelProvenance,
     ): VerifiedModelArtifact {
         if (!paths.partial.isFile || paths.partial.length() != artifact.sizeBytes) {
             throw ArtifactRangeException("A 416 response did not correspond to a complete staged file.")
@@ -375,7 +384,7 @@ class ModelArtifactIntake(
             Files.deleteIfExists(paths.partial.toPath())
             throw ArtifactIntegrityException("The staged artifact digest does not match its manifest.")
         }
-        return publishVerifiedFile(paths, manifest, artifact, digest)
+        return publishVerifiedFile(paths, manifest, artifact, digest, provenance)
     }
 
     private fun finishVerifiedTransfer(
@@ -383,13 +392,14 @@ class ModelArtifactIntake(
         manifest: ModelManifest,
         artifact: ModelArtifact,
         digest: MessageDigest,
+        provenance: VerifiedModelProvenance,
     ): VerifiedModelArtifact {
         val actualDigest = digest.digest().toHex()
         if (actualDigest != artifact.sha256.lowercase()) {
             Files.deleteIfExists(paths.partial.toPath())
             throw ArtifactIntegrityException("Artifact SHA-256 does not match the manifest.")
         }
-        return publishVerifiedFile(paths, manifest, artifact, actualDigest)
+        return publishVerifiedFile(paths, manifest, artifact, actualDigest, provenance)
     }
 
     private fun publishVerifiedFile(
@@ -397,6 +407,7 @@ class ModelArtifactIntake(
         manifest: ModelManifest,
         artifact: ModelArtifact,
         digest: String,
+        provenance: VerifiedModelProvenance? = null,
     ): VerifiedModelArtifact {
         try {
             Files.move(
@@ -412,11 +423,11 @@ class ModelArtifactIntake(
         } catch (error: IOException) {
             // A concurrent intake may have published the same artifact. Reuse it only after
             // independently checking its length and digest.
-            val concurrent = existingVerified(paths.target, manifest, artifact)
+            val concurrent = existingVerified(paths.target, manifest, artifact, provenance)
             if (concurrent != null) return concurrent
             throw ArtifactIntakeException("Could not atomically publish the verified model artifact.", error)
         }
-        return VerifiedModelArtifact(manifest, artifact, paths.target, digest)
+        return VerifiedModelArtifact(manifest, artifact, paths.target, digest, provenance)
     }
 
     private fun ensureAvailableSpace(directory: File, remainingBytes: Long) {
