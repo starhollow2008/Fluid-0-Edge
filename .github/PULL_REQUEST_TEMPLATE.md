@@ -1,21 +1,26 @@
 ## Summary
-<!-- What changed and why? -->
+<!-- What changed and why? Keep one issue per PR. -->
+
+## Issue
+Closes #<issue-number>
 
 ## Scope
 - Component:
-- Related issue(s):
+- User-visible behavior:
+- Contracts/data affected:
 
 ## Implementation
-<!-- Important design decisions, contracts, dependencies, migrations. -->
+<!-- Important design decisions, dependencies and migrations. -->
 
 ## Validation
 - [ ] Relevant unit tests pass.
-- [ ] Build / static checks pass, or limitations are explained.
-- [ ] Failure, cancellation and process-death behavior considered.
-- [ ] Permission denial and revocation behavior considered where applicable.
-- [ ] Tested on a physical device where hardware / Android behavior is involved.
+- [ ] Debug and release builds pass.
+- [ ] Emulator smoke tests pass where the issue affects UI/app execution.
+- [ ] Fluid UI Gallery screenshots attached or artifact linked when a screen changed.
+- [ ] UI hierarchy/test logs reviewed; failures are not hidden.
+- [ ] Physical-device testing completed where hardware / Android behavior is involved, or limitations are explicit.
 - [ ] Accessibility, large text and reduced-motion behavior considered.
-- [ ] Documentation and specs updated.
+- [ ] Documentation, specs and roadmap updated.
 
 ## Security and privacy
 - [ ] No secrets, credentials, private user data or sensitive logs committed.
@@ -23,8 +28,8 @@
 - [ ] AI-generated changes have been reviewed and validated by a human.
 - [ ] New permissions / capabilities are justified and enforced at the owning boundary.
 
-## Screenshots / logs
-<!-- Redact sensitive information. -->
+## Screenshots / test evidence
+<!-- Link Fluid UI Gallery artifact, screenshots, test results and relevant run URLs. Redact sensitive information. -->
 
 ## Known limitations
-<!-- Explicitly list untested paths, unsupported devices and follow-up work. -->
+<!-- Explicitly list untested paths, unsupported devices and follow-up issues. -->
