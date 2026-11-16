@@ -3,7 +3,6 @@ package app.fluid.sample.client
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import app.fluid.ai.catalog.ArtifactIntakeException
 import app.fluid.ai.catalog.ArtifactIntegrityException
 import app.fluid.ai.catalog.ArtifactKind
 import app.fluid.ai.catalog.ArtifactFormat
