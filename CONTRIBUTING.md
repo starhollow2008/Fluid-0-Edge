@@ -1,6 +1,6 @@
 # Contributing to Fluid
 
-Fluid is specification-first. Before implementing a subsystem, read its specification under `docs/specs/` and the repository security/privacy requirements.
+Fluid is specification-first. Before implementing a subsystem, read its specification under `docs/specs/` and the repository security/privacy requirements. Use [the development workflow](docs/DEVELOPMENT-WORKFLOW.md) to size implementation issues and understand required evidence.
 
 ## Change process
 
