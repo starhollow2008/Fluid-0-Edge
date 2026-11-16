@@ -1,10 +1,13 @@
 package app.fluid.ai.catalog
 
 import kotlinx.serialization.SerializationException
-import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
@@ -19,6 +22,16 @@ class UnsupportedManifestSchemaException(
 ) : ModelCatalogException(
     "Model manifest schema $schemaVersion is not supported; current schema is $CURRENT_MODEL_MANIFEST_SCHEMA.",
 )
+
+class UnsupportedManifestFieldException(
+    val fieldPath: String,
+    val fieldName: String,
+) : ModelCatalogException("Model manifest contains unsupported field $fieldPath.$fieldName.")
+
+class UnsupportedManifestValueException(
+    val fieldPath: String,
+    val value: String,
+) : ModelCatalogException("Model manifest contains unsupported value '$value' at $fieldPath.")
 
 class MalformedModelManifestException(
     message: String,
@@ -58,10 +71,15 @@ object ModelManifestCodec {
         val objectRoot = root as? JsonObject
             ?: throw MalformedModelManifestException("Model manifest root must be a JSON object.")
 
-        val schemaVersion = objectRoot["schemaVersion"]
-            ?.jsonPrimitive
+        val schemaVersion = (objectRoot["schemaVersion"] as? JsonPrimitive)
             ?.intOrNull
             ?: throw MalformedModelManifestException("Model manifest must contain an integer schemaVersion.")
+
+        if (schemaVersion != 1 && schemaVersion != CURRENT_MODEL_MANIFEST_SCHEMA) {
+            throw UnsupportedManifestSchemaException(schemaVersion)
+        }
+        rejectUnknownFields(objectRoot, schemaVersion)
+        rejectUnknownEnumValues(objectRoot, schemaVersion)
 
         val manifest = try {
             when (schemaVersion) {
