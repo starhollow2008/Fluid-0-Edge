@@ -3,6 +3,7 @@ package app.fluid.core.events
 import app.fluid.core.ContractVersion
 import app.fluid.core.EventEnvelope
 import app.fluid.core.EventFilter
+import app.fluid.core.FluidScope
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -33,6 +34,51 @@ class EventHubTest {
 
         assertEquals(1, received.size)
         assertEquals("capability.availability.changed", received[0].type)
+    }
+
+    @Test
+    fun `scoped events are not delivered without every required subscriber scope`() {
+        val hub = EventHub()
+        val unrestricted = mutableListOf<EventEnvelope>()
+        val contactsOnly = mutableListOf<EventEnvelope>()
+        hub.subscribe(
+            EventFilter(types = setOf("contacts.changed")),
+            sink = { unrestricted += it; true },
+        )
+        hub.subscribe(
+            EventFilter(
+                types = setOf("contacts.changed"),
+                requiredScopes = setOf(FluidScope("contacts.read")),
+            ),
+            sink = { contactsOnly += it; true },
+        )
+
+        hub.publish(
+            envelope("contacts.changed", 1),
+            requiredScopes = setOf(FluidScope("contacts.read")),
+        )
+        hub.publish(
+            envelope("contacts.changed", 2),
+            requiredScopes = setOf(FluidScope("contacts.read"), FluidScope("contacts.write")),
+        )
+
+        assertEquals(0, unrestricted.size)
+        assertEquals(1, contactsOnly.size)
+        assertEquals("1", contactsOnly.single().data["n"])
+    }
+
+    @Test
+    fun `unscoped events remain deliverable without a scoped grant`() {
+        val hub = EventHub()
+        val received = mutableListOf<EventEnvelope>()
+        hub.subscribe(
+            EventFilter(types = setOf("app.installed")),
+            sink = { received += it; true },
+        )
+
+        hub.publish(envelope("app.installed", 1))
+
+        assertEquals(1, received.size)
     }
 
     @Test
@@ -74,6 +120,21 @@ class EventHubTest {
             throw AssertionError("expected rejection")
         } catch (e: IllegalArgumentException) {
             assertTrue(e.message!!.contains("Too many"))
+        }
+    }
+
+    @Test
+    fun `scope filter size is bounded`() {
+        try {
+            EventFilter(
+                types = setOf("app.installed"),
+                requiredScopes = (1..(EventFilter.MAX_SCOPES + 1))
+                    .map { FluidScope("scope.${"a".repeat(it)}") }
+                    .toSet(),
+            )
+            throw AssertionError("expected scope filter bound")
+        } catch (error: IllegalArgumentException) {
+            assertTrue(error.message!!.contains("required event scopes"))
         }
     }
 

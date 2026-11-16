@@ -73,9 +73,19 @@ class CapabilityRegistry(
      * is captured at enablement and pinned thereafter; later mismatches fail closed.
      */
     fun registerThirdPartyProvider(packageName: String): Boolean {
+        if (packageName in firstPartyConfig.providerPackages) return false
         val fingerprint = metadataSource.signingCertificateSha256(packageName) ?: return false
+
+        // The config captures this certificate only on first explicit user enablement.
+        // It must preserve any existing pin; a reinstalled package with a different signer
+        // is rejected until a separate, explicit trust-reset/key-rotation flow is performed.
         firstPartyConfig.recordThirdPartyPin(packageName, fingerprint)
-        return refreshProvider(packageName, expectFirstParty = false).let { true }
+        refreshProvider(packageName, expectFirstParty = false)
+        return capabilities.values.any { entry ->
+            entry.descriptor.providerPackage == packageName &&
+                entry.identity.signingCertificateSha256 == fingerprint &&
+                entry.availability is Availability.Available
+        }
     }
 
     /** Removes all capabilities of a package (uninstall, revoke, disable). */
@@ -244,6 +254,9 @@ interface FirstPartyRegistryConfig {
     /** Expected signing fingerprint for [packageName], or null when unknown. */
     fun expectedFingerprint(packageName: String): String?
 
-    /** Persists a third-party pin captured at user enablement. */
+    /**
+     * Persists the first third-party pin captured after explicit user enablement.
+     * Implementations must preserve an existing pin; silent replacement is not key rotation.
+     */
     fun recordThirdPartyPin(packageName: String, fingerprint: String)
 }

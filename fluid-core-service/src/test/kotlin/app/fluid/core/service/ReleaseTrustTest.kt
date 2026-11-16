@@ -85,6 +85,104 @@ class ReleaseTrustTest {
     }
 
     @Test
+    fun `enabled third party trust requires its persisted enablement pin`() {
+        val pin = "a".repeat(64)
+        assertEquals(
+            pin,
+            ThirdPartyProviderPinPolicy.expectedFingerprint(
+                packageName = "example.provider",
+                enabledPackages = setOf("example.provider"),
+                persistedPins = mapOf("example.provider" to pin),
+            ),
+        )
+    }
+
+    @Test
+    fun `disabled or unpinned third party is not trusted`() {
+        val pin = "a".repeat(64)
+        assertNull(
+            ThirdPartyProviderPinPolicy.expectedFingerprint(
+                packageName = "example.provider",
+                enabledPackages = emptySet(),
+                persistedPins = mapOf("example.provider" to pin),
+            ),
+        )
+        assertNull(
+            ThirdPartyProviderPinPolicy.expectedFingerprint(
+                packageName = "example.provider",
+                enabledPackages = setOf("example.provider"),
+                persistedPins = emptyMap(),
+            ),
+        )
+    }
+
+    @Test
+    fun `third party pin remains stable when installed certificate changes`() {
+        val registeredPin = "a".repeat(64)
+        val replacementCertificate = "b".repeat(64)
+        val expected = ThirdPartyProviderPinPolicy.expectedFingerprint(
+            packageName = "example.provider",
+            enabledPackages = setOf("example.provider"),
+            persistedPins = mapOf("example.provider" to registeredPin),
+        )
+
+        assertEquals(registeredPin, expected)
+        assertFalse(replacementCertificate.equals(expected, ignoreCase = false))
+    }
+
+    @Test
+    fun `malformed third party pin fails closed`() {
+        assertNull(
+            ThirdPartyProviderPinPolicy.expectedFingerprint(
+                packageName = "example.provider",
+                enabledPackages = setOf("example.provider"),
+                persistedPins = mapOf("example.provider" to "not-a-sha256"),
+            ),
+        )
+    }
+
+    @Test
+    fun `initial third party enablement captures a normalized pin`() {
+        val fingerprint = "A".repeat(64)
+        assertEquals(
+            fingerprint.lowercase(),
+            ThirdPartyProviderPinPolicy.pinOnInitialEnablement(
+                existingPin = null,
+                observedFingerprint = fingerprint,
+            ),
+        )
+    }
+
+    @Test
+    fun `re enabling third party cannot silently replace an existing pin`() {
+        val original = "a".repeat(64)
+        val replacement = "b".repeat(64)
+        assertEquals(
+            original,
+            ThirdPartyProviderPinPolicy.pinOnInitialEnablement(
+                existingPin = original,
+                observedFingerprint = replacement,
+            ),
+        )
+    }
+
+    @Test
+    fun `malformed existing or observed third party pin fails closed`() {
+        assertNull(
+            ThirdPartyProviderPinPolicy.pinOnInitialEnablement(
+                existingPin = "bad",
+                observedFingerprint = "a".repeat(64),
+            ),
+        )
+        assertNull(
+            ThirdPartyProviderPinPolicy.pinOnInitialEnablement(
+                existingPin = null,
+                observedFingerprint = "bad",
+            ),
+        )
+    }
+
+    @Test
     fun `default release variant is deny all when no pins are supplied`() {
         if (BuildConfig.IS_RELEASE_BUILD) {
             assertTrue(ProviderTrustPolicy.parseReleasePins(BuildConfig.RELEASE_FIRST_PARTY_PINS).isEmpty())

@@ -2,6 +2,7 @@ package app.fluid.core.events
 
 import app.fluid.core.EventEnvelope
 import app.fluid.core.EventFilter
+import app.fluid.core.FluidScope
 import java.util.concurrent.atomic.AtomicLong
 
 /**
@@ -46,9 +47,12 @@ class EventHub(
         private var deliveredCount = 0L
 
         @Synchronized
-        fun offer(envelope: EventEnvelope) {
+        fun offer(envelope: EventEnvelope, requiredScopes: Set<FluidScope> = emptySet()) {
             if (!subscription.active) return
             if (envelope.type !in subscription.filter.types) return
+            // An event publisher labels the data scopes carried by its event. The subscriber
+            // must have declared every one of those scopes in its already-validated filter.
+            if (!subscription.filter.requiredScopes.containsAll(requiredScopes)) return
             if (queue.size >= queueCapacity) {
                 queue.removeFirst()
                 dropped.incrementAndGet()
@@ -102,10 +106,10 @@ class EventHub(
     }
 
     /** Publishes to every matching active subscription. Never blocks on a slow subscriber. */
-    fun publish(envelope: EventEnvelope) {
+    fun publish(envelope: EventEnvelope, requiredScopes: Set<FluidScope> = emptySet()) {
         for (handle in subscriptions.values) {
             if (handle.subscription.active) {
-                handle.offer(envelope)
+                handle.offer(envelope, requiredScopes)
             }
         }
     }
