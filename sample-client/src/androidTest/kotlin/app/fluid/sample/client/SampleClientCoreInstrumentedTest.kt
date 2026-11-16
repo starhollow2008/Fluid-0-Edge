@@ -24,7 +24,7 @@ class SampleClientCoreInstrumentedTest {
         startApp("app.fluid.sample.client")
 
         onElement(30_000) {
-            textAsString().contains("Core state: Connected")
+            textAsString().orEmpty().contains("Core state: Connected")
         }
 
         onElement(10_000) {
@@ -32,7 +32,7 @@ class SampleClientCoreInstrumentedTest {
         }.click()
 
         onElement(20_000) {
-            textAsString().contains("scope.denied")
+            textAsString().orEmpty().contains("scope.denied")
         }
     }
 
@@ -45,11 +45,11 @@ class SampleClientCoreInstrumentedTest {
         }
 
         onElement(10_000) {
-            textAsString().contains("Invoke unregistered capability")
+            textAsString().orEmpty().contains("Invoke unregistered capability")
         }.click()
 
         onElement(20_000) {
-            textAsString().contains("capability.unknown")
+            textAsString().orEmpty().contains("capability.unknown")
         }
     }
 
