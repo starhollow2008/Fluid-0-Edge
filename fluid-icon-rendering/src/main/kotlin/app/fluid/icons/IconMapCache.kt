@@ -31,6 +31,7 @@ class IconMapCache(
     private val inFlight = mutableMapOf<IconMapCacheKey, CompletableFuture<IconMapExtraction>>()
     private var hits = 0L
     private var misses = 0L
+    private var generation = 0L
 
     private val cache = object : LruCache<IconMapCacheKey, IconMapExtraction>(maximumCacheBytes) {
         override fun sizeOf(key: IconMapCacheKey, value: IconMapExtraction): Int {
@@ -51,6 +52,7 @@ class IconMapCache(
         extract: () -> IconMapExtraction,
     ): IconMapExtraction {
         var owner = false
+        var ownerGeneration = 0L
         val future: CompletableFuture<IconMapExtraction>
         synchronized(lock) {
             cache.get(key)?.let {
@@ -65,6 +67,7 @@ class IconMapCache(
                 misses += 1
                 future = CompletableFuture()
                 inFlight[key] = future
+                ownerGeneration = generation
                 owner = true
             }
         }
@@ -76,7 +79,8 @@ class IconMapCache(
             // progress concurrently. Only requests for this exact identity wait on this future.
             val result = extract()
             synchronized(lock) {
-                cache.put(key, result)
+                // A cache clear invalidates writes from work that was already in flight.
+                if (ownerGeneration == generation) cache.put(key, result)
                 inFlight.remove(key, future)
             }
             future.complete(result)
@@ -92,6 +96,7 @@ class IconMapCache(
 
     fun clear() {
         synchronized(lock) {
+            generation += 1
             cache.evictAll()
         }
     }
