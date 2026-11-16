@@ -306,11 +306,28 @@ class FluidCoreService : Service() {
             null
         }
 
+        private val thirdPartyPinLock = Any()
+
         override fun recordThirdPartyPin(packageName: String, fingerprint: String) {
-            context.getSharedPreferences(PREFS, MODE_PRIVATE)
-                .edit()
-                .putString("pin.$packageName", fingerprint)
-                .apply()
+            val preferences = context.getSharedPreferences(PREFS, MODE_PRIVATE)
+            val enabledPackages = preferences
+                .getStringSet(PREF_ENABLED_THIRD_PARTIES, emptySet())
+                .orEmpty()
+            if (packageName !in enabledPackages) return
+
+            synchronized(thirdPartyPinLock) {
+                val key = "pin.$packageName"
+                val existingPin = preferences.getString(key, null)
+                val initialPin = ThirdPartyProviderPinPolicy.pinOnInitialEnablement(
+                    existingPin = existingPin,
+                    observedFingerprint = fingerprint,
+                ) ?: return
+                if (existingPin == null) {
+                    // An established pin is immutable here. Trust reset/key rotation needs a
+                    // separate explicit flow and must not happen as a side effect of re-enable.
+                    preferences.edit().putString(key, initialPin).apply()
+                }
+            }
         }
     }
 
