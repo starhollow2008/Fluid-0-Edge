@@ -260,11 +260,14 @@ class FluidKeyboardService : InputMethodService() {
             else -> EditorInfo.IME_ACTION_UNSPECIFIED
         }
 
+        // The standard action key is an explicit editor-action gesture, not a hardware
+        // Enter press. Passing false intentionally allows Search/Done even when the editor
+        // sets IME_FLAG_NO_ENTER_ACTION (that flag only suppresses Enter-key default actions).
         val performed = action != EditorInfo.IME_ACTION_UNSPECIFIED &&
-            connection.performEditorAction(action)
+            sendDefaultEditorAction(fromEnterKey = false)
         if (!performed) {
-            connection.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
-            connection.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
+            // Preserve a usable fallback for editors that expose no supported action.
+            sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
         }
     }
 
