@@ -1,6 +1,5 @@
 package app.fluid.launcher
 
-import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Build
