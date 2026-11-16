@@ -63,7 +63,9 @@ def read_toolchain() -> dict[str, str]:
 def parse_junit() -> dict[str, int]:
     totals = {"files": 0, "tests": 0, "failures": 0, "errors": 0, "skipped": 0}
     for path in ROOT.rglob("*.xml"):
-        if "test-results" not in path.parts:
+        # Gradle JVM reports live under test-results; connected Android
+        # instrumentation reports live under outputs/androidTest-results.
+        if not any("test-results" in part.lower() for part in path.parts):
             continue
         try:
             root = ET.parse(path).getroot()
@@ -136,7 +138,11 @@ def collect_apks() -> list[str]:
     for module in MODULES:
         apk_root = ROOT / module / "build" / "outputs" / "apk"
         if apk_root.exists():
-            paths.extend(str(path.relative_to(ROOT)) for path in sorted(apk_root.rglob("*.apk")))
+            paths.extend(
+                str(path.relative_to(ROOT))
+                for path in sorted(apk_root.rglob("*.apk"))
+                if "androidTest" not in path.parts
+            )
     return paths
 
 
