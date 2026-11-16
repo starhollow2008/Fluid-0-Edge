@@ -42,9 +42,9 @@ class DimensionalIconPipeline(
             key = cacheKey,
             original = original,
             callbackExecutor = callbackExecutor,
-            transform = {
-                val maps = mapExtractor.extract(original).maps ?: return@request null
-                if (!maps.isRenderable) return@request null
+            transform = transform@{
+                val maps = mapExtractor.extract(original).maps ?: return@transform null
+                if (!maps.isRenderable) return@transform null
                 val result = renderer.render(original, maps, preset, outputSize)
                 if (result.usedOriginalFallback) null else result.bitmap
             },
