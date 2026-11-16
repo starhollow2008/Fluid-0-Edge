@@ -1,0 +1,73 @@
+name: Pull request policy
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, edited, ready_for_review]
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+jobs:
+  validate-issue-branch:
+    name: Validate issue branch and closing reference
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require one issue-specific branch and matching closing keyword
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPOSITORY: ${{ github.repository }}
+          HEAD_REF: ${{ github.head_ref }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          import subprocess
+          import sys
+
+          branch = os.environ["HEAD_REF"]
+          body = os.environ.get("PR_BODY") or ""
+          match = re.fullmatch(r"issue-(\d+)-[a-z0-9]+(?:-[a-z0-9]+)*", branch)
+          if not match:
+              sys.exit(
+                  "Branch must be issue-<number>-<short-slug>, "
+                  f"received: {branch!r}"
+              )
+
+          branch_issue = int(match.group(1))
+          closing_refs = re.findall(
+              r"(?im)^\s*(?:close[sd]?|fix(?:es|ed)?|resolve[sd]?)\s+#(\d+)\b",
+              body,
+          )
+          if len(closing_refs) != 1:
+              sys.exit(
+                  "PR body must contain exactly one standalone closing line: "
+                  "'Closes #<issue-number>'."
+              )
+
+          closing_issue = int(closing_refs[0])
+          if closing_issue != branch_issue:
+              sys.exit(
+                  f"Branch references issue #{branch_issue}, but PR closes #{closing_issue}."
+              )
+
+          repo = os.environ["GH_REPOSITORY"]
+          result = subprocess.run(
+              ["gh", "api", f"repos/{repo}/issues/{branch_issue}",
+               "--jq", '[.state, has("pull_request")] | @tsv'],
+              check=True, capture_output=True, text=True,
+          )
+          state, is_pull_request = result.stdout.strip().split("\t")
+          if state != "open" or is_pull_request != "false":
+              sys.exit(
+                  f"#{branch_issue} must be an open issue (not a pull request); "
+                  f"observed state={state}, is_pull_request={is_pull_request}."
+              )
+
+          print(
+              f"Validated {branch} -> open issue #{branch_issue}; "
+              "GitHub will close it when this PR is merged."
+          )
+          PY

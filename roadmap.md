@@ -16,8 +16,8 @@ A deliberate design decision: Fluid will **not** create or distribute icon packs
 - [x] Write individual system specifications.
 - [x] Define Fluid Core as the shared platform and capability boundary.
 - [x] Define generated app icon direction (no icon packs).
-- [ ] Confirm application IDs, minimum Android API, target API policy and support matrix.
-- [ ] Record core package, IPC, data ownership and security decisions as ADRs.
+- [ ] Confirm final application IDs, minimum Android API, target API policy and support matrix — tracked in [Foundation issue #4](https://github.com/starhollow2008/Fluid/issues/4).
+- [x] Record core package, IPC, data ownership and security decisions as ADRs 0001–0006.
 
 ## Milestone 1 — Fluid Core (Issue #1)
 
@@ -48,6 +48,8 @@ A deliberate design decision: Fluid will **not** create or distribute icon packs
 
 ## Milestone 2 — Fluid Launcher
 
+**Tracking epic:** [Issue #5 — Fluid Launcher MVP](https://github.com/starhollow2008/Fluid/issues/5) (five implementation issues).
+
 - [ ] Default-home integration and setup flow.
 - [ ] Vertical favorites and alphabetical app index.
 - [ ] Search for installed apps and launcher settings.
@@ -60,6 +62,8 @@ A deliberate design decision: Fluid will **not** create or distribute icon packs
 
 ## Milestone 3 — Fluid AI foundation
 
+**Tracking epic:** [Issue #6 — Fluid AI runtime foundation](https://github.com/starhollow2008/Fluid/issues/6) (six implementation issues).
+
 - [ ] Model manifest and compatibility metadata.
 - [ ] Model download/import, integrity validation and storage management.
 - [ ] Inference backend interface and llama.cpp adapter.
@@ -71,6 +75,8 @@ A deliberate design decision: Fluid will **not** create or distribute icon packs
 
 ## Milestone 4 — Fluid Keyboard
 
+**Tracking epic:** [Issue #7 — Fluid Keyboard MVP](https://github.com/starhollow2008/Fluid/issues/7) (four implementation issues).
+
 - [ ] IME lifecycle and default-keyboard setup.
 - [ ] Layouts, composition, cursor control and personal dictionary.
 - [ ] Baseline prediction/correction independent of generative AI.
@@ -80,6 +86,8 @@ A deliberate design decision: Fluid will **not** create or distribute icon packs
 
 ## Milestone 5 — Fluid Capture
 
+**Tracking epic:** [Issue #8 — Fluid Capture MVP](https://github.com/starhollow2008/Fluid/issues/8) (four implementation issues).
+
 - [ ] CameraX capture path and capability discovery.
 - [ ] Library indexing and media viewing.
 - [ ] QR/barcode decode pipeline.
@@ -87,6 +95,8 @@ A deliberate design decision: Fluid will **not** create or distribute icon packs
 - [ ] OCR adapter and optional local semantic indexing.
 
 ## Milestone 6 — Fluid Connect
+
+**Tracking epic:** [Issue #9 — Fluid Connect MVP](https://github.com/starhollow2008/Fluid/issues/9) (four implementation issues).
 
 - [ ] Contacts integration and contact-centric view.
 - [ ] Default dialer role and complete InCallService UI.
@@ -96,12 +106,16 @@ A deliberate design decision: Fluid will **not** create or distribute icon packs
 
 ## Milestone 7 — Fluid Files
 
+**Tracking epic:** [Issue #10 — Fluid Files MVP](https://github.com/starhollow2008/Fluid/issues/10) (three implementation issues).
+
 - [ ] Storage Access Framework integration.
 - [ ] File browsing, sorting and search.
 - [ ] Document preview and archive support.
 - [ ] Share/open flows and integration with Capture.
 
 ## Milestone 8 — ecosystem hardening
+
+**Tracking epic:** [Issue #11 — Ecosystem hardening and release readiness](https://github.com/starhollow2008/Fluid/issues/11) (four implementation issues).
 
 - [ ] Multi-OEM compatibility.
 - [ ] Battery, thermal and memory behavior.
@@ -124,5 +138,20 @@ A system is not complete because its happy path works in an emulator. Each relea
 
 ## Issue index
 
-- [Issue #1 — Build Fluid Core](https://github.com/starhollow2008/Fluid/issues/1)
-- [Issue #2 — Add GitHub Actions Android APK builds](https://github.com/starhollow2008/Fluid/issues/2)
+### Completed foundations
+- [Issue #1 — Build Fluid Core](https://github.com/starhollow2008/Fluid/issues/1) — closed.
+- [Issue #2 — Add GitHub Actions Android APK builds](https://github.com/starhollow2008/Fluid/issues/2) — closed.
+
+### Foundation
+- [Issue #4 — Confirm Android application IDs and support policy](https://github.com/starhollow2008/Fluid/issues/4).
+
+### Future milestone epics
+- [Issue #5 — Fluid Launcher MVP](https://github.com/starhollow2008/Fluid/issues/5).
+- [Issue #6 — Fluid AI runtime foundation](https://github.com/starhollow2008/Fluid/issues/6).
+- [Issue #7 — Fluid Keyboard MVP](https://github.com/starhollow2008/Fluid/issues/7).
+- [Issue #8 — Fluid Capture MVP](https://github.com/starhollow2008/Fluid/issues/8).
+- [Issue #9 — Fluid Connect MVP](https://github.com/starhollow2008/Fluid/issues/9).
+- [Issue #10 — Fluid Files MVP](https://github.com/starhollow2008/Fluid/issues/10).
+- [Issue #11 — Ecosystem hardening and release readiness](https://github.com/starhollow2008/Fluid/issues/11).
+
+Each milestone epic contains its implementation issue checklist and exit criteria.
