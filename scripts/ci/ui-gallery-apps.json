@@ -70,6 +70,7 @@
     "button_text": "Set Fluid as default Home",
     "chooser_text": "Home app",
     "return_text": "Set Fluid as default Home",
-    "description": "Open Android's HOME role chooser, capture the eligible Fluid Launcher entry, then dismiss it to verify the app remains usable without becoming the default."
+    "description": "Open Android's HOME role chooser, capture the eligible Fluid Launcher entry, then dismiss it to verify the app remains usable without becoming the default.",
+    "candidate_text": "Fluid Launcher"
   }
 }
