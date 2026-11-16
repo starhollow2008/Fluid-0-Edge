@@ -64,6 +64,7 @@ If GitHub branch protection is unavailable, still follow this process and report
 - Do not perform disk, network or inference work on Binder threads or the main thread.
 - Pass large content through scoped content URIs or file descriptors rather than oversized Binder payloads.
 - Use Android's permission and role systems; do not attempt to replace them.
+- On Android 11+ (API 30+), declare narrow `<queries>` entries for packages/intents required by PackageManager lookups; do not use broad `QUERY_ALL_PACKAGES` visibility without a documented security and distribution-policy review.
 - Handle absent services, denied permissions, revoked grants, unsupported contract versions, malformed input and low-memory conditions gracefully.
 - Keep logs structured and redact personal content, credentials and tokens.
 - Do not introduce unrestricted shell execution as a general capability.

@@ -30,7 +30,7 @@ Keep integration work as its own ticket when it genuinely crosses subsystem boun
 
 Every implementation issue follows:
 
-`open issue → issue/<number> branch → focused PR → required CI → merge to main → automatic issue closure`
+`open issue → issue-<number>-<short-slug> branch → focused PR → required CI → merge to main → automatic issue closure`
 
 Branch names use `issue-<number>-<short-slug>`. Each branch and PR belongs to one issue. The PR body contains exactly one standalone closing line such as `Closes #52`; the number must match the issue number encoded in the branch.
 
