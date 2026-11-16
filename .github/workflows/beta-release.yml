@@ -47,7 +47,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
-          persist-credentials: false
+          # Preflight must fetch origin/main to verify ancestry; checkout persists the read-only token.
 
       - name: Validate source commit and resolve immutable tag
         id: version
