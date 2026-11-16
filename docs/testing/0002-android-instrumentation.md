@@ -36,4 +36,4 @@ The script installs Core and Provider, runs `:sample-client:connectedDebugAndroi
 
 JUnit XML is uploaded with both JVM and instrumentation results. Gallery artifacts include screenshots and UI hierarchy. The emulator run does not certify camera hardware, telecom/SMS roles, IME latency, OEM behavior, physical touch feel, battery or thermal behavior.
 
-Large-content URI transfer remains covered by the existing Core on-device acceptance report; this instrumentation target does not claim a successful URI payload path until the product provides a deterministic user-grant setup for the large-content scope.
+Large-content transport is exercised separately from the Fluid capability grant: the instrumentation target opens the provider's exported report URI using a read-only ParcelFileDescriptor and streams the generated payload to EOF. This verifies the cross-process URI/file-descriptor path without creating an implicit Fluid permission grant.
