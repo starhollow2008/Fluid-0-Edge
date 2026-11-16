@@ -40,15 +40,7 @@ class IconMapExtractorTest {
 
     @Test
     fun oversizedSourceIsDownsampledBeforeMapAllocation() {
-        val source = Bitmap.createBitmap(1024, 512, Bitmap.Config.ARGB_8888).apply {
-            eraseColor(Color.TRANSPARENT)
-            Canvas(this).drawCircle(
-                512f,
-                256f,
-                180f,
-                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.CYAN },
-            )
-        }
+        val source = circleIcon(width = 1024, height = 512, radius = 180)
 
         val extraction = IconMapExtractor(maximumInputDimension = 128).extract(source)
         assertNotNull(extraction.maps)
@@ -89,16 +81,31 @@ class IconMapExtractorTest {
         assertEquals(64, extraction.maps.height)
     }
 
-    private fun circleIcon(size: Int = 96): Bitmap =
-        Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).apply {
-            eraseColor(Color.TRANSPARENT)
-            Canvas(this).drawCircle(
-                size / 2f,
-                size / 2f,
-                size * 0.34f,
-                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(45, 125, 220) },
-            )
+
+    private fun circleIcon(
+        size: Int = 96,
+        width: Int = size,
+        height: Int = size,
+        radius: Float = size * 0.34f,
+    ): Bitmap {
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val pixels = IntArray(width * height) { index ->
+            val x = index % width
+            val y = index / width
+            val dx = x - width / 2f
+            val dy = y - height / 2f
+            if (dx * dx + dy * dy <= radius * radius) {
+                Color.rgb(45, 125, 220)
+            } else {
+                Color.TRANSPARENT
+            }
         }
+        bitmap.setPixels(pixels, 0, width, 0, 0, width, height)
+        return bitmap
+    }
+
+    private fun circleIcon(size: Int = 96): Bitmap =
+        circleIcon(size = size, width = size, height = size, radius = size * 0.34f)
 }
 
 @RunWith(RobolectricTestRunner::class)
@@ -181,21 +188,21 @@ class SoftwareDimensionalIconRendererTest {
 
     private fun createSource(size: Int = 96): Bitmap =
         Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).apply {
-            eraseColor(Color.TRANSPARENT)
-            val canvas = Canvas(this)
-            canvas.drawCircle(
-                size / 2f,
-                size / 2f,
-                size * 0.35f,
-                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(250, 70, 35) },
-            )
-            canvas.drawRect(
-                size * 0.40f,
-                size * 0.25f,
-                size * 0.60f,
-                size * 0.75f,
-                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE },
-            )
+            val pixels = IntArray(size * size) { index ->
+                val x = index % size
+                val y = index / size
+                val dx = x - size / 2f
+                val dy = y - size / 2f
+                val inCircle = dx * dx + dy * dy <= (size * 0.35f) * (size * 0.35f)
+                val inBar = x in (size * 0.40f).toInt()..(size * 0.60f).toInt() &&
+                    y in (size * 0.25f).toInt()..(size * 0.75f).toInt()
+                when {
+                    inBar -> Color.WHITE
+                    inCircle -> Color.rgb(250, 70, 35)
+                    else -> Color.TRANSPARENT
+                }
+            }
+            setPixels(pixels, 0, size, 0, 0, size, size)
         }
 
     private fun pixelBytes(bitmap: Bitmap): IntArray =
