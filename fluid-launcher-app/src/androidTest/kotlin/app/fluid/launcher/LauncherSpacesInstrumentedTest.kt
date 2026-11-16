@@ -1,0 +1,195 @@
+package app.fluid.launcher
+
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class LauncherSpacesInstrumentedTest {
+    private val device: UiDevice
+        get() = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+
+    private fun resetLauncherData() {
+        device.executeShellCommand("pm clear app.fluid.launcher")
+    }
+
+    private fun searchField() =
+        device.wait(Until.findObject(By.clazz("android.widget.EditText")), 8_000)
+
+    @Test
+    fun spacesKeepIndependentFiltersAndFavoritesAfterActivityRecreation() {
+        resetLauncherData()
+        ActivityScenario.launch(LauncherActivity::class.java).use { scenario ->
+            device.wait(Until.findObject(By.text("+ Space")), 8_000).click()
+            val name = device.wait(Until.findObject(By.desc("Create Space name")), 5_000)
+            assertTrue("Space name editor was not exposed", name != null)
+            name.setText("Work")
+            device.findObject(By.text("Create")).click()
+
+            assertTrue(
+                "New Space was not selected after creation",
+                device.wait(Until.hasObject(By.text("Choose apps for Work")), 5_000),
+            )
+            val search = searchField()
+            assertTrue("Search field was not available while managing a Space", search != null)
+            search.setText("Fluid Core")
+            val addToSpace = device.wait(
+                Until.findObject(By.desc("Add Fluid Core to this Space")),
+                8_000,
+            )
+            assertTrue("Space membership action was not available", addToSpace != null)
+            addToSpace.click()
+            search.setText("")
+            device.findObject(By.text("Done choosing apps")).click()
+
+            val addFavorite = device.wait(
+                Until.findObject(By.desc("Add Fluid Core to favorites")),
+                8_000,
+            )
+            assertTrue("Space-specific favorite action was not available", addFavorite != null)
+            addFavorite.click()
+            assertTrue(
+                "Space favorite section was not shown",
+                device.wait(Until.hasObject(By.text("Favorites")), 5_000),
+            )
+
+            scenario.recreate()
+            device.wait(Until.findObject(By.text("Work")), 8_000).click()
+            assertTrue(
+                "Space was not restored after Activity recreation",
+                device.wait(Until.hasObject(By.desc("Remove Fluid Core from favorites")), 8_000),
+            )
+
+            device.findObject(By.text("All apps")).click()
+            assertTrue(
+                "Space favorites leaked into the global All apps favorites",
+                !device.wait(Until.hasObject(By.text("Favorites")), 2_000),
+            )
+            device.findObject(By.text("Work")).click()
+            assertTrue(
+                "Space favorites were not isolated from the global app list",
+                device.wait(Until.hasObject(By.text("Favorites")), 5_000),
+            )
+        }
+    }
+
+    @Test
+    fun hiddenAppsAreExcludedFromNormalSearchAndCanBeRestoredExplicitly() {
+        resetLauncherData()
+        ActivityScenario.launch(LauncherActivity::class.java).use {
+            val search = searchField()
+            assertTrue("Search field was not available", search != null)
+            search.setText("Fluid Core")
+
+            val more = device.wait(
+                Until.findObject(By.desc("More actions for Fluid Core")),
+                8_000,
+            )
+            assertTrue("App action menu was not accessible", more != null)
+            more.click()
+            device.wait(Until.findObject(By.text("Hide app")), 5_000).click()
+
+            assertTrue(
+                "Hidden app remains in normal search results",
+                !device.wait(Until.hasObject(By.desc("More actions for Fluid Core")), 2_000),
+            )
+            device.findObject(By.text("Hidden apps (1)")).click()
+            val hiddenSearch = searchField()
+            assertTrue("Hidden app search field was not available", hiddenSearch != null)
+            hiddenSearch.setText("Fluid Core")
+            assertTrue(
+                "App did not appear in the explicit hidden-app manager",
+                device.wait(Until.hasObject(By.desc("More actions for Fluid Core")), 8_000),
+            )
+
+            device.findObject(By.desc("More actions for Fluid Core")).click()
+            device.wait(Until.findObject(By.text("Restore app")), 5_000).click()
+            assertTrue(
+                "Restored app remained in the hidden-app manager",
+                !device.wait(Until.hasObject(By.desc("More actions for Fluid Core")), 2_000),
+            )
+
+            device.findObject(By.text("Done with hidden apps")).click()
+            val normalSearch = searchField()
+            assertTrue("Normal search field was not restored", normalSearch != null)
+            normalSearch.setText("Fluid Core")
+            assertTrue(
+                "Restored app was not returned to normal search",
+                device.wait(Until.hasObject(By.desc("More actions for Fluid Core")), 8_000),
+            )
+        }
+    }
+
+    @Test
+    fun longPressOpensActionsWithoutLaunchingTheApp() {
+        resetLauncherData()
+        ActivityScenario.launch(LauncherActivity::class.java).use {
+            val search = searchField()
+            assertTrue("Search field was not available", search != null)
+            search.setText("Fluid Core")
+            val appLabel = device.wait(Until.findObject(By.text("Fluid Core")), 8_000)
+            assertTrue("Fluid Core search result was not shown", appLabel != null)
+
+            appLabel.longClick()
+            assertTrue(
+                "Long press did not expose the app action menu",
+                device.wait(Until.hasObject(By.text("Hide app")), 5_000),
+            )
+            assertEquals(
+                "Long press must not launch the selected app",
+                "app.fluid.launcher",
+                device.currentPackageName,
+            )
+        }
+    }
+
+    @Test
+    fun gesturePreferencesPersistAndConfiguredSwipeActionExecutesInHeaderArea() {
+        resetLauncherData()
+        ActivityScenario.launch(LauncherActivity::class.java).use { scenario ->
+            device.findObject(By.text("Gestures")).click()
+            device.findObject(By.text("Swipe up: Focus search")).click()
+            device.wait(Until.findObject(By.text("Clear search")), 5_000).click()
+            assertTrue(
+                "Swipe-up gesture preference was not updated",
+                device.wait(Until.hasObject(By.text("Swipe up: Clear search")), 5_000),
+            )
+
+            scenario.recreate()
+            device.findObject(By.text("Gestures")).click()
+            assertTrue(
+                "Swipe preference did not survive Activity recreation",
+                device.wait(Until.hasObject(By.text("Swipe up: Clear search")), 5_000),
+            )
+
+            val search = searchField()
+            assertTrue("Search field was not available", search != null)
+            search.setText("Fluid Core")
+            device.pressBack()
+            val gestureLabel = device.findObject(By.text("Swipe ↑ / ↓"))
+            assertTrue("Gesture surface was not visible", gestureLabel != null)
+            val bounds = gestureLabel.visibleBounds
+            device.swipe(
+                bounds.centerX(),
+                bounds.centerY() + 35,
+                bounds.centerX(),
+                bounds.centerY() - 130,
+                12,
+            )
+            assertTrue(
+                "Configured swipe-up action did not clear local search",
+                device.wait(
+                    Until.findObject(By.text("Search apps")),
+                    5_000,
+                ) != null && search.text.isNullOrEmpty(),
+            )
+        }
+    }
+}
