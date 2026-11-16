@@ -10,6 +10,13 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import MaterialTheme
+import Surface
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -21,12 +28,12 @@ import kotlinx.coroutines.withContext
  * away from the UI thread; favorites remain owned by this application in private preferences.
  */
 class LauncherActivity : ComponentActivity() {
-    private var homeRoleStatus by androidx.compose.runtime.mutableStateOf(HomeRoleStatus.NOT_DEFAULT)
+    private var homeRoleStatus by mutableStateOf(HomeRoleStatus.NOT_DEFAULT)
     private var setupNotice by androidx.compose.runtime.mutableStateOf<String?>(null)
     private var installedApps by androidx.compose.runtime.mutableStateOf<List<LauncherApp>>(emptyList())
     private var favoriteIds by androidx.compose.runtime.mutableStateOf<List<String>>(emptyList())
-    private var searchQuery by androidx.compose.runtime.mutableStateOf("")
-    private var loadingApps by androidx.compose.runtime.mutableStateOf(true)
+    private var searchQuery by mutableStateOf("")
+    private var loadingApps by mutableStateOf(true)
 
     private lateinit var favoriteStore: FavoriteStore
     private var inventoryRefreshJob: Job? = null
@@ -54,10 +61,10 @@ class LauncherActivity : ComponentActivity() {
         }
 
         setContent {
-            androidx.compose.material3.MaterialTheme {
-                androidx.compose.material3.Surface(
-                    modifier = androidx.compose.ui.Modifier.fillMaxSize(),
-                    color = androidx.compose.material3.MaterialTheme.colorScheme.background,
+            MaterialTheme {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background,
                 ) {
                     LauncherScreen(
                         homeStatus = homeRoleStatus,
