@@ -6,6 +6,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -44,7 +45,7 @@ class KeyboardImeInstrumentedTest {
 
     @Test
     fun nativeImeComposesTextDeletesAndInvokesSearchEditorAction() = withFluidIme {
-        ActivityScenario.launch(KeyboardActivity::class.java).use {
+        ActivityScenario.launch(KeyboardActivity::class.java).use { scenario ->
             val editor = device.findObject(By.desc("Standard text input test field"))
             assertTrue("Standard test editor was not shown", editor != null)
             editor.click()
@@ -98,10 +99,16 @@ class KeyboardImeInstrumentedTest {
                 Until.hasObject(By.textContains("Enter fallback received")),
                 1_000,
             )
-            assertTrue(
-                "Search action diagnostics: dispatched=$dispatched, noAction=$noAction, " +
-                    "targetReceived=$targetReceived, fallbackReceived=$fallbackReceived",
-                dispatched && targetReceived && !fallbackReceived,
+            var statusValue = ""
+            scenario.onActivity { activity ->
+                statusValue = activity.status.text.toString()
+            }
+            assertEquals(
+                "Search editor action should reach the focused EditText. " +
+                    "IME diagnostics: dispatched=$dispatched, noAction=$noAction, " +
+                    "targetVisible=$targetReceived, fallbackVisible=$fallbackReceived",
+                "Search editor action received (id=${android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH}).",
+                statusValue,
             )
         }
     }
