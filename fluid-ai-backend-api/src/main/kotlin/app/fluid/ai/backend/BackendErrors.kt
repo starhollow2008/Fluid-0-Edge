@@ -3,7 +3,7 @@ package app.fluid.ai.backend
 import app.fluid.ai.catalog.ModelTask
 
 /** Base for expected backend, model compatibility and lifecycle failures. */
-sealed class BackendException(
+open class BackendException(
     message: String,
     cause: Throwable? = null,
 ) : Exception(message, cause)
