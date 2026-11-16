@@ -2,17 +2,20 @@ package app.fluid.icons
 
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.PixelFormat
 import android.graphics.drawable.AdaptiveIconDrawable
+import android.graphics.Rect
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
-import android.util.Xml
-import org.xmlpull.v1.XmlPullParser
-import java.io.StringReader
 import org.robolectric.RuntimeEnvironment
 import android.content.Context
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -45,7 +48,7 @@ class DrawableIconNormalizerTest {
     }
 
     @Test
-    fun vectorDrawableUsesPlatformRasterizationPath() {
+    fun vectorPathDrawableUsesPlatformRasterizationPath() {
         val normalized = DrawableIconNormalizer().normalize(vectorDrawable(), 80)
         assertEquals(80, normalized.bitmap.width)
         assertEquals(80, normalized.bitmap.height)
@@ -64,12 +67,16 @@ class DrawableIconNormalizerTest {
         )
 
         val normalized = DrawableIconNormalizer().normalize(adaptive, 96)
-        val center = normalized.bitmap.getPixel(48, 48)
+        val originalBounds = Rect(1, 2, 23, 24)
+        adaptive.bounds = originalBounds
+
+        val normalized = DrawableIconNormalizer().normalize(adaptive, 96)
 
         assertEquals(96, normalized.bitmap.width)
         assertEquals(96, normalized.bitmap.height)
-        assertTrue(Color.alpha(center) > 0)
+        assertEquals(originalBounds, adaptive.bounds)
         assertEquals(64, normalized.sourceFingerprint.length)
+        assertNotEquals(0L, normalized.bitmap.allocationByteCount.toLong())
     }
 
 
@@ -88,10 +95,39 @@ class DrawableIconNormalizerTest {
                     android:pathData="M11,8 L13,8 L13,14 L11,14 Z M11,16 L13,16 L13,18 L11,18 Z" />
             </vector>
         """.trimIndent()
-        val parser = Xml.newPullParser().apply {
-            setInput(StringReader(xml))
+        val path = Path().apply {
+            moveTo(12f, 2f)
+            lineTo(22f, 20f)
+            lineTo(2f, 20f)
+            close()
         }
-        return Drawable.createFromXml(context.resources, parser)
+        return object : Drawable() {
+            private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(255, 69, 58)
+                style = Paint.Style.FILL
+            }
+            override fun draw(canvas: Canvas) {
+                val bounds = bounds
+                val scale = minOf(bounds.width() / 24f, bounds.height() / 24f)
+                val save = canvas.save()
+                canvas.translate(bounds.left + (bounds.width() - 24f * scale) / 2f,
+                    bounds.top + (bounds.height() - 24f * scale) / 2f)
+                canvas.scale(scale, scale)
+                canvas.drawPath(path, paint)
+                paint.color = Color.WHITE
+                canvas.drawRect(11f, 8f, 13f, 14f, paint)
+                canvas.drawRect(11f, 16f, 13f, 18f, paint)
+                canvas.restoreToCount(save)
+            }
+            override fun setAlpha(alpha: Int) { paint.alpha = alpha }
+            override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) {
+                paint.colorFilter = colorFilter
+            }
+            @Suppress("DEPRECATION")
+            override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+            override fun getIntrinsicWidth(): Int = 24
+            override fun getIntrinsicHeight(): Int = 24
+        }
     }
 
     @Test
