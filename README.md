@@ -85,6 +85,7 @@ fluid-core-registry/  Capability registry: declarations, identity, discovery
 fluid-core-permissions/  Service-side scope enforcement and audit
 fluid-core-events/    Bounded lifecycle-aware event hub and reconciliation
 fluid-core-settings/  Shared settings schema and migrations
+fluid-icon-rendering/  Bounded Drawable normalization, map extraction and dimensional presets
 sample-provider/      Sample provider package (two harmless capabilities)
 sample-client/        Sample client package (discovery + invocation demo)
 docs/specs/           Product and technical specifications
