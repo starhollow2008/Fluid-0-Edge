@@ -7,6 +7,7 @@ import java.nio.file.Files
 import java.security.MessageDigest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -62,6 +63,17 @@ class ModelArtifactIntakeTest {
         requiredDeviceFeatures = setOf(DeviceFeature.CPU),
     )
 
+    private fun validProvenanceVerifier(): ModelProvenanceVerifier =
+        ModelProvenanceVerifier { manifest ->
+            VerifiedModelProvenance(
+                repository = manifest.source.repository,
+                revision = manifest.source.revision,
+                licenseId = manifest.license.spdxId,
+                supportedTasks = manifest.tasks,
+                artifactCount = manifest.artifacts.size,
+            )
+        }
+
     private class FakeResponse(
         override val statusCode: Int,
         override val rangeStart: Long?,
@@ -103,7 +115,7 @@ class ModelArtifactIntakeTest {
         val transport = FakeTransport { response }
         val updates = mutableListOf<ArtifactIntakeProgress>()
         try {
-            val verified = ModelArtifactIntake(transport).downloadFromHuggingFace(
+            val verified = ModelArtifactIntake(transport, validProvenanceVerifier()).downloadFromHuggingFace(
                 manifest = fixture,
                 artifact = fixture.artifacts.single(),
                 storageRoot = root,
@@ -115,6 +127,8 @@ class ModelArtifactIntakeTest {
             assertEquals(sha256(payload), verified.verifiedSha256)
             assertEquals(fixture.license, verified.manifest.license)
             assertEquals(fixture.source, verified.manifest.source)
+            assertNotNull(verified.provenance)
+            assertEquals(fixture.license.spdxId, verified.provenance?.licenseId)
             assertTrue(transport.requestedUrls.single().startsWith("https://huggingface.co/"))
             assertEquals(payload.size.toLong(), updates.last().bytesReceived)
             assertTrue(response.closed)
@@ -146,7 +160,7 @@ class ModelArtifactIntakeTest {
                 )
             }
         }
-        val intake = ModelArtifactIntake(transport)
+        val intake = ModelArtifactIntake(transport, validProvenanceVerifier())
         try {
             try {
                 intake.downloadFromHuggingFace(fixture, fixture.artifacts.single(), root)
@@ -185,7 +199,7 @@ class ModelArtifactIntakeTest {
         }
         try {
             try {
-                ModelArtifactIntake(transport).downloadFromHuggingFace(
+                ModelArtifactIntake(transport, validProvenanceVerifier()).downloadFromHuggingFace(
                     fixture,
                     fixture.artifacts.single(),
                     root,
@@ -213,7 +227,7 @@ class ModelArtifactIntakeTest {
         }
         try {
             try {
-                ModelArtifactIntake(transport).downloadFromHuggingFace(
+                ModelArtifactIntake(transport, validProvenanceVerifier()).downloadFromHuggingFace(
                     fixture,
                     fixture.artifacts.single(),
                     root,
@@ -283,7 +297,7 @@ class ModelArtifactIntakeTest {
         }
         try {
             try {
-                ModelArtifactIntake(transport).downloadFromHuggingFace(
+                ModelArtifactIntake(transport, validProvenanceVerifier()).downloadFromHuggingFace(
                     fixture,
                     fixture.artifacts.single(),
                     root,
@@ -308,7 +322,7 @@ class ModelArtifactIntakeTest {
         }
         try {
             try {
-                ModelArtifactIntake(transport).downloadFromHuggingFace(
+                ModelArtifactIntake(transport, validProvenanceVerifier()).downloadFromHuggingFace(
                     fixture,
                     fixture.artifacts.single(),
                     root,
@@ -334,7 +348,7 @@ class ModelArtifactIntakeTest {
         }
         try {
             try {
-                ModelArtifactIntake(transport).downloadFromHuggingFace(
+                ModelArtifactIntake(transport, validProvenanceVerifier()).downloadFromHuggingFace(
                     fixture,
                     fixture.artifacts.single(),
                     root,
