@@ -392,7 +392,7 @@ class ModelArtifactIntake(
         manifest: ModelManifest,
         artifact: ModelArtifact,
         digest: MessageDigest,
-        provenance: VerifiedModelProvenance,
+        provenance: VerifiedModelProvenance? = null,
     ): VerifiedModelArtifact {
         val actualDigest = digest.digest().toHex()
         if (actualDigest != artifact.sha256.lowercase()) {
