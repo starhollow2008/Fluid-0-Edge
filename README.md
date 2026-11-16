@@ -96,6 +96,22 @@ certificate pins supplied through `-Pfluid.release.firstPartyPins`; without pins
 trust is deny-all. See [ADR 0003](docs/adr/0003-registry-identity-and-metadata.md). Start with
 [docs/registering-a-capability.md](docs/registering-a-capability.md) to integrate an application.
 
+## Downloading CI APK artifacts
+
+Every push to `main` and pull request runs the **Android APK builds** workflow. After a successful
+run, open the repository's **Actions** tab, select the relevant **Android APK builds** run, and
+download `fluid-apks-<full-commit-sha>` from the **Artifacts** section at the bottom of the run
+summary.
+
+The ZIP contains debug and unsigned release APKs for each application module that produces an APK
+(for example, `fluid-core-app`, `sample-provider`, and `sample-client`). Release APKs are CI
+validation artifacts, not signed distribution packages. Test XML reports are uploaded separately
+as `fluid-test-results-<full-commit-sha>`. Both artifact types are retained for 14 days.
+
+The workflow can also be started manually from **Actions → Android APK builds → Run workflow**.
+A successful workflow run must contain the commit-labelled APK artifact; the upload step fails
+when no APK is found.
+
 ## Development order
 
 1. Fluid Core contracts, permission enforcement, app registry, event delivery and service lifecycle.
