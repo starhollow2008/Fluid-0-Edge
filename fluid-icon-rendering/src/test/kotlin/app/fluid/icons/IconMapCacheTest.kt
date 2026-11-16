@@ -127,6 +127,33 @@ class IconMapCacheTest {
     }
 
     @Test
+    fun clearDuringExtractionPreventsStaleResultFromRepopulatingCache() {
+        val cache = IconMapCache()
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val pool = java.util.concurrent.Executors.newSingleThreadExecutor()
+        try {
+            val pending = pool.submit {
+                cache.getOrExtract(key()) {
+                    started.countDown()
+                    release.await(5, java.util.concurrent.TimeUnit.SECONDS)
+                    IconMapExtraction(null, "old in-flight value")
+                }
+            }
+            assertTrue(started.await(5, java.util.concurrent.TimeUnit.SECONDS))
+            cache.clear()
+            release.countDown()
+            pending.get(5, java.util.concurrent.TimeUnit.SECONDS)
+
+            assertEquals(0, cache.stats().entries)
+            assertEquals(0, cache.stats().cachedBytes)
+        } finally {
+            release.countDown()
+            pool.shutdownNow()
+        }
+    }
+
+    @Test
     fun cacheClearDropsMapEntriesAndAllowsRecomputation() {
         val cache = IconMapCache()
         val calls = AtomicInteger()
