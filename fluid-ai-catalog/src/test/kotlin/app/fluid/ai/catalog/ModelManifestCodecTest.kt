@@ -1,8 +1,5 @@
 package app.fluid.ai.catalog
 
-import kotlinx.serialization.SerializationException
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -200,8 +197,31 @@ class ModelManifestCodecTest {
         try {
             ModelManifestCodec.decode(withUnknownField)
             throw AssertionError("Expected unknown field to fail")
-        } catch (error: MalformedModelManifestException) {
-            assertTrue(error.cause is SerializationException)
+        } catch (error: UnsupportedManifestFieldException) {
+            assertEquals("$", error.fieldPath)
+            assertEquals("unexpectedCompatibilityFlag", error.fieldName)
+        }
+    }
+
+    @Test
+    fun unknownBackendAndArtifactKindAreReportedAsUnsupportedValues() {
+        val encoded = ModelManifestCodec.encode(validManifest)
+        val unknownBackend = encoded.replace("\"LLAMA_CPP\"", "\"FUTURE_ACCELERATOR\"")
+        try {
+            ModelManifestCodec.decode(unknownBackend)
+            throw AssertionError("Expected unsupported backend to fail")
+        } catch (error: UnsupportedManifestValueException) {
+            assertEquals("$.backends[0]", error.fieldPath)
+            assertEquals("FUTURE_ACCELERATOR", error.value)
+        }
+
+        val unknownArtifactKind = encoded.replace("\"WEIGHTS\"", "\"FUTURE_BUNDLE\"")
+        try {
+            ModelManifestCodec.decode(unknownArtifactKind)
+            throw AssertionError("Expected unsupported artifact kind to fail")
+        } catch (error: UnsupportedManifestValueException) {
+            assertEquals("$.artifacts[0].kind", error.fieldPath)
+            assertEquals("FUTURE_BUNDLE", error.value)
         }
     }
 }
