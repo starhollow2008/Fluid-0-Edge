@@ -106,19 +106,34 @@ def launch(package: str, label: str) -> None:
         "-c", "android.intent.category.LAUNCHER", "1",
         timeout=20,
     )
-    deadline = time.monotonic() + 12
+    deadline = time.monotonic() + 15
+    last_focus_lines: list[str] = []
     while time.monotonic() < deadline:
-        focus = adb_text("shell", "dumpsys", "window", "windows", timeout=15, check=False)
+        # Android 15 no longer consistently prints mCurrentFocus in
+        # "dumpsys window windows". ActivityTaskManager's resumed activity
+        # is the more stable foreground signal across Android releases.
+        activity_dump = adb_text(
+            "shell", "dumpsys", "activity", "activities", timeout=15, check=False
+        )
+        top_dump = adb_text(
+            "shell", "dumpsys", "activity", "top", timeout=15, check=False
+        )
         focus_lines = [
-            line for line in focus.splitlines()
-            if "mCurrentFocus" in line or "mFocusedApp" in line
+            line.strip()
+            for line in (activity_dump + "\\n" + top_dump).splitlines()
+            if re.search(r"(?:topResumedActivity|mResumedActivity|ResumedActivity)", line)
         ]
+        last_focus_lines = focus_lines or [
+            line.strip()
+            for line in (activity_dump + "\\n" + top_dump).splitlines()
+            if package in line or "Resumed" in line or "top-resumed" in line.lower()
+        ][-12:]
         if any(package in line for line in focus_lines):
             return
         time.sleep(0.5)
     raise SmokeFailure(
-        f"{label} did not become the foreground window. "
-        f"Focus output: {' | '.join(focus_lines)}"
+        f"{label} did not become the resumed activity. "
+        f"ActivityManager focus output: {' | '.join(last_focus_lines) or 'no resumed-activity line found'}"
     )
 
 

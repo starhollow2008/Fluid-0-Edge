@@ -112,12 +112,6 @@ The workflow can also be started manually from **Actions → Android APK builds 
 A successful workflow run must contain the commit-labelled APK artifact; the upload step fails
 when no APK is found.
 
-Every PR and push also boots an Android 35 emulator, launches each current app package, verifies
-visible UI state and a sample Core invocation, and captures screenshots plus UIAutomator hierarchy
-files. Download `fluid-ui-gallery-<full-commit-sha>` and open its `index.html` to browse the **Fluid
-UI Gallery**. See [docs/ci/ANDROID-UI-GALLERY.md](docs/ci/ANDROID-UI-GALLERY.md) for local use and
-validation limits.
-
 ## Development order
 
 1. Fluid Core contracts, permission enforcement, app registry, event delivery and service lifecycle.

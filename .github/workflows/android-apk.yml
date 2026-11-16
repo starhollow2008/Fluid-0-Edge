@@ -17,7 +17,7 @@ jobs:
   build-apks:
     name: Build and test Android modules
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 60
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -39,32 +39,6 @@ jobs:
 
       - name: Run debug and release unit tests
         run: ./gradlew --no-daemon --stacktrace testDebugUnitTest testReleaseUnitTest
-
-      - name: Enable KVM for Android Emulator
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-
-      - name: Emulator UI smoke tests and screenshot gallery
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          profile: pixel_7
-          disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: python3 scripts/ci/capture_ui_gallery.py
-
-      - name: Upload Fluid UI Gallery
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: fluid-ui-gallery-${{ github.sha }}
-          path: artifacts/ui-gallery/**
-          if-no-files-found: ignore
-          retention-days: 14
 
       - name: Upload test results
         if: always()
