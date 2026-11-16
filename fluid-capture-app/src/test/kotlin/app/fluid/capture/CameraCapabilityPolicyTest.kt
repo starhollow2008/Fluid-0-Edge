@@ -64,6 +64,7 @@ class CameraCapabilityPolicyTest {
     @Test
     fun `stabilization is only reported when a mode is present`() {
         assertFalse(CameraCapabilityPolicy.supportsVideoStabilization(emptySet()))
+        assertFalse(CameraCapabilityPolicy.supportsVideoStabilization(setOf(0)))
         assertTrue(CameraCapabilityPolicy.supportsVideoStabilization(setOf(1)))
     }
 }
