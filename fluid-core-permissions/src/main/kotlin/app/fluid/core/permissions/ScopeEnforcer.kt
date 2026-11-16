@@ -61,7 +61,28 @@ class ScopeEnforcer(
             )
         }
 
-        for (scope in descriptor.requiredScopes) {
+        return checkScopes(identity, descriptor.requiredScopes, foregroundNow)
+    }
+
+    /**
+     * Checks event-subscription or other scope sets using the same service-side identity and
+     * Android/Fluid permission policy as capability invocation.
+     */
+    fun checkScopes(requiredScopes: Set<FluidScope>, foregroundNow: Boolean): ScopeDecision {
+        val identity = verifier.verifyCurrentCaller() ?: return denied(
+            ErrorCategory.UNTRUSTED_CALLER,
+            "Caller identity could not be verified",
+            code = "caller.unverified",
+        )
+        return checkScopes(identity, requiredScopes, foregroundNow)
+    }
+
+    private fun checkScopes(
+        identity: CallerIdentity,
+        requiredScopes: Collection<FluidScope>,
+        foregroundNow: Boolean,
+    ): ScopeDecision {
+        for (scope in requiredScopes) {
             val decision = checkScope(identity, scope, foregroundNow)
             if (decision is ScopeDecision.Denied) return decision
         }
