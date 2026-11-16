@@ -293,7 +293,10 @@ class FluidKeyboardService : InputMethodService() {
         } else {
             "Fluid Keyboard · local text entry"
         }
-        actionKey?.text = actionLabel()
+        actionKey?.apply {
+            text = actionLabel()
+            contentDescription = "Editor action ${actionLabel()}"
+        }
         rootView?.let { view ->
             // The key labels are refreshed without examining the text in the editor.
             for (rowIndex in 0 until view.childCount) {
