@@ -69,7 +69,7 @@ internal class LauncherShortcutSource(
             ?: shortLabel?.toString()?.trim()?.takeIf(String::isNotBlank)
             ?: return null
         return LauncherAppShortcut(
-            packageName = package,
+            packageName = this.`package`,
             id = id,
             label = label,
             shortLabel = shortLabel?.toString()?.trim().orEmpty(),
