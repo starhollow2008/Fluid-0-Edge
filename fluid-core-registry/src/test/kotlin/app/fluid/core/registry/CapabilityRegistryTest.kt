@@ -167,6 +167,47 @@ class CapabilityRegistryTest {
     }
 
     @Test
+    fun `third party signer replacement is rejected against the original enablement pin`() {
+        val packageName = "example.thirdparty"
+        var installedFingerprint = fingerprintA
+        var persistedPin: String? = null
+        val source = object : ProviderMetadataSource {
+            override fun readDeclaration(packageName: String): ProviderDeclaration =
+                ProviderDeclaration(
+                    packageName = packageName,
+                    rawCapabilities = listOf(ProviderDeclaration.RawCapability(echoSpec)),
+                    providerComponent = null,
+                    declaresFirstParty = false,
+                )
+
+            override fun signingCertificateSha256(packageName: String): String = installedFingerprint
+        }
+        val config = object : FirstPartyRegistryConfig {
+            override val providerPackages: Set<String> = emptySet()
+            override fun expectedFingerprint(packageName: String): String? = persistedPin
+            override fun recordThirdPartyPin(packageName: String, fingerprint: String) {
+                if (persistedPin == null) persistedPin = fingerprint
+            }
+        }
+        val registry = CapabilityRegistry(source, config)
+
+        assertTrue(registry.registerThirdPartyProvider(packageName))
+        assertEquals(fingerprintA, persistedPin)
+        assertTrue(registry.findById(CapabilityId("fluid.sample.echo"))!!.availability is app.fluid.core.Availability.Available)
+
+        // A later reinstall/replacement with another signer must not overwrite the old pin.
+        installedFingerprint = fingerprintB
+        assertFalse(registry.registerThirdPartyProvider(packageName))
+        assertEquals(fingerprintA, persistedPin)
+        val afterReplacement = registry.findById(CapabilityId("fluid.sample.echo"))
+        assertTrue(afterReplacement!!.availability is app.fluid.core.Availability.Unavailable)
+        assertEquals(
+            "identity.mismatch",
+            (afterReplacement.availability as app.fluid.core.Availability.Unavailable).reason,
+        )
+    }
+
+    @Test
     fun `parser rejects injection attempts in label`() {
         val outcome = CapabilitySpecParser.parse(
             "app.pkg",
