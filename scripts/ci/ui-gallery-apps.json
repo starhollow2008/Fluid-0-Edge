@@ -28,6 +28,25 @@
       ]
     },
     {
+      "module": "fluid-capture-app",
+      "package": "app.fluid.capture",
+      "name": "Fluid Capture",
+      "screen": "camera-preview",
+      "expected_text": [
+        "Fluid Capture",
+        "Camera preview"
+      ],
+      "grant_permissions": [
+        "android.permission.CAMERA"
+      ],
+      "wait_for_any_text": [
+        "Live camera preview",
+        "Camera unavailable",
+        "Preview error"
+      ],
+      "wait_timeout_seconds": 30
+    },
+    {
       "module": "sample-provider",
       "package": "app.fluid.sample.provider",
       "name": "Fluid Sample Provider",
