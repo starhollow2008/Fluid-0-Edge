@@ -2,6 +2,7 @@ package app.fluid.capture
 
 import android.content.Context
 import android.graphics.ImageFormat
+import android.os.Build
 import android.hardware.camera2.CameraCharacteristics
 import androidx.camera.camera2.interop.Camera2CameraInfo
 import androidx.camera.core.Camera
@@ -252,13 +253,18 @@ internal class CameraPreviewController(
 
     private fun androidx.camera.core.CameraInfo.toCapabilities(): CameraCapabilities {
         val camera2Info = Camera2CameraInfo.from(this)
-        val lensFacing = when (
-            camera2Info.getCameraCharacteristic(CameraCharacteristics.LENS_FACING)
-        ) {
+        val facingValue = camera2Info.getCameraCharacteristic(CameraCharacteristics.LENS_FACING)
+        val lensFacing = when (facingValue) {
             CameraCharacteristics.LENS_FACING_BACK -> CameraLensFacing.BACK
             CameraCharacteristics.LENS_FACING_FRONT -> CameraLensFacing.FRONT
-            CameraCharacteristics.LENS_FACING_EXTERNAL -> CameraLensFacing.EXTERNAL
-            else -> CameraLensFacing.UNKNOWN
+            else -> if (
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
+                facingValue == CameraCharacteristics.LENS_FACING_EXTERNAL
+            ) {
+                CameraLensFacing.EXTERNAL
+            } else {
+                CameraLensFacing.UNKNOWN
+            }
         }
 
         val streamConfigurationMap = camera2Info.getCameraCharacteristic(
