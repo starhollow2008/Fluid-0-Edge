@@ -60,13 +60,9 @@ def read_toolchain() -> dict[str, str]:
     }
 
 
-def parse_junit() -> dict[str, int]:
+def parse_junit_paths(paths: Any) -> dict[str, int]:
     totals = {"files": 0, "tests": 0, "failures": 0, "errors": 0, "skipped": 0}
-    for path in ROOT.rglob("*.xml"):
-        # Gradle JVM reports live under test-results; connected Android
-        # instrumentation reports live under outputs/androidTest-results.
-        if not any("test-results" in part.lower() for part in path.parts):
-            continue
+    for path in paths:
         try:
             root = ET.parse(path).getroot()
         except (ET.ParseError, OSError):
@@ -94,6 +90,20 @@ def parse_junit() -> dict[str, int]:
                 )
     return totals
 
+
+def parse_junit() -> dict[str, int]:
+    paths = (
+        path for path in ROOT.rglob("*.xml")
+        if any("test-results" in part.lower() for part in path.parts)
+    )
+    return parse_junit_paths(paths)
+
+
+def parse_instrumentation() -> dict[str, int]:
+    # Connected AndroidJUnitRunner XML is emitted separately from JVM unit-test XML.
+    results_dir = ROOT / "sample-client" / "build" / "outputs" / "androidTest-results"
+    paths = results_dir.rglob("*.xml") if results_dir.is_dir() else ()
+    return parse_junit_paths(paths)
 
 def parse_gallery() -> dict[str, Any]:
     result: dict[str, Any] = {
@@ -149,6 +159,7 @@ def collect_apks() -> list[str]:
 def determine_status(
     checks: dict[str, str],
     junit: dict[str, int],
+    instrumentation: dict[str, int],
     gallery: dict[str, Any],
     apk_paths: list[str],
 ) -> tuple[str, list[str]]:
@@ -161,6 +172,13 @@ def determine_status(
         failures.append("JUnit XML evidence missing")
     if junit["failures"] or junit["errors"]:
         failures.append("JUnit reports contain failures or errors")
+
+    if instrumentation["files"] == 0:
+        failures.append("Android instrumentation XML evidence missing")
+    if instrumentation["tests"] == 0:
+        failures.append("Android instrumentation reports no executed tests")
+    if instrumentation["failures"] or instrumentation["errors"]:
+        failures.append("Android instrumentation reports contain failures or errors")
 
     if not gallery["available"]:
         failures.append("UI Gallery test-results.json missing")
@@ -236,13 +254,21 @@ def render_markdown(report: dict[str, Any]) -> str:
         f"| JUnit artifact upload | {checks['test_results_upload']} |",
         f"| APK artifact upload | {checks['apk_upload']} |",
         "",
-        "## Unit-test results",
+        "## JUnit results (unit + instrumentation)",
         "",
         f"- JUnit XML files: {junit['files']}",
         f"- Tests: {junit['tests']}",
         f"- Failures: {junit['failures']}",
         f"- Errors: {junit['errors']}",
         f"- Skipped: {junit['skipped']}",
+        "",
+        "## Android instrumentation results",
+        "",
+        f"- JUnit XML files: {report['instrumentation']['files']}",
+        f"- Tests: {report['instrumentation']['tests']}",
+        f"- Failures: {report['instrumentation']['failures']}",
+        f"- Errors: {report['instrumentation']['errors']}",
+        f"- Skipped: {report['instrumentation']['skipped']}",
         "",
         "## Emulator and Fluid UI Gallery",
         "",
@@ -295,15 +321,16 @@ def main() -> int:
         "apk_upload": step_outcome("APK_UPLOAD_OUTCOME"),
     }
     junit = parse_junit()
+    instrumentation = parse_instrumentation()
     gallery = parse_gallery()
     apk_paths = collect_apks()
-    status, failures = determine_status(checks, junit, gallery, apk_paths)
+    status, failures = determine_status(checks, junit, instrumentation, gallery, apk_paths)
 
     repository = env_value("GITHUB_REPOSITORY")
     run_id = env_value("GITHUB_RUN_ID")
     commit = env_value("GITHUB_SHA")
     report = {
-        "schema_version": 1,
+        "schema_version": 2,
         "status": status,
         "repository": repository,
         "run_id": run_id,
@@ -315,6 +342,7 @@ def main() -> int:
         "toolchain": read_toolchain(),
         "checks": checks,
         "junit": junit,
+        "instrumentation": instrumentation,
         "gallery": gallery,
         "apk_count": len(apk_paths),
         "apk_paths": apk_paths,

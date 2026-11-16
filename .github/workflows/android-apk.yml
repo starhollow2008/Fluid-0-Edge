@@ -62,7 +62,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Emulator UI smoke tests and screenshot gallery
+      - name: Cross-package instrumentation and UI Gallery
         id: emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -72,9 +72,9 @@ jobs:
           profile: pixel_7
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: python3 scripts/ci/capture_ui_gallery.py
+          script: bash scripts/ci/run_emulator_verification.sh
 
-      - name: Upload Fluid UI Gallery
+      - name: Upload Fluid UI Gallery and instrumentation diagnostics
         id: gallery-upload
         if: always()
         uses: actions/upload-artifact@v7

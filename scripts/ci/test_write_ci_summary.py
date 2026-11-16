@@ -21,7 +21,7 @@ class CiSummaryTests(unittest.TestCase):
                 encoding="utf-8",
             )
             (target / "broken.xml").write_text("<testsuite", encoding="utf-8")
-            android_target = root / "sample-app" / "build" / "outputs" / "androidTest-results" / "connected" / "debug"
+            android_target = root / "sample-client" / "build" / "outputs" / "androidTest-results" / "connected" / "debug"
             android_target.mkdir(parents=True)
             (android_target / "TEST-instrumented.xml").write_text(
                 '<testsuite tests="2" failures="0" errors="0" skipped="0"></testsuite>',
@@ -31,6 +31,10 @@ class CiSummaryTests(unittest.TestCase):
                 self.assertEqual(
                     summary.parse_junit(),
                     {"files": 2, "tests": 7, "failures": 1, "errors": 1, "skipped": 1},
+                )
+                self.assertEqual(
+                    summary.parse_instrumentation(),
+                    {"files": 1, "tests": 2, "failures": 0, "errors": 0, "skipped": 0},
                 )
 
     def test_determine_status_passes_complete_evidence(self):
@@ -43,6 +47,7 @@ class CiSummaryTests(unittest.TestCase):
             "apk_upload": "success",
         }
         junit = {"files": 3, "tests": 84, "failures": 0, "errors": 0, "skipped": 0}
+        instrumentation = {"files": 1, "tests": 3, "failures": 0, "errors": 0, "skipped": 0}
         gallery = {
             "available": True,
             "status": "passed",
@@ -64,7 +69,9 @@ class CiSummaryTests(unittest.TestCase):
             (root / "sample-client" / "build" / "outputs" / "apk" / "androidTest" / "debug").mkdir(parents=True)
             (root / "sample-client" / "build" / "outputs" / "apk" / "androidTest" / "debug" / "sample-client-debug-androidTest.apk").write_bytes(b"test-apk")
             with mock.patch.object(summary, "ROOT", root), mock.patch.object(summary, "GALLERY", root):
-                status, failures = summary.determine_status(checks, junit, gallery, [f"a{i}.apk" for i in range(6)])
+                status, failures = summary.determine_status(
+                    checks, junit, instrumentation, gallery, [f"a{i}.apk" for i in range(6)]
+                )
                 app_apks = summary.collect_apks()
         self.assertEqual(status, "PASSED")
         self.assertEqual(failures, [])
@@ -101,12 +108,13 @@ class CiSummaryTests(unittest.TestCase):
         checks = {"build": "success", "unit_tests": "success", "emulator": "failure",
                   "gallery_upload": "skipped", "test_results_upload": "success", "apk_upload": "success"}
         junit = {"files": 1, "tests": 2, "failures": 0, "errors": 0, "skipped": 0}
+        instrumentation = {"files": 0, "tests": 0, "failures": 0, "errors": 0, "skipped": 0}
         gallery = {
             "available": False, "status": "not available", "index_available": False,
             "gallery_json_available": False, "crash_buffer_available": False,
             "png_count": 0, "hierarchy_count": 0, "screens": [],
         }
-        status, failures = summary.determine_status(checks, junit, gallery, [])
+        status, failures = summary.determine_status(checks, junit, instrumentation, gallery, [])
         self.assertEqual(status, "FAILED")
         self.assertGreaterEqual(len(failures), 4)
 
