@@ -183,6 +183,33 @@ class ModelArtifactIntakeTest {
     }
 
     @Test
+    fun `complete staged file from a previous process is verified without a new request`() {
+        val root = Files.createTempDirectory("fluid-artifact-staged-complete").toFile()
+        val fixture = manifest()
+        val modelKey = sha256(
+            (fixture.id + "@" + fixture.source.revision).toByteArray(Charsets.UTF_8),
+        )
+        val partial = File(File(File(root, modelKey), "weights"), ".model.gguf.part")
+        assertTrue(partial.parentFile.mkdirs())
+        partial.writeBytes(payload)
+
+        val transport = FakeTransport {
+            throw AssertionError("A complete staged artifact must not need another HTTP request")
+        }
+        try {
+            val verified = ModelArtifactIntake(transport, validProvenanceVerifier())
+                .downloadFromHuggingFace(fixture, fixture.artifacts.single(), root)
+
+            assertEquals(payload.size.toLong(), verified.file.length())
+            assertEquals(sha256(payload), verified.verifiedSha256)
+            assertEquals(emptyList<Long>(), transport.requestedOffsets)
+            assertFalse(partial.exists())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun `cancellation retains an unverified part but never publishes a ready file`() {
         val root = Files.createTempDirectory("fluid-artifact-cancel").toFile()
         val fixture = manifest()
