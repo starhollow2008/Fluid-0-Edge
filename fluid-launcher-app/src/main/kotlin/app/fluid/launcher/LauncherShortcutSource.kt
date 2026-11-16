@@ -43,7 +43,7 @@ internal class LauncherShortcutSource(
             )
         val shortcuts = runCatching { manager.getShortcuts(query, user).orEmpty() }
             .getOrDefault(emptyList())
-            .filterNot { it.isDisabled }
+            .filter { it.isEnabled }
             .mapNotNull { info -> info.toLauncherAppShortcut() }
             .distinctBy { it.stableId }
             .sortedBy { it.label.lowercase() }
