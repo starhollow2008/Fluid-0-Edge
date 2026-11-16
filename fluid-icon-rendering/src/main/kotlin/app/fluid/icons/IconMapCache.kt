@@ -1,6 +1,6 @@
 package app.fluid.icons
 
-import android.graphics.Bitmap
+import java.util.concurrent.CompletableFuture
 import android.util.LruCache
 
 data class IconMapCacheKey(
@@ -28,6 +28,7 @@ class IconMapCache(
     maximumCacheBytes: Int = DEFAULT_CACHE_BYTES,
 ) {
     private val lock = Any()
+    private val inFlight = mutableMapOf<IconMapCacheKey, CompletableFuture<IconMapExtraction>>()
     private var hits = 0L
     private var misses = 0L
 
@@ -48,13 +49,45 @@ class IconMapCache(
     fun getOrExtract(
         key: IconMapCacheKey,
         extract: () -> IconMapExtraction,
-    ): IconMapExtraction = synchronized(lock) {
-        cache.get(key)?.let {
-            hits += 1
-            return@synchronized it
+    ): IconMapExtraction {
+        var owner = false
+        val future: CompletableFuture<IconMapExtraction>
+        synchronized(lock) {
+            cache.get(key)?.let {
+                hits += 1
+                return it
+            }
+            val existing = inFlight[key]
+            if (existing != null) {
+                hits += 1
+                future = existing
+            } else {
+                misses += 1
+                future = CompletableFuture()
+                inFlight[key] = future
+                owner = true
+            }
         }
-        misses += 1
-        extract().also { cache.put(key, it) }
+
+        if (!owner) return future.get()
+
+        try {
+            // Extraction is deliberately outside the global lock so different app icons can
+            // progress concurrently. Only requests for this exact identity wait on this future.
+            val result = extract()
+            synchronized(lock) {
+                cache.put(key, result)
+                inFlight.remove(key, future)
+            }
+            future.complete(result)
+            return result
+        } catch (failure: Throwable) {
+            synchronized(lock) {
+                inFlight.remove(key, future)
+            }
+            future.completeExceptionally(failure)
+            throw failure
+        }
     }
 
     fun clear() {
@@ -67,6 +100,7 @@ class IconMapCache(
         IconMapCacheStats(
             cacheHits = hits,
             cacheMisses = misses,
+            inFlightRequests = inFlight.size,
             cachedBytes = cache.size(),
             entries = cache.snapshot().size,
         )
@@ -83,6 +117,7 @@ class IconMapCache(
 data class IconMapCacheStats(
     val cacheHits: Long,
     val cacheMisses: Long,
+    val inFlightRequests: Int,
     val cachedBytes: Int,
     val entries: Int,
 )
