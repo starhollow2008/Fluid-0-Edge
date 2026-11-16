@@ -183,6 +183,92 @@ class ModelArtifactIntakeTest {
     }
 
     @Test
+    fun `server range start mismatch does not append untrusted bytes`() {
+        val root = Files.createTempDirectory("fluid-artifact-range-mismatch").toFile()
+        val fixture = manifest()
+        val prefix = payload.copyOfRange(0, 32 * 1024)
+        val modelKey = sha256(
+            listOf(
+                fixture.source.provider.name,
+                fixture.source.repository,
+                fixture.id,
+                fixture.source.revision,
+            ).joinToString("\n").toByteArray(Charsets.UTF_8),
+        )
+        val partial = File(File(File(root, modelKey), "weights"), ".model.gguf.part")
+        assertTrue(partial.parentFile.mkdirs())
+        partial.writeBytes(prefix)
+        val transport = FakeTransport {
+            FakeResponse(
+                statusCode = 206,
+                rangeStart = prefix.size.toLong() + 1,
+                totalBytes = payload.size.toLong(),
+                body = ByteArrayInputStream(payload.copyOfRange(prefix.size, payload.size)),
+            )
+        }
+
+        try {
+            try {
+                ModelArtifactIntake(transport, validProvenanceVerifier()).downloadFromHuggingFace(
+                    fixture,
+                    fixture.artifacts.single(),
+                    root,
+                )
+                throw AssertionError("Expected range start mismatch")
+            } catch (_: ArtifactRangeException) {
+                // The server did not resume at the requested offset.
+            }
+            assertEquals(prefix.toList(), partial.readBytes().toList())
+            assertFalse(File(partial.parentFile, "model.gguf").exists())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `server content range total must match manifest size`() {
+        val root = Files.createTempDirectory("fluid-artifact-range-total").toFile()
+        val fixture = manifest()
+        val prefix = payload.copyOfRange(0, 24 * 1024)
+        val modelKey = sha256(
+            listOf(
+                fixture.source.provider.name,
+                fixture.source.repository,
+                fixture.id,
+                fixture.source.revision,
+            ).joinToString("\n").toByteArray(Charsets.UTF_8),
+        )
+        val partial = File(File(File(root, modelKey), "weights"), ".model.gguf.part")
+        assertTrue(partial.parentFile.mkdirs())
+        partial.writeBytes(prefix)
+        val transport = FakeTransport {
+            FakeResponse(
+                statusCode = 206,
+                rangeStart = prefix.size.toLong(),
+                totalBytes = payload.size.toLong() + 1,
+                body = ByteArrayInputStream(payload.copyOfRange(prefix.size, payload.size)),
+            )
+        }
+
+        try {
+            try {
+                ModelArtifactIntake(transport, validProvenanceVerifier()).downloadFromHuggingFace(
+                    fixture,
+                    fixture.artifacts.single(),
+                    root,
+                )
+                throw AssertionError("Expected Content-Range total mismatch")
+            } catch (error: ArtifactIntegrityException) {
+                assertTrue(error.message!!.contains("Content-Range"))
+            }
+            assertEquals(prefix.toList(), partial.readBytes().toList())
+            assertFalse(File(partial.parentFile, "model.gguf").exists())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun `complete staged file from a previous process is verified without a new request`() {
         val root = Files.createTempDirectory("fluid-artifact-staged-complete").toFile()
         val fixture = manifest()
