@@ -179,14 +179,24 @@ class FluidCoreService : Service() {
 
         override fun subscribeEvents(types: MutableList<String>?, requiredScopesJoined: String?, callback: ICoreCallback?): Boolean {
             if (types == null || callback == null) return false
+            if (types.size > app.fluid.core.EventFilter.MAX_TYPES) return false
+            if (types.any { it.length > MAX_EVENT_TYPE_LENGTH || !EVENT_TYPE_PATTERN.matches(it) }) return false
+            if ((requiredScopesJoined?.length ?: 0) > MAX_EVENT_SCOPE_LIST_LENGTH) return false
+
             val identity = verifier.verifyCurrentCaller() ?: return false
-            val scopes = requiredScopesJoined?.split(',')?.filter { it.isNotBlank() }?.map {
+            val requestedScopes = requiredScopesJoined
+                ?.split(',')
+                ?.filter { it.isNotBlank() }
+                ?: emptyList()
+            if (requestedScopes.size > app.fluid.core.EventFilter.MAX_SCOPES) return false
+
+            val scopes = requestedScopes.map {
                 try {
                     app.fluid.core.FluidScope(it.trim())
                 } catch (e: IllegalArgumentException) {
                     return false
                 }
-            }?.toSet() ?: emptySet()
+            }.toSet()
 
             // requiredScopes is client input, not proof of a grant. Verify the caller's
             // current Android/Fluid grants before storing the filter.
