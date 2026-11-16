@@ -14,6 +14,7 @@ import app.fluid.ai.catalog.ModelSource
 import app.fluid.ai.catalog.ModelSourceProvider
 import app.fluid.ai.catalog.ModelTask
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.flow.take
