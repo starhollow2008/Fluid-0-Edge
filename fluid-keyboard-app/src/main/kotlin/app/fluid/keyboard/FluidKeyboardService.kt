@@ -32,8 +32,10 @@ class FluidKeyboardService : InputMethodService() {
     }
 
     override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
-        super.onStartInput(attribute, restarting)
+        // Finish any previous editor's composing region before InputMethodService swaps
+        // currentInputConnection to the new editor.
         finishTrackedComposition()
+        super.onStartInput(attribute, restarting)
         shifted = true
         sensitiveEditor = EditorPrivacyPolicy.isSensitive(attribute)
         currentAction = attribute.imeOptions and EditorInfo.IME_MASK_ACTION
@@ -50,6 +52,32 @@ class FluidKeyboardService : InputMethodService() {
     override fun onFinishInputView(finishingInput: Boolean) {
         finishTrackedComposition()
         super.onFinishInputView(finishingInput)
+    }
+
+    override fun onUpdateSelection(
+        oldSelStart: Int,
+        oldSelEnd: Int,
+        newSelStart: Int,
+        newSelEnd: Int,
+        candidatesStart: Int,
+        candidatesEnd: Int,
+    ) {
+        super.onUpdateSelection(
+            oldSelStart,
+            oldSelEnd,
+            newSelStart,
+            newSelEnd,
+            candidatesStart,
+            candidatesEnd,
+        )
+        if (composing.isNotEmpty()) {
+            val selectionStillInsideComposition =
+                candidatesStart >= 0 &&
+                    candidatesEnd >= candidatesStart &&
+                    newSelStart in candidatesStart..candidatesEnd &&
+                    newSelEnd in candidatesStart..candidatesEnd
+            if (!selectionStillInsideComposition) composing.clear()
+        }
     }
 
     override fun onFinishInput() {
