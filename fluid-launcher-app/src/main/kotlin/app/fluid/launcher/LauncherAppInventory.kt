@@ -17,11 +17,11 @@ internal class LauncherAppInventory(
         val resolved = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             packageManager.queryIntentActivities(
                 query,
-                PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_ALL.toLong()),
+                PackageManager.ResolveInfoFlags.of(0L),
             )
         } else {
             @Suppress("DEPRECATION")
-            packageManager.queryIntentActivities(query, PackageManager.MATCH_ALL)
+            packageManager.queryIntentActivities(query, 0)
         }
 
         val candidates = resolved.mapNotNull { resolveInfo ->
