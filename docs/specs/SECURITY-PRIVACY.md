@@ -64,7 +64,7 @@ Record exact model source, revision/hash, license, quantization and adapter. Ver
 - Downloads and explicit local imports stream into a staging file, enforce storage and byte bounds, and verify the final SHA-256 before atomic publication.
 - Partial, cancelled, interrupted, oversized or hash-mismatched files are never returned as usable model artifacts. An existing artifact is re-hashed before reuse.
 - Local import requires an explicit user-selected stream and `LOCAL_IMPORT` provenance. The importer does not scan shared storage or infer trust from a filename.
-- The application supplies an app-private storage root. Model artifacts are data and are not executable code; successful intake does not load a backend or authorize tool calls.
+- The application supplies an app-private storage root. Artifact path components are normalized and checked for symlinks before any write; partial/final files are opened without following links. Model artifacts are data and are not executable code; successful intake does not load a backend or authorize tool calls.
 
 ## 10. Diagnostics
 
