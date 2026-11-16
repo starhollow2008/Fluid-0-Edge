@@ -1,6 +1,6 @@
 # Fluid Roadmap
 
-**Status:** specification-first; implementation has not started.  
+**Status:** active development. Fluid Core (Milestone 1) and Android CI (Milestone 1.5) are implemented; the remaining applications are still being built from their specifications.  
 **Canonical roadmap:** this file.  
 **Primary tracking:** [GitHub Issues](https://github.com/starhollow2008/Fluid/issues).
 
@@ -36,13 +36,13 @@ A deliberate design decision: Fluid will **not** create or distribute icon packs
 
 ## Milestone 1.5 — Android CI and APK artifacts (Issue #2)
 
-- [ ] Add GitHub Actions workflow for Android build validation.
-- [ ] Detect whether the repository has a root Gradle wrapper; specification-only commits should not fail because Android modules do not exist yet.
-- [ ] When the Android project is present, build debug and release APK variants.
-- [ ] Run available unit tests.
-- [ ] Upload generated APKs as workflow artifacts with commit-based names.
-- [ ] Preserve unsigned release artifacts for CI; signing and distribution credentials stay out of CI until a release process is designed.
-- [ ] Validate the workflow with a real Android Gradle project and record artifact locations.
+- [x] Add GitHub Actions workflow for Android build validation.
+- [x] Detect whether the repository has a root Gradle wrapper; the specification-only workflow ran successfully before Android scaffolding existed (run #13).
+- [x] Build debug and release APK variants with the committed Gradle 9.2.1 wrapper and AGP 8.13.0.
+- [x] Run available unit tests for both debug and release variants using JDK 17.
+- [x] Upload generated APKs as one workflow artifact named `fluid-apks-<full-commit-sha>`.
+- [x] Preserve unsigned release artifacts for CI; no signing secrets are used.
+- [x] Validate the workflow on a specification-only push and an Android-project push; validate the pull-request trigger and record artifact retrieval instructions in README.
 
 **Exit condition:** a push or pull request containing the Gradle Android project produces downloadable APK artifacts and a visible build/test result.
 
