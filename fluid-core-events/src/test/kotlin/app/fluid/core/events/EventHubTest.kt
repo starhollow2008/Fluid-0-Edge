@@ -124,6 +124,21 @@ class EventHubTest {
     }
 
     @Test
+    fun `scope filter size is bounded`() {
+        try {
+            EventFilter(
+                types = setOf("app.installed"),
+                requiredScopes = (1..(EventFilter.MAX_SCOPES + 1))
+                    .map { FluidScope("scope.item_$it") }
+                    .toSet(),
+            )
+            throw AssertionError("expected scope filter bound")
+        } catch (error: IllegalArgumentException) {
+            assertTrue(error.message!!.contains("required event scopes"))
+        }
+    }
+
+    @Test
     fun `empty filter receives nothing`() {
         val hub = EventHub()
         val received = mutableListOf<EventEnvelope>()
