@@ -115,7 +115,9 @@ class SampleClientCoreInstrumentedTest {
     }
 
     private fun launchClient() {
-        device.executeShellCommand("pm clear app.fluid.sample.client")
+        // Do not run `pm clear` here: instrumentation runs in the target package process,
+        // and clearing the target package kills the test runner itself. CLEAR_TASK resets
+        // the activity task without terminating instrumentation or altering app data.
         val launchIntent: Intent = requireNotNull(
             instrumentation.targetContext.packageManager
                 .getLaunchIntentForPackage("app.fluid.sample.client"),
