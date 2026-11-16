@@ -373,7 +373,8 @@ class FluidCoreService : Service() {
             return app.fluid.core.permissions.PermissionPolicyState(policy)
         }
 
-        override fun androidPermissionFor(scope: app.fluid.core.FluidScope): String? = null
+        override fun androidPermissionFor(scope: app.fluid.core.FluidScope): String? =
+            AndroidPermissionForScope.resolve(scope)
 
         override fun audit(decision: app.fluid.core.permissions.AuditRecord) {
             // Audit records are persisted only in debug builds for developer inspection.
