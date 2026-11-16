@@ -1,6 +1,7 @@
 package app.fluid.launcher
 
 import android.content.ActivityNotFoundException
+import android.content.ComponentName
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -9,38 +10,33 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import androidx.core.view.WindowCompat
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
- * First Fluid Launcher shell.
- *
- * It remains a normal launchable activity until the user explicitly selects it as HOME.
- * The activity does not start Core, AI, network work, or icon generation on its first frame.
+ * Native HOME host with a local installed-app index. Inventory refresh and metadata lookup run
+ * away from the UI thread; favorites remain owned by this application in private preferences.
  */
 class LauncherActivity : ComponentActivity() {
     private var homeRoleStatus by mutableStateOf(HomeRoleStatus.NOT_DEFAULT)
-    private var setupNotice by mutableStateOf<String?>(null)
+    private var setupNotice by androidx.compose.runtime.mutableStateOf<String?>(null)
+    private var installedApps by androidx.compose.runtime.mutableStateOf<List<LauncherApp>>(emptyList())
+    private var favoriteIds by androidx.compose.runtime.mutableStateOf<List<String>>(emptyList())
+    private var searchQuery by mutableStateOf("")
+    private var loadingApps by mutableStateOf(true)
+
+    private lateinit var favoriteStore: FavoriteStore
+    private var inventoryRefreshJob: Job? = null
 
     private val homeRoleRequest =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
@@ -54,13 +50,12 @@ class LauncherActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        favoriteStore = SharedPreferencesFavoriteStore(applicationContext)
 
-        // Draw edge-to-edge, then keep content inside safe drawing insets so cutouts and
-        // system bars cannot cover the controls. Back behavior remains Android's default.
-        WindowCompat.setDecorFitsSystemWindows(window, false)
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = android.graphics.Color.TRANSPARENT
         window.navigationBarColor = android.graphics.Color.TRANSPARENT
-        WindowCompat.getInsetsController(window, window.decorView).apply {
+        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
             isAppearanceLightStatusBars = true
             isAppearanceLightNavigationBars = true
         }
@@ -71,87 +66,82 @@ class LauncherActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background,
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .windowInsetsPadding(WindowInsets.safeDrawing)
-                            .verticalScroll(rememberScrollState())
-                            .padding(horizontal = 24.dp, vertical = 28.dp),
-                        verticalArrangement = Arrangement.spacedBy(18.dp),
-                    ) {
-                        Text(
-                            text = "Fluid Launcher",
-                            style = MaterialTheme.typography.displaySmall,
-                        )
-                        Text(
-                            text = "Your home, in motion",
-                            style = MaterialTheme.typography.headlineSmall,
-                        )
-                        Text(
-                            text = "A quieter starting point for the apps and actions you use.",
-                            style = MaterialTheme.typography.bodyLarge,
-                        )
-
-                        Card(modifier = Modifier.fillMaxWidth()) {
-                            Column(
-                                modifier = Modifier.padding(20.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                Text(
-                                    text = "Home app status",
-                                    style = MaterialTheme.typography.titleMedium,
-                                )
-                                Text(
-                                    text = homeRoleStatus.description(),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
-                            }
-                        }
-
-                        Button(
-                            onClick = ::requestHomeRole,
-                            modifier = Modifier.fillMaxWidth(),
-                            enabled = homeRoleStatus != HomeRoleStatus.DEFAULT,
-                        ) {
-                            Text(
-                                if (homeRoleStatus == HomeRoleStatus.DEFAULT) {
-                                    "Fluid is your default Home app"
-                                } else {
-                                    "Set Fluid as default Home"
-                                },
-                            )
-                        }
-
-                        OutlinedButton(
-                            onClick = ::openHomeSettings,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text("Open Android Home settings")
-                        }
-
-                        setupNotice?.let { notice ->
-                            Text(
-                                text = notice,
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                        }
-
-                        Text(
-                            text = "Your app index, favorites and search will appear here. " +
-                                "This starter surface works independently of Fluid Core and AI.",
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
+                    LauncherScreen(
+                        homeStatus = homeRoleStatus,
+                        setupNotice = setupNotice,
+                        apps = installedApps,
+                        favoriteIds = favoriteIds,
+                        query = searchQuery,
+                        loading = loadingApps,
+                        onQueryChanged = { searchQuery = it },
+                        onOpenHomeRole = ::requestHomeRole,
+                        onOpenHomeSettings = ::openHomeSettings,
+                        onLaunch = ::launchApp,
+                        onToggleFavorite = ::toggleFavorite,
+                        onMoveFavorite = ::moveFavorite,
+                    )
                 }
             }
         }
-
         refreshHomeRoleStatus()
     }
 
     override fun onResume() {
         super.onResume()
         refreshHomeRoleStatus()
+        refreshInstalledApps()
+    }
+
+    override fun onDestroy() {
+        inventoryRefreshJob?.cancel()
+        super.onDestroy()
+    }
+
+    private fun refreshInstalledApps() {
+        inventoryRefreshJob?.cancel()
+        inventoryRefreshJob = lifecycleScope.launch {
+            loadingApps = installedApps.isEmpty()
+            val result = withContext(Dispatchers.IO) {
+                LauncherAppInventory(packageManager, packageName).load()
+            }
+            if (isFinishing || isDestroyed) return@launch
+
+            installedApps = result
+            val reconciled = FavoriteOrder.reconcile(favoriteStore.load(), result)
+            favoriteIds = reconciled
+            favoriteStore.save(reconciled)
+            loadingApps = false
+        }
+    }
+
+    private fun toggleFavorite(app: LauncherApp) {
+        val updated = FavoriteOrder.toggle(favoriteIds, app.id)
+        favoriteIds = updated
+        favoriteStore.save(updated)
+    }
+
+    private fun moveFavorite(app: LauncherApp, offset: Int) {
+        val updated = FavoriteOrder.move(favoriteIds, app.id, offset)
+        if (updated != favoriteIds) {
+            favoriteIds = updated
+            favoriteStore.save(updated)
+        }
+    }
+
+    private fun launchApp(app: LauncherApp) {
+        val intent = Intent(Intent.ACTION_MAIN)
+            .addCategory(Intent.CATEGORY_LAUNCHER)
+            .setComponent(ComponentName(app.packageName, app.className))
+        try {
+            startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            // The app may have been removed/disabled after the inventory snapshot.
+            setupNotice = "${app.label} is no longer available. The app index will refresh."
+            refreshInstalledApps()
+        } catch (_: SecurityException) {
+            setupNotice = "Android did not allow ${app.label} to open. The app index will refresh."
+            refreshInstalledApps()
+        }
     }
 
     private fun refreshHomeRoleStatus() {
@@ -161,17 +151,8 @@ class LauncherActivity : ComponentActivity() {
             null
         }
 
-        val roleAvailable = if (roleManager != null) {
-            roleManager.isRoleAvailable(RoleManager.ROLE_HOME)
-        } else {
-            false
-        }
-        val roleHeld = if (roleManager != null) {
-            roleManager.isRoleHeld(RoleManager.ROLE_HOME)
-        } else {
-            false
-        }
-
+        val roleAvailable = roleManager?.isRoleAvailable(RoleManager.ROLE_HOME) == true
+        val roleHeld = roleManager?.isRoleHeld(RoleManager.ROLE_HOME) == true
         homeRoleStatus = HomeRolePolicy.resolve(
             apiLevel = Build.VERSION.SDK_INT,
             ownPackage = packageName,
@@ -202,7 +183,6 @@ class LauncherActivity : ComponentActivity() {
             }
             setupNotice = "The Home role is unavailable here. Opening Android Home settings instead."
         }
-
         openHomeSettings()
     }
 
