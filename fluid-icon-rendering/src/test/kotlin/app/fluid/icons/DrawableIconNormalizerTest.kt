@@ -16,7 +16,6 @@ import android.content.Context
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -66,10 +65,8 @@ class DrawableIconNormalizerTest {
             BitmapDrawable(context.resources, foreground),
         )
 
-        val normalized = DrawableIconNormalizer().normalize(adaptive, 96)
         val originalBounds = Rect(1, 2, 23, 24)
         adaptive.bounds = originalBounds
-
         val normalized = DrawableIconNormalizer().normalize(adaptive, 96)
 
         assertEquals(96, normalized.bitmap.width)
