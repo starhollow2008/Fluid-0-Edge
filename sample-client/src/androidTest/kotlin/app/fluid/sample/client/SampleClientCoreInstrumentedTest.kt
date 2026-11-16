@@ -1,10 +1,15 @@
 package app.fluid.sample.client
 
+import android.content.Intent
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.uiautomator.uiAutomator
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.UiObject2
+import androidx.test.uiautomator.Until
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -18,76 +23,58 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class SampleClientCoreInstrumentedTest {
+    private val instrumentation
+        get() = InstrumentationRegistry.getInstrumentation()
+    private val device
+        get() = UiDevice.getInstance(instrumentation)
 
     @Test
-    fun clientConnectsToCoreAndDisplaysFailClosedScopeDenial() = uiAutomator {
-        clearAppData("app.fluid.sample.client")
-        startApp("app.fluid.sample.client")
+    fun clientConnectsToCoreAndDisplaysFailClosedScopeDenial() {
+        launchClient()
 
-        onElement(30_000) {
-            textAsString().orEmpty().contains("Core state: Connected")
-        }
-
-        onElement(10_000) {
-            textAsString() == "Invoke fluid.sample.echo"
-        }.click()
-
-        onElement(20_000) {
-            textAsString().orEmpty().contains("scope.denied")
-        }
+        assertVisible("Core state: Connected")
+        clickVisible("Invoke fluid.sample.echo")
+        assertVisible("scope.denied")
     }
 
     @Test
-    fun unknownCapabilityReturnsTypedUnavailableFailure() = uiAutomator {
-        clearAppData("app.fluid.sample.client")
-        startApp("app.fluid.sample.client")
+    fun unknownCapabilityReturnsTypedUnavailableFailure() {
+        launchClient()
 
-        onElement(30_000) {
-            textAsString().orEmpty().contains("Core state: Connected")
-        }
-
-        onElement(10_000) {
-            textAsString().orEmpty().contains("Invoke unregistered capability")
-        }.click()
-
-        onElement(20_000) {
-            textAsString().orEmpty().contains("capability.unknown")
-        }
+        assertVisible("Core state: Connected")
+        clickVisible("Invoke unregistered capability")
+        assertVisible("capability.unknown")
     }
 
     @Test
-    fun clientRemainsUsableWhenCorePackageIsUnavailable() = uiAutomator {
-        val disableResult = executeShellCommand("pm disable-user --user 0 app.fluid.core")
+    fun clientRemainsUsableWhenCorePackageIsUnavailable() {
+        val disableResult = device.executeShellCommand(
+            "pm disable-user --user 0 app.fluid.core",
+        )
         assertTrue(
             "Core must be disabled for the unavailable-path test: $disableResult",
             disableResult.contains("disabled-user"),
         )
 
         try {
-            clearAppData("app.fluid.sample.client")
-            startApp("app.fluid.sample.client")
-
-            // The client retries a bounded number of times before settling at Unavailable.
-            onElement(60_000) {
-                textAsString().orEmpty().contains("Core state: Unavailable")
-            }
-            onElement(10_000) {
-                textAsString() == "Invoke fluid.sample.echo"
-            }.click()
-            onElement(20_000) {
-                textAsString().orEmpty().contains("core.unavailable")
-            }
+            launchClient()
+            assertVisible("Core state: Unavailable", timeoutMs = 60_000)
+            clickVisible("Invoke fluid.sample.echo")
+            assertVisible("core.unavailable")
         } finally {
-            // Restore the clean-emulator package state even if the assertion fails.
-            executeShellCommand("pm enable --user 0 app.fluid.core")
+            // Restore the clean-emulator package state even if an assertion fails.
+            device.executeShellCommand("pm enable --user 0 app.fluid.core")
         }
     }
 
     @Test
     fun largeProviderContentIsStreamedThroughAContentUriFileDescriptor() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val context = instrumentation.targetContext
         val uri = Uri.parse("content://app.fluid.sample.provider.large/report.txt")
-        assertTrue("Provider should declare a text MIME type", context.contentResolver.getType(uri) == "text/plain")
+        assertTrue(
+            "Provider should declare a text MIME type",
+            context.contentResolver.getType(uri) == "text/plain",
+        )
 
         val descriptor = requireNotNull(context.contentResolver.openFileDescriptor(uri, "r")) {
             "Sample Provider should return a read-only pipe descriptor"
@@ -104,7 +91,12 @@ class SampleClientCoreInstrumentedTest {
                 if (read == 0) continue
                 if (prefixBytes < prefix.size) {
                     val copyCount = minOf(read, prefix.size - prefixBytes)
-                    buffer.copyInto(prefix, destinationOffset = prefixBytes, startIndex = 0, endIndex = copyCount)
+                    buffer.copyInto(
+                        prefix,
+                        destinationOffset = prefixBytes,
+                        startIndex = 0,
+                        endIndex = copyCount,
+                    )
                     prefixBytes += copyCount
                 }
                 totalBytes += read
@@ -112,15 +104,39 @@ class SampleClientCoreInstrumentedTest {
         }
 
         val preview = prefix.copyOf(prefixBytes).toString(Charsets.UTF_8)
-        assertTrue("Expected at least 200 KiB through the file descriptor, got $totalBytes bytes", totalBytes >= 200 * 1024)
-        assertTrue("Expected the generated provider content, got: $preview", preview.contains("Fluid large-content transport verification line"))
+        assertTrue(
+            "Expected at least 200 KiB through the file descriptor, got $totalBytes bytes",
+            totalBytes >= 200 * 1024,
+        )
+        assertTrue(
+            "Expected generated provider content, got: $preview",
+            preview.contains("Fluid large-content transport verification line"),
+        )
     }
 
-    private fun executeShellCommand(command: String): String {
-        val descriptor = InstrumentationRegistry.getInstrumentation()
-            .uiAutomation.executeShellCommand(command)
-        return ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { stream ->
-            stream.readBytes().toString(Charsets.UTF_8).trim()
-        }
+    private fun launchClient() {
+        device.executeShellCommand("pm clear app.fluid.sample.client")
+        val launchIntent: Intent = requireNotNull(
+            instrumentation.targetContext.packageManager
+                .getLaunchIntentForPackage("app.fluid.sample.client"),
+        ) { "Sample Client must declare a launchable activity" }
+        instrumentation.startActivitySync(
+            launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+        )
+    }
+
+    private fun assertVisible(text: String, timeoutMs: Long = 20_000): UiObject2 {
+        val selector = By.textContains(text)
+        assertTrue("Timed out waiting for UI text: $text", device.wait(Until.hasObject(selector), timeoutMs))
+        return assertNotNullAndReturn(device.findObject(selector), text)
+    }
+
+    private fun clickVisible(text: String) {
+        assertVisible(text).click()
+    }
+
+    private fun assertNotNullAndReturn(element: UiObject2?, description: String): UiObject2 {
+        assertNotNull("Expected visible UI element: $description", element)
+        return requireNotNull(element)
     }
 }
