@@ -121,6 +121,7 @@ class IconMapExtractor(
 
             var detailTotal = 0f
             for (y in 0 until height) {
+                ensureNotInterrupted()
                 for (x in 0 until width) {
                     val index = y * width + x
                     val maskValue = mask[index].coerceIn(0, 255)
@@ -251,7 +252,9 @@ class IconMapExtractor(
         }
         val diagonal = 1.41421356f
 
-        for (y in 0 until height) for (x in 0 until width) {
+        for (y in 0 until height) {
+            ensureNotInterrupted()
+            for (x in 0 until width) {
             val index = y * width + x
             if (distance[index] == 0f) continue
             var best = distance[index]
@@ -260,9 +263,12 @@ class IconMapExtractor(
             if (x > 0 && y > 0) best = min(best, distance[index - width - 1] + diagonal)
             if (x < width - 1 && y > 0) best = min(best, distance[index - width + 1] + diagonal)
             distance[index] = best
+            }
         }
 
-        for (y in height - 1 downTo 0) for (x in width - 1 downTo 0) {
+        for (y in height - 1 downTo 0) {
+            ensureNotInterrupted()
+            for (x in width - 1 downTo 0) {
             val index = y * width + x
             if (distance[index] == 0f) continue
             var best = distance[index]
@@ -271,13 +277,16 @@ class IconMapExtractor(
             if (x < width - 1 && y < height - 1) best = min(best, distance[index + width + 1] + diagonal)
             if (x > 0 && y < height - 1) best = min(best, distance[index + width - 1] + diagonal)
             distance[index] = best
+            }
         }
         return distance
     }
 
     private fun smooth(values: ByteArray, mask: IntArray, width: Int, height: Int): ByteArray {
         val result = ByteArray(values.size)
-        for (y in 0 until height) for (x in 0 until width) {
+        for (y in 0 until height) {
+            ensureNotInterrupted()
+            for (x in 0 until width) {
             val index = y * width + x
             if (mask[index] <= 8) continue
             var sum = 0
@@ -293,7 +302,14 @@ class IconMapExtractor(
                 weight += w
             }
             result[index] = if (weight > 0) (sum / weight).toByte() else values[index]
+            }
         }
         return result
+    }
+
+    private fun ensureNotInterrupted() {
+        if (Thread.currentThread().isInterrupted) {
+            throw InterruptedException("Icon map extraction was cancelled.")
+        }
     }
 }
