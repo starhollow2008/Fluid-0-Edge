@@ -84,6 +84,10 @@ These targets require profiling on physical devices and should be revisited with
 
 Implement the home activity and required launcher intent filters/role flow. Respect system status/navigation bars, display cutouts, window insets, task/back behavior and Android's gesture navigation ownership. Do not rely on Accessibility Service for ordinary launcher operations.
 
+## 9.1 Initial HOME application shell
+
+The first launcher implementation is a separate `app.fluid.launcher` package. Its activity exposes both the Android HOME entry point and a normal app-launcher entry point. On Android 10/API 29 and newer it requests the HOME role through `RoleManager`; on earlier supported releases it opens the system Home settings screen. Declining the role request leaves the activity launchable as a normal app. The initial frame does not initialize Core, AI, networking or icon rendering. This is the platform shell only; the app index, favorites, search and icon pipeline remain separate implementation slices.
+
 ## 10. Privacy
 
 App inventory and source icons are processed locally. Contextual suggestions are opt-in and should avoid uploading installed-app inventory. Search providers must declare the data scopes they need. Hidden apps must not leak through suggestions when hidden-app policy says to exclude them.
