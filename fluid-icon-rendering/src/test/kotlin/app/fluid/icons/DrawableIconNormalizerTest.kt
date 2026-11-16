@@ -5,6 +5,10 @@ import android.graphics.Color
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.Drawable
+import android.util.Xml
+import org.xmlpull.v1.XmlPullParser
+import java.io.StringReader
 import org.robolectric.RuntimeEnvironment
 import android.content.Context
 import org.junit.Assert.assertEquals
@@ -42,10 +46,7 @@ class DrawableIconNormalizerTest {
 
     @Test
     fun vectorDrawableUsesPlatformRasterizationPath() {
-        val drawable = context.getDrawable(R.drawable.test_vector_icon)
-        assertNotNull(drawable)
-
-        val normalized = DrawableIconNormalizer().normalize(drawable!!, 80)
+        val normalized = DrawableIconNormalizer().normalize(vectorDrawable(), 80)
         assertEquals(80, normalized.bitmap.width)
         assertEquals(80, normalized.bitmap.height)
         assertTrue(normalized.bitmap.hasAlpha())
@@ -69,6 +70,28 @@ class DrawableIconNormalizerTest {
         assertEquals(96, normalized.bitmap.height)
         assertTrue(Color.alpha(center) > 0)
         assertEquals(64, normalized.sourceFingerprint.length)
+    }
+
+
+    private fun vectorDrawable(): Drawable {
+        val xml = """
+            <vector xmlns:android="http://schemas.android.com/apk/res/android"
+                android:width="24dp"
+                android:height="24dp"
+                android:viewportWidth="24"
+                android:viewportHeight="24">
+                <path
+                    android:fillColor="#FFFF453A"
+                    android:pathData="M12,2 L22,20 L2,20 Z" />
+                <path
+                    android:fillColor="#FFFFFFFF"
+                    android:pathData="M11,8 L13,8 L13,14 L11,14 Z M11,16 L13,16 L13,18 L11,18 Z" />
+            </vector>
+        """.trimIndent()
+        val parser = Xml.newPullParser().apply {
+            setInput(StringReader(xml))
+        }
+        return Drawable.createFromXml(context.resources, parser)
     }
 
     @Test
