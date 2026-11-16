@@ -21,6 +21,13 @@ Consider malicious or compromised third-party capability providers, prompt injec
 - Re-check authorization at execution time, not only at discovery time.
 - Deny by default when permission or provider identity is ambiguous.
 
+### Execution-time permission checks
+
+- A persistent Fluid scope grant does not override Android runtime permissions. For permission-backed scopes, Core re-checks the calling package's Android permission on every invocation so a system revocation takes effect immediately.
+- Current direct mappings include `contacts.read` → `READ_CONTACTS`, `messages.send` → `SEND_SMS`, and `microphone.capture` → `RECORD_AUDIO`.
+- `media.read`, `files.write` and `screen.context.read` require resource-specific Photo Picker/content-URI grants, Storage Access Framework grants or MediaProjection consent. Do not replace those with broad package permissions; the resource-owning component must validate each URI/token at use time.
+- Third-party provider enablement is bound to a persisted certificate fingerprint captured during the explicit enablement flow. A provider's current installed certificate is never accepted as its own expected fingerprint.
+
 ## 4. AI trust boundaries
 
 Model output is untrusted. Tool calls are proposals, not authorization. Validate every argument against a schema, check caller and permission, enforce confirmation policy and pass only minimum required data.
