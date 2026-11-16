@@ -95,6 +95,22 @@ Provide a renderer abstraction:
 
 An optional Android shader implementation can use platform-supported runtime shader capabilities, but the feature must not require a specific API level without a declared fallback.
 
+## 5.1 Initial deterministic implementation module
+
+The first implementation lives in the `:fluid-icon-rendering` Android library and has no Fluid AI, network or icon-pack dependency.
+
+- `PackageManagerIconSource` obtains the current activity/application Drawable through Android's PackageManager APIs.
+- `DrawableIconNormalizer` draws adaptive, bitmap and vector Drawable sources into a bounded square ARGB bitmap and derives a SHA-256 fingerprint from canonical pixels.
+- `IconMapExtractor` creates a source-alpha or conservative corner-background silhouette, a normalized height field and an estimated depth field. It records a confidence score and rejects unsupported/ambiguous segmentation so the caller can retain the original.
+- `SoftwareDimensionalIconRenderer` provides two built-in deterministic material presets: ceramic and satin metal. It uses a bounded software raster path rather than requiring a GPU shader API.
+- `IconMapCache` reuses source maps across output sizes and presets, keyed by package/component, normalized-pixel fingerprint and algorithm version.
+- `IconRenderCache` uses complete source/preset/renderer/output-size identity, byte-bounded LRU eviction and per-key in-flight work sharing. The original bitmap is returned synchronously; generated rasters are delivered through the supplied executor. A request can cancel its subscription, and shared work is interrupted when its last subscriber leaves.
+- Source/map/raster work checks thread interruption within pixel loops. The bitmap input, map dimensions, output dimensions, worker count and cache capacities are bounded.
+
+Adaptive icons are currently normalized through the platform Drawable drawing contract into one canonical raster; separate adaptive foreground/background depth modeling is not yet implemented. The corner-background estimator is intentionally conservative and may return an original-icon fallback for complex opaque artwork. The software presets are initial treatments, not physically accurate recovered 3D geometry.
+
+Robolectric tests cover adaptive, bitmap and vector Drawable normalization, deterministic maps, oversized/recycled/ambiguous inputs, the two rendering presets, source fallbacks, cache identity, memory bounds, in-flight deduplication and cancellation. These tests do not replace physical-device visual/thermal profiling or launcher scroll-frame measurements.
+
 ## 6. Identity and legibility
 
 - Preserve the source icon's essential silhouette and glyph.
