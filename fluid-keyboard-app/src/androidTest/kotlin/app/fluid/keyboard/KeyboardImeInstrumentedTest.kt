@@ -82,12 +82,26 @@ class KeyboardImeInstrumentedTest {
             val search = device.wait(Until.findObject(By.desc("Editor action Search")), 5_000)
             assertTrue("Editor action key did not use the Search label", search != null)
             search.click()
+            val dispatched = device.wait(
+                Until.hasObject(By.textContains("Fluid Keyboard · dispatched Search")),
+                5_000,
+            )
+            val noAction = device.wait(
+                Until.hasObject(By.textContains("Fluid Keyboard · no editor action")),
+                1_000,
+            )
+            val targetReceived = device.wait(
+                Until.hasObject(By.textContains("Search editor action received")),
+                5_000,
+            )
+            val fallbackReceived = device.wait(
+                Until.hasObject(By.textContains("Enter fallback received")),
+                1_000,
+            )
             assertTrue(
-                "Search editor action did not reach the target editor",
-                device.wait(
-                    Until.hasObject(By.text("Search editor action received.")),
-                    5_000,
-                ),
+                "Search action diagnostics: dispatched=$dispatched, noAction=$noAction, " +
+                    "targetReceived=$targetReceived, fallbackReceived=$fallbackReceived",
+                dispatched && targetReceived && !fallbackReceived,
             )
         }
     }
