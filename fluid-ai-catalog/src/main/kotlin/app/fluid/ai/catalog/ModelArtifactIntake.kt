@@ -327,7 +327,13 @@ class ModelArtifactIntake(
 
         // Hash the model ID and immutable revision into a single path segment. Untrusted
         // repository/model identifiers never become filesystem path components.
-        val modelKey = sha256Hex((manifest.id + "@" + manifest.source.revision).toByteArray(StandardCharsets.UTF_8))
+        val modelKeyInput = listOf(
+            manifest.source.provider.name,
+            manifest.source.repository,
+            manifest.id,
+            manifest.source.revision,
+        ).joinToString("\n")
+        val modelKey = sha256Hex(modelKeyInput.toByteArray(StandardCharsets.UTF_8))
         val modelDirectory = File(root, modelKey).absoluteFile.normalize()
         requireInside(root, modelDirectory)
         if (Files.isSymbolicLink(modelDirectory.toPath())) {
