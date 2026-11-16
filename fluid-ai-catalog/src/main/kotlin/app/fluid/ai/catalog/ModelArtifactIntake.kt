@@ -126,6 +126,11 @@ class ModelArtifactIntake(
             Files.deleteIfExists(paths.partial.toPath())
             offset = 0
         }
+        if (offset == artifact.sizeBytes && paths.partial.isFile) {
+            // A process may have died after the final write but before atomic publication.
+            // Verify and publish locally instead of depending on the server's 416 behavior.
+            return completeStagedArtifact(paths, manifest, artifact, provenance)
+        }
         ensureAvailableSpace(paths.partial.parentFile, artifact.sizeBytes - offset)
 
         val url = HuggingFaceArtifactUrl.build(manifest, artifact)
