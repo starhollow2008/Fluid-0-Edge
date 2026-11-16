@@ -187,7 +187,12 @@ class ModelArtifactIntakeTest {
         val root = Files.createTempDirectory("fluid-artifact-staged-complete").toFile()
         val fixture = manifest()
         val modelKey = sha256(
-            (fixture.id + "@" + fixture.source.revision).toByteArray(Charsets.UTF_8),
+            listOf(
+                fixture.source.provider.name,
+                fixture.source.repository,
+                fixture.id,
+                fixture.source.revision,
+            ).joinToString("\n").toByteArray(Charsets.UTF_8),
         )
         val partial = File(File(File(root, modelKey), "weights"), ".model.gguf.part")
         assertTrue(partial.parentFile.mkdirs())
@@ -510,7 +515,12 @@ class ModelArtifactIntakeTest {
         val root = Files.createTempDirectory("fluid-artifact-symlink").toFile()
         val fixture = manifest()
         val modelKey = sha256(
-            (fixture.id + "@" + fixture.source.revision).toByteArray(Charsets.UTF_8),
+            listOf(
+                fixture.source.provider.name,
+                fixture.source.repository,
+                fixture.id,
+                fixture.source.revision,
+            ).joinToString("\n").toByteArray(Charsets.UTF_8),
         )
         val modelDirectory = File(root, modelKey)
         val redirectedDirectory = File(modelDirectory, "redirected")
