@@ -112,6 +112,10 @@ The workflow can also be started manually from **Actions → Android APK builds 
 A successful workflow run must contain the commit-labelled APK artifact; the upload step fails
 when no APK is found.
 
+## Development workflow
+
+Implementation work is tracked as milestone epics with smaller issue-sized deliverables. Every implementation issue gets its own `issue-<number>-<slug>` branch and one PR; required CI must pass before merge, and the merged PR closes its linked issue. See [Development workflow](docs/DEVELOPMENT-WORKFLOW.md), [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Development order
 
 1. Fluid Core contracts, permission enforcement, app registry, event delivery and service lifecycle.

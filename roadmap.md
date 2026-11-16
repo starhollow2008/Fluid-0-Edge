@@ -154,4 +154,4 @@ A system is not complete because its happy path works in an emulator. Each relea
 - [Issue #10 — Fluid Files MVP](https://github.com/starhollow2008/Fluid/issues/10).
 - [Issue #11 — Ecosystem hardening and release readiness](https://github.com/starhollow2008/Fluid/issues/11).
 
-Each milestone epic contains its implementation issue checklist and exit criteria.
+Each milestone epic contains its implementation issue checklist and exit criteria. Larger subsystem tasks are split again into leaf issues where needed (for example, AI backend/model management, telephony/SMS, archive safety and release hardening). See [docs/DEVELOPMENT-WORKFLOW.md](docs/DEVELOPMENT-WORKFLOW.md) for task sizing and the required issue → branch → PR → CI → merge → close process.
