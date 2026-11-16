@@ -30,11 +30,25 @@ class LauncherSearchTest {
 
     @Test
     fun exactNameRanksBeforePrefixAndSubstringMatches() {
+        val settingsHelper = LauncherApp(
+            id = "pkg.settings-helper/pkg.settings-helper.MainActivity",
+            packageName = "pkg.settings-helper",
+            className = "pkg.settings-helper.MainActivity",
+            label = "Settings Helper",
+            isSystemApp = false,
+        )
+        val mySettings = LauncherApp(
+            id = "pkg.my-settings/pkg.my-settings.MainActivity",
+            packageName = "pkg.my-settings",
+            className = "pkg.my-settings.MainActivity",
+            label = "My Settings",
+            isSystemApp = false,
+        )
         val result = LauncherSearch.rank(
-            listOf(files, settings, core),
+            listOf(files, mySettings, settingsHelper, settings, core),
             "settings",
         )
-        assertEquals(listOf(settings), result)
+        assertEquals(listOf(settings, settingsHelper, mySettings), result)
     }
 
     @Test
