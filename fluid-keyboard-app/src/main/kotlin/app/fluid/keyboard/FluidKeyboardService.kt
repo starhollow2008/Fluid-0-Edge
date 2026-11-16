@@ -285,13 +285,16 @@ class FluidKeyboardService : InputMethodService() {
 
 /** Pure editor metadata policy; no text or surrounding-content inspection is required. */
 internal object EditorPrivacyPolicy {
-    fun isSensitive(editorInfo: EditorInfo): Boolean {
-        if ((editorInfo.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0) {
+    fun isSensitive(editorInfo: EditorInfo): Boolean =
+        isSensitive(editorInfo.inputType, editorInfo.imeOptions)
+
+    fun isSensitive(inputType: Int, imeOptions: Int): Boolean {
+        if ((imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0) {
             return true
         }
 
-        val inputClass = editorInfo.inputType and InputType.TYPE_MASK_CLASS
-        val variation = editorInfo.inputType and InputType.TYPE_MASK_VARIATION
+        val inputClass = inputType and InputType.TYPE_MASK_CLASS
+        val variation = inputType and InputType.TYPE_MASK_VARIATION
         return when (inputClass) {
             InputType.TYPE_CLASS_TEXT -> variation in setOf(
                 InputType.TYPE_TEXT_VARIATION_PASSWORD,
