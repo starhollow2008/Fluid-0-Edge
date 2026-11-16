@@ -12,6 +12,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -55,6 +57,8 @@ internal class FakeInferenceBackend(
 
     private val loadedModels = ConcurrentHashMap<LoadedModelId, LoadedModel>()
     private val activeRequests = ConcurrentHashMap<InferenceRequestId, ActiveRequest>()
+    private val loadJobs = ConcurrentHashMap.newKeySet<Job>()
+    private val loadAdmissionMutex = Mutex()
     private val nextModelId = AtomicInteger()
     private val closed = AtomicBoolean(false)
     private val loadingCount = AtomicInteger()
@@ -157,9 +161,14 @@ internal class FakeInferenceBackend(
         manifest: ModelManifest,
         options: ModelLoadOptions,
     ): Flow<ModelLoadEvent> = flow {
-        ensureOpen()
-        loadingCount.incrementAndGet()
-        publishState()
+        val loadJob = currentCoroutineContext()[Job]
+            ?: throw BackendLoadException("Model load collection has no coroutine Job.")
+        loadAdmissionMutex.withLock {
+            ensureOpen()
+            loadJobs.add(loadJob)
+            loadingCount.incrementAndGet()
+            publishState()
+        }
         var committed = false
         var pendingModel: LoadedModel? = null
         try {
@@ -224,6 +233,7 @@ internal class FakeInferenceBackend(
             if (!committed) {
                 pendingModel?.let { loadedModels.remove(it.id, it) }
             }
+            loadJobs.remove(loadJob)
             loadingCount.decrementAndGet()
             publishState()
         }
@@ -320,20 +330,33 @@ internal class FakeInferenceBackend(
     }
 
     override suspend fun shutdown(): BackendShutdownResult {
-        if (!closed.compareAndSet(false, true)) {
-            return BackendShutdownResult(unloadedModels = 0, cancelledRequests = 0)
+        val loads = loadAdmissionMutex.withLock {
+            if (!closed.compareAndSet(false, true)) {
+                return BackendShutdownResult(
+                    unloadedModels = 0,
+                    cancelledRequests = 0,
+                    cancelledLoads = 0,
+                )
+            }
+            loadJobs.toList()
         }
         stateFlow.update { it.copy(phase = BackendPhase.SHUTTING_DOWN) }
 
         val requests = activeRequests.entries.toList()
+        loads.forEach { it.cancel(CancellationException("Backend shutdown.")) }
         requests.forEach { it.value.job.cancel(CancellationException("Backend shutdown.")) }
+        loads.forEach { it.cancelAndJoin() }
         requests.forEach { it.value.job.cancelAndJoin() }
         requests.forEach { activeRequests.remove(it.key, it.value) }
 
         val unloaded = loadedModels.size
         loadedModels.clear()
         stateFlow.value = BackendState(phase = BackendPhase.CLOSED)
-        return BackendShutdownResult(unloadedModels = unloaded, cancelledRequests = requests.size)
+        return BackendShutdownResult(
+            unloadedModels = unloaded,
+            cancelledRequests = requests.size,
+            cancelledLoads = loads.size,
+        )
     }
 
     private fun ensureOpen() {
