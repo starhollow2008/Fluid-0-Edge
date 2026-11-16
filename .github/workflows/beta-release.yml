@@ -118,9 +118,11 @@ jobs:
             exit 1
           }
 
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
-          echo "skip_publish=$skip_publish" >> "$GITHUB_OUTPUT"
+          {
+            echo "tag=$tag"
+            echo "version=${tag#v}"
+            echo "skip_publish=$skip_publish"
+          } >> "$GITHUB_OUTPUT"
           echo "Validated $tag from main-reachable commit $GITHUB_SHA (skip_publish=$skip_publish)."
 
   beta-release:
