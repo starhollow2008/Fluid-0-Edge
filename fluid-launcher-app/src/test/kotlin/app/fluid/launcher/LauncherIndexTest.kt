@@ -78,7 +78,6 @@ class FavoriteOrderTest {
     fun toggleAddsAndRemovesWithoutDuplicates() {
         val first = FavoriteOrder.toggle(emptyList(), "a/A")
         assertEquals(listOf("a/A"), first)
-        assertEquals(listOf("a/A"), FavoriteOrder.toggle(first, "a/A"))
         assertEquals(emptyList<String>(), FavoriteOrder.toggle(first, "a/A"))
     }
 
