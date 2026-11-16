@@ -254,6 +254,9 @@ interface FirstPartyRegistryConfig {
     /** Expected signing fingerprint for [packageName], or null when unknown. */
     fun expectedFingerprint(packageName: String): String?
 
-    /** Persists a third-party pin captured at user enablement. */
+    /**
+     * Persists the first third-party pin captured after explicit user enablement.
+     * Implementations must preserve an existing pin; silent replacement is not key rotation.
+     */
     fun recordThirdPartyPin(packageName: String, fingerprint: String)
 }
