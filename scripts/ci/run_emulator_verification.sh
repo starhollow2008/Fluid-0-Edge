@@ -12,7 +12,7 @@ mkdir -p "$ARTIFACT_DIR"
 instrumentation_status=0
 gallery_status=0
 
-adb wait-for-device
+timeout 45 adb wait-for-device
 
 if [[ ! -s "$CORE_APK" ]]; then
   echo "Missing Core debug APK: $CORE_APK" >&2
