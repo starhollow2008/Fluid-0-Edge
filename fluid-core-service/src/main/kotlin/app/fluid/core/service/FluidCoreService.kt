@@ -282,20 +282,44 @@ class FluidCoreService : Service() {
         }
     }
 
-    /** Binder caller → verified identity. */
+    /** Binder caller → unique, package-bound signing identity. */
     private class PackageCallerIdentityVerifier(private val context: Context) : CallerIdentityVerifier {
         override fun verifyCurrentCaller(): CallerIdentity? {
             val uid = android.os.Binder.getCallingUid()
-            val pid = android.os.Binder.getCallingPid()
-            val self = uid == android.os.Process.myUid()
             val packages = context.packageManager.getPackagesForUid(uid) ?: return null
-            val packageName = packages.firstOrNull() ?: return null
-            return CallerIdentity(
+
+            // A UID that maps to multiple packages is ambiguous: never choose the first package.
+            val packageName = packages.singleOrNull() ?: return null
+            val fingerprint = signingCertificateSha256(packageName) ?: return null
+
+            return BinderCallerIdentityResolver.resolve(
                 uid = uid,
-                packageName = packageName,
-                signingCertificateSha256 = null, // Registry owns signature verification.
-                isSelf = self,
+                processUid = android.os.Process.myUid(),
+                ownPackage = context.packageName,
+                packagesForUid = packages,
+                signingCertificateSha256 = fingerprint,
             )
+        }
+
+        private fun signingCertificateSha256(packageName: String): String? = try {
+            val signatures = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+                context.packageManager.getPackageInfo(
+                    packageName,
+                    android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES,
+                ).signingInfo?.apkContentsSigners
+            } else {
+                @Suppress("DEPRECATION")
+                context.packageManager.getPackageInfo(
+                    packageName,
+                    android.content.pm.PackageManager.GET_SIGNATURES,
+                ).signatures
+            }
+            val signer = signatures?.singleOrNull() ?: return null
+            java.security.MessageDigest.getInstance("SHA-256")
+                .digest(signer.toByteArray())
+                .joinToString("") { "%02x".format(it) }
+        } catch (_: Exception) {
+            null
         }
     }
 
