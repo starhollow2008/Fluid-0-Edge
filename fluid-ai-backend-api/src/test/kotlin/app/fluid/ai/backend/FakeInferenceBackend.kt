@@ -31,6 +31,8 @@ import kotlinx.coroutines.yield
 internal class FakeInferenceBackend(
     private val clockMillis: () -> Long = { 1_700_000_000_000L },
     private val tokenDelayMillis: Long = 25L,
+    private val failLoad: Boolean = false,
+    private val beforeReady: suspend () -> Unit = {},
 ) : InferenceBackend {
     override val descriptor = BackendDescriptor(
         id = "fluid.test.fake",
@@ -159,6 +161,7 @@ internal class FakeInferenceBackend(
         loadingCount.incrementAndGet()
         publishState()
         var committed = false
+        var pendingModel: LoadedModel? = null
         try {
             emit(
                 ModelLoadEvent.Progress(
@@ -195,6 +198,9 @@ internal class FakeInferenceBackend(
                 ),
             )
 
+            if (failLoad) {
+                throw BackendLoadException("Injected deterministic load failure.")
+            }
             val weights = manifest.artifacts.first {
                 it.kind == ArtifactKind.WEIGHTS && it.format in capabilities.supportedArtifactFormats
             }
@@ -208,17 +214,18 @@ internal class FakeInferenceBackend(
                 executionTarget = ExecutionTarget.CPU,
                 loadedAtEpochMillis = clockMillis(),
             )
+            pendingModel = model
             loadedModels[model.id] = model
-            committed = true
-            loadingCount.decrementAndGet()
-            publishState()
+            beforeReady()
             emit(ModelLoadEvent.Progress(LoadProgress(LoadPhase.READY, 1f)))
             emit(ModelLoadEvent.Ready(model))
+            committed = true
         } finally {
             if (!committed) {
-                loadingCount.decrementAndGet()
-                publishState()
+                pendingModel?.let { loadedModels.remove(it.id, it) }
             }
+            loadingCount.decrementAndGet()
+            publishState()
         }
     }
 
@@ -308,6 +315,7 @@ internal class FakeInferenceBackend(
         ensureOpen()
         val active = activeRequests[requestId] ?: return CancellationResult(requestId, false)
         active.job.cancel(CancellationException("Cancelled by host."))
+        active.job.cancelAndJoin()
         return CancellationResult(requestId, true)
     }
 
