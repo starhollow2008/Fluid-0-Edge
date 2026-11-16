@@ -178,7 +178,7 @@ abstract class InferenceBackendContractTest {
                 backend.loadModel(
                     supportedManifest(),
                     ModelLoadOptions(contextTokens = 1024),
-                ).collect()
+                ).toList()
             }
             withTimeout(5_000) { beforeReady.await() }
             collector.cancelAndJoin()
