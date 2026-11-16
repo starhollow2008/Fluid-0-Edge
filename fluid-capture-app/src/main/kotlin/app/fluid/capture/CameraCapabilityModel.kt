@@ -56,5 +56,5 @@ internal object CameraCapabilityPolicy {
             )
 
     /** Stabilization can only be offered when the runtime reported at least one mode. */
-    fun supportsVideoStabilization(modes: Set<Int>): Boolean = modes.isNotEmpty()
+    fun supportsVideoStabilization(modes: Set<Int>): Boolean = modes.any { mode -> mode != 0 }
 }
