@@ -48,6 +48,14 @@ class KeyboardActivity : ComponentActivity() {
             },
         )
 
+        status = TextView(this).apply {
+            text = "The test fields are local. Fluid Keyboard does not save or log what you type."
+            textSize = 13f
+            setPadding(0, dp(8), 0, dp(8))
+            contentDescription = "Keyboard editor action status"
+        }
+        content.addView(status)
+
         content.addView(
             Button(this).apply {
                 text = "Open Android keyboard settings"
@@ -77,14 +85,6 @@ class KeyboardActivity : ComponentActivity() {
                 setPadding(0, dp(18), 0, dp(6))
             },
         )
-
-        status = TextView(this).apply {
-            text = "The test fields are local. Fluid Keyboard does not save or log what you type."
-            textSize = 13f
-            setPadding(0, dp(8), 0, dp(8))
-            contentDescription = "Keyboard editor action status"
-        }
-        content.addView(status)
 
         val textEditor = EditText(this).apply {
             hint = "Type here to try Fluid Keyboard"
