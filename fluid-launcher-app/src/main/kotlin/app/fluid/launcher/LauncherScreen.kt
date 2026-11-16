@@ -502,15 +502,25 @@ internal fun LauncherScreen(
             text = {
                 when {
                     shortcutsLoading -> Text("Loading shortcuts…")
-                    shortcutResult?.hostPermissionGranted == false -> Text(
-                        "Android has not granted Fluid Launcher shortcut-host access on this device. " +
-                            "The app can still be opened normally.",
+                    shortcutResult == null -> Text("Shortcut information is unavailable right now.")
+                    shortcutResult.status == LauncherShortcutStatus.SERVICE_UNAVAILABLE -> Text(
+                        "Android's launcher shortcut service is unavailable. The app can still be opened normally.",
                     )
-                    shortcutResult?.shortcuts.isNullOrEmpty() -> Text(
+                    shortcutResult.status == LauncherShortcutStatus.HOST_PERMISSION_REQUIRED -> Text(
+                        "Android grants shortcut access only to the current launcher or active voice interaction service. " +
+                            "Set Fluid as your Home app to view this app's shortcuts.",
+                    )
+                    shortcutResult.status == LauncherShortcutStatus.TEMPORARILY_UNAVAILABLE -> Text(
+                        "Shortcut access is temporarily unavailable. The user profile may be locked or changing Home apps. Try again when Android is ready.",
+                    )
+                    shortcutResult.status == LauncherShortcutStatus.QUERY_FAILED -> Text(
+                        "Android could not read this app's shortcuts. This may be temporary; open the menu again to retry.",
+                    )
+                    shortcutResult.shortcuts.isEmpty() -> Text(
                         "This app has not published any dynamic, manifest or pinned launcher shortcuts.",
                     )
                     else -> Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        shortcutResult!!.shortcuts.forEach { shortcut ->
+                        shortcutResult.shortcuts.forEach { shortcut ->
                             TextButton(
                                 onClick = { onLaunchShortcut(shortcut) },
                                 modifier = Modifier.fillMaxWidth(),
