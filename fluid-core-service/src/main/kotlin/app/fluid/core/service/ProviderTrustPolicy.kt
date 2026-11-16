@@ -73,4 +73,15 @@ internal object ThirdPartyProviderPinPolicy {
             ?.lowercase()
             ?.takeIf(fingerprintPattern::matches)
     }
+
+    /**
+     * Captures a pin only on first explicit enablement. Re-enabling a provider must not silently
+     * rotate trust to whatever certificate happens to be installed now.
+     */
+    fun pinOnInitialEnablement(existingPin: String?, observedFingerprint: String): String? {
+        if (existingPin != null) {
+            return existingPin.lowercase().takeIf(fingerprintPattern::matches)
+        }
+        return observedFingerprint.lowercase().takeIf(fingerprintPattern::matches)
+    }
 }
