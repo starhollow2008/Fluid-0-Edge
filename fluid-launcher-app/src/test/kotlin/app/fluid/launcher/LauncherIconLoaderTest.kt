@@ -105,6 +105,7 @@ class LauncherIconLoaderTest {
         val sourceStarted = CountDownLatch(1)
         val allowSourceToFinish = CountDownLatch(1)
         val callbackCount = AtomicInteger()
+        val callbackReceived = CountDownLatch(1)
         val loader = LauncherIconLoader(
             sourceLoader = {
                 sourceStarted.countDown()
@@ -127,7 +128,7 @@ class LauncherIconLoaderTest {
 
             assertFalse(
                 "Cancelled row must not receive a late icon callback",
-                CountDownLatch(1).await(150, TimeUnit.MILLISECONDS),
+                callbackReceived.await(150, TimeUnit.MILLISECONDS),
             )
             assertEquals(0, callbackCount.get())
         } finally {
