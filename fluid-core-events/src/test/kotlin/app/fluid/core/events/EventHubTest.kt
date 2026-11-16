@@ -129,7 +129,7 @@ class EventHubTest {
             EventFilter(
                 types = setOf("app.installed"),
                 requiredScopes = (1..(EventFilter.MAX_SCOPES + 1))
-                    .map { FluidScope("scope.item_$it") }
+                    .map { FluidScope("scope.${"a".repeat(it)}") }
                     .toSet(),
             )
             throw AssertionError("expected scope filter bound")
