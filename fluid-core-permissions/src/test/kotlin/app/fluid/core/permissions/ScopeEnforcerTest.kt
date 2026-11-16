@@ -121,6 +121,35 @@ class ScopeEnforcerTest {
     }
 
     @Test
+    fun `revoked persistent scope grant is denied on the next invocation`() {
+        val key = "app.fluid.sample.client:sample.echo"
+        val policies = mutableMapOf(
+            key to PermissionPolicyState(PermissionPolicy.ALLOW_PERSISTENT),
+        )
+        val store = object : PermissionStore {
+            override fun policyFor(packageName: String, scope: FluidScope): PermissionPolicyState =
+                policies["$packageName:${scope.value}"]
+                    ?: PermissionPolicyState(PermissionPolicy.DENIED)
+
+            override fun androidPermissionFor(scope: FluidScope): String? = null
+            override fun audit(decision: AuditRecord) = Unit
+        }
+        val enforcer = enforcer(caller(), store)
+
+        assertEquals(
+            ScopeDecision.Allowed,
+            enforcer.check(echoDescriptor, foregroundNow = true),
+        )
+
+        // Simulate user revocation in Core's grant store between independent Binder calls.
+        policies[key] = PermissionPolicyState(PermissionPolicy.DENIED)
+        val revoked = enforcer.check(echoDescriptor, foregroundNow = true)
+
+        val error = (revoked as ScopeDecision.Denied).error
+        assertEquals("scope.denied", error.code)
+    }
+
+    @Test
     fun `allow_while_in_use fails in background`() {
         val store = TestStore(
             policies = mapOf("app.fluid.sample.client:sample.echo" to PermissionPolicyState(PermissionPolicy.ALLOW_WHILE_IN_USE)),
