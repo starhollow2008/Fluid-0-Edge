@@ -14,6 +14,7 @@ import app.fluid.core.FluidError
 import app.fluid.core.FluidScope
 import app.fluid.core.ProviderHealth
 import app.fluid.core.ProviderIdentity
+import app.fluid.core.PayloadLimits
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
