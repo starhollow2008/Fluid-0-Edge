@@ -58,6 +58,38 @@ class LauncherAppIndexInstrumentedTest {
     }
 
     @Test
+    fun appNamesAndSearchControlsRemainAccessibleAtLargerSystemFontScale() {
+        val oldFontScale = device.executeShellCommand("settings get system font_scale")
+            .trim().takeIf { it.isNotBlank() && it != "null" } ?: "1.0"
+        try {
+            device.executeShellCommand("settings put system font_scale 1.5")
+            ActivityScenario.launch(LauncherActivity::class.java).use {
+                val search = device.wait(
+                    Until.findObject(By.clazz("android.widget.EditText")),
+                    10_000,
+                )
+                assertTrue("Search field was not available at larger font scale", search != null)
+                search.setText("Fluid Core")
+
+                val appLabel = device.wait(Until.findObject(By.text("Fluid Core")), 8_000)
+                assertTrue("App name was clipped or unavailable at larger font scale", appLabel != null)
+                val favoriteAction = device.wait(
+                    Until.findObject(By.desc("Add Fluid Core to favorites")),
+                    5_000,
+                ) ?: device.wait(
+                    Until.findObject(By.desc("Remove Fluid Core from favorites")),
+                    5_000,
+                )
+                assertTrue("Favorite control was not accessible at larger font scale", favoriteAction != null)
+                val bounds = favoriteAction.visibleBounds
+                assertTrue("Favorite control extends beyond the screen", bounds.left >= 0 && bounds.right <= device.displayWidth)
+            }
+        } finally {
+            device.executeShellCommand("settings put system font_scale $oldFontScale")
+        }
+    }
+
+    @Test
     fun localSearchOffersHomeSettingsActionWithoutNetworkOrCoreCalls() {
         ActivityScenario.launch(LauncherActivity::class.java).use {
             val search = device.wait(
