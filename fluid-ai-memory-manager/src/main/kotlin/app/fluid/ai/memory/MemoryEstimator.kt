@@ -1,6 +1,7 @@
 package app.fluid.ai.memory
 
 import app.fluid.ai.catalog.ModelManifest
+import app.fluid.ai.catalog.ModelManifestValidator
 import app.fluid.ai.catalog.ModelModality
 import app.fluid.ai.catalog.ModelTask
 import java.util.concurrent.atomic.AtomicBoolean
@@ -145,6 +146,7 @@ class ModelMemoryEstimator {
         request: MemoryEstimateRequest,
         device: DeviceMemorySnapshot,
     ): MemoryEstimateResult {
+        ModelManifestValidator.requireValid(manifest)
         require(request.contextTokens <= manifest.context.maxContextTokens) {
             "Requested context exceeds the model manifest limit."
         }
@@ -209,8 +211,10 @@ class ModelMemoryEstimator {
                 addExact(
                     manifest.memory.weightsBytes,
                     kvCache,
-                    baselineBackendBuffers,
-                    manifest.memory.requiredHeadroomBytes,
+                    request.runtime.activationBytes!!,
+                    backendBuffers,
+                    multimodalBytes,
+                    headroom,
                 )).coerceAtLeast(0L)
             val adjustedHeadroom = Math.addExact(headroom, unallocatedCatalogReserve)
             val adjusted = MemoryBreakdown(
