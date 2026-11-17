@@ -145,10 +145,13 @@ class LauncherSpacesInstrumentedTest {
             val search = searchField()
             assertTrue("Search field was not available", search != null)
             search.setText("Fluid Core")
-            val appLabel = device.wait(Until.findObject(By.text("Fluid Core")), 8_000)
-            assertTrue("Fluid Core search result was not shown", appLabel != null)
+            val appActions = device.wait(
+                Until.findObject(By.desc("App actions for Fluid Core")),
+                8_000,
+            )
+            assertTrue("Fluid Core app action surface was not shown", appActions != null)
 
-            appLabel.longClick()
+            appActions.longClick()
             assertTrue(
                 "Long press did not expose the app action menu",
                 device.wait(Until.hasObject(By.text("Hide app")), 5_000),
