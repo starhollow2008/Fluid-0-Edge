@@ -100,6 +100,37 @@ def wait_for_text(
     raise SmokeFailure(f"Timed out waiting for {package} to show {text!r}. UI: {detail}")
 
 
+def wait_for_any_text(
+    package: str,
+    texts: list[str],
+    hierarchy_path: Path,
+    timeout_seconds: int = 20,
+) -> tuple[ET.Element, list[str]]:
+    """Wait for one of several expected device-dependent UI states."""
+    deadline = time.monotonic() + timeout_seconds
+    last_values: list[str] = []
+    last_error: str | None = None
+    while time.monotonic() < deadline:
+        try:
+            root, values = collect_ui(package, hierarchy_path)
+            last_values = values
+            if any(
+                expected.casefold() in value.casefold()
+                for expected in texts
+                for value in values
+            ):
+                return root, values
+        except Exception as exc:
+            last_error = str(exc)
+        time.sleep(1)
+    detail = " | ".join(last_values[-30:])
+    if last_error:
+        detail += f" | last hierarchy error: {last_error}"
+    raise SmokeFailure(
+        f"Timed out waiting for {package} to show any of {texts!r}. UI: {detail}"
+    )
+
+
 def launch(package: str, label: str) -> None:
     adb(
         "shell", "monkey", "-p", package,
@@ -250,6 +281,8 @@ def main() -> int:
             if b"Success" not in install.stdout:
                 raise SmokeFailure(install.stdout.decode("utf-8", errors="replace"))
             installed.add(app["package"])
+            for permission in app.get("grant_permissions", []):
+                adb("shell", "pm", "grant", app["package"], permission, timeout=15)
         except Exception as exc:
             failures.append(f'Install {app["package"]}: {exc}')
 
@@ -286,6 +319,13 @@ def main() -> int:
                     app["wait_for_text"],
                     hierarchy,
                     timeout_seconds=app.get("wait_timeout_seconds", 30),
+                )
+            if app.get("wait_for_any_text"):
+                root, values = wait_for_any_text(
+                    package,
+                    app["wait_for_any_text"],
+                    hierarchy,
+                    timeout_seconds=app.get("wait_timeout_seconds", 20),
                 )
             capture_png(screenshot)
             results.append({

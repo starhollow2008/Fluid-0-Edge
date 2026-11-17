@@ -29,6 +29,14 @@ Requirements:
 - orientation and metadata handling;
 - graceful behavior when a camera is unavailable or busy.
 
+### 3.1 Initial CameraX preview slice
+
+The first Capture application package is `app.fluid.capture`. It uses CameraX 1.6.2 for a lifecycle-bound `Preview` use case and Camera2 metadata for runtime camera characteristics. It discovers camera IDs and lens facing, JPEG output sizes, flash availability, video-stabilization modes and focal lengths; options are shown only when the device reports them. Rear-facing is the default when present, otherwise the first reported camera is used.
+
+Camera permission is requested only from the Capture screen. A denied or revoked permission leaves a visible fallback with an explicit grant action. CameraX `CameraState` reports opening, open, pending, closing and camera errors; the UI does not label preview as ready until CameraX reports an open camera. The use case is bound to the Activity lifecycle and explicitly unbound when the preview surface is removed, so it stops in the background and reacquires on resume. Missing, busy, interrupted or unsupported cameras produce a safe unavailable/error state.
+
+This slice implements the preview and capability-discovery boundary only. It does not yet implement photo/video saving, manual controls, recording, scanner analysis, gallery, or editor flows. Emulator verification covers screen and permission fallback; camera image quality, hardware capability reporting and long-run thermal behavior still require physical-device validation.
+
 ## 4. Scanner
 
 Supported deterministic formats should include common QR and barcode symbologies. Decode locally from camera frames. Recognized payloads are shown before opening or executing their contents.
