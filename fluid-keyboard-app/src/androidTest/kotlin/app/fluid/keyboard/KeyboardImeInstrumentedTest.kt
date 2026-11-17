@@ -82,7 +82,9 @@ class KeyboardImeInstrumentedTest {
 
             val search = device.wait(Until.findObject(By.desc("Editor action Search")), 5_000)
             assertTrue("Editor action key did not use the Search label", search != null)
-            search.click()
+            val actionBounds = search.visibleBounds
+            assertTrue("Search action key had no visible tap target: $actionBounds", !actionBounds.isEmpty)
+            device.click(actionBounds.centerX(), actionBounds.centerY())
             val clickReceived = device.wait(
                 Until.hasObject(By.textContains("Fluid Keyboard · action key pressed")),
                 2_000,
