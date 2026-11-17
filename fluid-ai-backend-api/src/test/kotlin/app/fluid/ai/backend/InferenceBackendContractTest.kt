@@ -194,6 +194,43 @@ abstract class InferenceBackendContractTest {
     }
 
     @Test
+    fun loadRejectsAContextThatCannotFitTheAdvertisedMemoryBudget() = runBlocking {
+        withBackend { backend ->
+            val error = try {
+                backend.loadModel(
+                    supportedManifest(),
+                    ModelLoadOptions(
+                        contextTokens = 4096,
+                        memoryBudgetBytes = 50_000L,
+                    ),
+                ).toList()
+                null
+            } catch (failure: BackendException) {
+                failure
+            }
+            assertTrue(error is MemoryBudgetExceededException)
+            assertTrue(backend.state.value.loadedModels.isEmpty())
+            assertEquals(BackendPhase.IDLE, backend.state.value.phase)
+        }
+    }
+
+    @Test
+    fun streamRejectsUnsupportedTaskWithTypedError() = runBlocking {
+        withBackend { backend ->
+            val model = loadSupportedModel(backend)
+            val unsupported = request(model).copy(task = ModelTask.VISION)
+            val error = try {
+                backend.stream(unsupported).toList()
+                null
+            } catch (failure: BackendException) {
+                failure
+            }
+            assertTrue(error is UnsupportedTaskException)
+            assertTrue(backend.state.value.activeRequestIds.isEmpty())
+        }
+    }
+
+    @Test
     fun streamOrdersStartDeltasTelemetryAndOneTerminalCompletion() = runBlocking {
         withBackend { backend ->
             val model = loadSupportedModel(backend)
