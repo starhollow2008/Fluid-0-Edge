@@ -57,7 +57,7 @@ jobs:
         run: >-
           ./gradlew --no-daemon --stacktrace
           testDebugUnitTest testReleaseUnitTest
-          :fluid-ai-catalog:test :fluid-ai-backend-api:test
+          :fluid-ai-catalog:test :fluid-ai-backend-api:test :fluid-ai-memory-manager:test
 
       - name: Enable KVM for Android Emulator
         run: |
