@@ -73,7 +73,47 @@ class MemoryManagedBackend(
     override suspend fun estimateMemory(
         manifest: ModelManifest,
         request: BackendMemoryEstimateRequest,
-    ): BackendMemoryEstimate = delegate.estimateMemory(manifest, request)
+    ): BackendMemoryEstimate {
+        val options = ModelLoadOptions(
+            contextTokens = request.contextTokens,
+            memoryBudgetBytes = request.availableBudgetBytes,
+        )
+        val snapshot = snapshotFor(request.availableBudgetBytes)
+        val result = estimator.estimate(
+            manifest = manifest,
+            request = MemoryEstimateRequest(
+                contextTokens = request.contextTokens,
+                runtime = runtimeRequirements(manifest, options),
+            ),
+            device = snapshot,
+        )
+        val estimate = when (result) {
+            is MemoryEstimateResult.Complete -> result.estimate
+            is MemoryEstimateResult.Incomplete -> throw IncompleteMemoryEstimateException(
+                modelId = manifest.id,
+                missingComponents = result.missingComponents,
+            )
+        }
+        val runtimeBytes = Math.addExact(
+            Math.addExact(
+                Math.addExact(
+                    estimate.breakdown.activationBytes,
+                    estimate.breakdown.backendBufferBytes,
+                ),
+                estimate.breakdown.multimodalInputBytes,
+            ),
+            estimate.breakdown.appWorkingSetBytes,
+        )
+        return BackendMemoryEstimate(
+            weightsBytes = estimate.breakdown.weightsBytes,
+            kvCacheBytes = estimate.breakdown.kvCacheBytes,
+            runtimeBuffersBytes = runtimeBytes,
+            safetyHeadroomBytes = estimate.breakdown.safetyHeadroomBytes,
+            estimatedPeakBytes = estimate.breakdown.totalDeviceWorkingSetBytes,
+            availableBudgetBytes = estimate.availableBudgetBytes,
+            fitsAvailableBudget = estimate.fitsCurrentBudget,
+        )
+    }
 
     override fun loadModel(
         manifest: ModelManifest,
