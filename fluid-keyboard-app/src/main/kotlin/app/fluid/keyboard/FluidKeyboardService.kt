@@ -286,7 +286,7 @@ class FluidKeyboardService : InputMethodService() {
         // InputMethodService provides the platform's default dispatch path when the
         // editor's InputConnection declines the direct action.
         val performed = directPerformed ||
-            (action != EditorInfo.IME_ACTION_UNSPECIFIED && sendDefaultEditorAction(true))
+            (action != EditorInfo.IME_ACTION_UNSPECIFIED && sendDefaultEditorAction(false))
         Log.d(TAG, "editor action direct=$directPerformed final=$performed")
         privacyStatus?.text = if (performed) {
             "Fluid Keyboard · dispatched ${actionLabel()}"
