@@ -270,8 +270,13 @@ class FluidKeyboardService : InputMethodService() {
         // Dispatch the action advertised by the focused EditorInfo directly through the
         // current InputConnection. This targets the editor that owns the connection and
         // avoids relying on InputMethodService's default-action fallback heuristics.
-        val performed = action != EditorInfo.IME_ACTION_UNSPECIFIED &&
-            connection.performEditorAction(action)
+        val performed = action != EditorInfo.IME_ACTION_UNSPECIFIED && (
+            connection.performEditorAction(action) ||
+                // InputMethodService provides the platform's default dispatch path. Some
+                // editors wrap InputConnection and return false from the direct call even
+                // when their advertised action is supported.
+                sendDefaultEditorAction(true)
+            )
         privacyStatus?.text = if (performed) {
             "Fluid Keyboard · dispatched ${actionLabel()}"
         } else {
