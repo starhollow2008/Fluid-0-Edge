@@ -12,6 +12,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.cancelAndJoin
@@ -59,6 +61,8 @@ internal class FakeInferenceBackend(
     private val activeRequests = ConcurrentHashMap<InferenceRequestId, ActiveRequest>()
     private val loadJobs = ConcurrentHashMap.newKeySet<Job>()
     private val loadAdmissionMutex = Mutex()
+    private val modelLifecycleMutex = Mutex()
+    private val unloadingModels = ConcurrentHashMap.newKeySet<LoadedModelId>()
     private val nextModelId = AtomicInteger()
     private val closed = AtomicBoolean(false)
     private val loadingCount = AtomicInteger()
@@ -240,48 +244,71 @@ internal class FakeInferenceBackend(
     }
 
     override suspend fun unloadModel(model: LoadedModel, mode: UnloadMode): UnloadResult {
-        ensureOpen()
-        val registered = loadedModels[model.id]
-        if (registered != model) throw ModelNotLoadedException(model.id)
+        val active = modelLifecycleMutex.withLock {
+            ensureOpen()
+            if (loadedModels[model.id] != model) throw ModelNotLoadedException(model.id)
 
-        val active = activeRequests.entries.filter { it.value.modelId == model.id }
-        if (active.isNotEmpty() && mode == UnloadMode.REJECT_IF_BUSY) {
-            throw BackendBusyException(model.id, active.map { it.key }.toSet())
+            val requests = activeRequests.entries.filter { it.value.modelId == model.id }
+            if (requests.isNotEmpty() && mode == UnloadMode.REJECT_IF_BUSY) {
+                throw BackendBusyException(model.id, requests.map { it.key }.toSet())
+            }
+            unloadingModels.add(model.id)
+            requests
         }
 
-        active.forEach { it.value.job.cancel(CancellationException("Model unload requested.")) }
-        active.forEach { it.value.job.cancelAndJoin() }
-        active.forEach { activeRequests.remove(it.key, it.value) }
-
-        val removed = loadedModels.remove(model.id, model)
-        publishState()
-        return UnloadResult(
-            modelId = model.id,
-            activeRequestsCancelled = active.size,
-            resourcesReleased = removed,
-        )
+        var released = false
+        try {
+            active.forEach { it.value.job.cancel(CancellationException("Model unload requested.")) }
+            active.forEach { it.value.job.cancelAndJoin() }
+            return modelLifecycleMutex.withLock {
+                active.forEach { activeRequests.remove(it.key, it.value) }
+                val removed = loadedModels.remove(model.id, model)
+                unloadingModels.remove(model.id)
+                publishState()
+                released = removed
+                UnloadResult(
+                    modelId = model.id,
+                    activeRequestsCancelled = active.size,
+                    resourcesReleased = removed,
+                )
+            }
+        } finally {
+            if (!released) {
+                withContext(NonCancellable) {
+                    modelLifecycleMutex.withLock {
+                        unloadingModels.remove(model.id)
+                        publishState()
+                    }
+                }
+            }
+        }
     }
 
     override fun stream(request: InferenceRequest): Flow<InferenceEvent> = flow {
-        ensureOpen()
-        val registered = loadedModels[request.model.id]
-        if (registered != request.model) throw ModelNotLoadedException(request.model.id)
-        if (request.task !in capabilities.supportedTasks ||
-            request.task !in request.model.supportedTasks
-        ) {
-            throw UnsupportedTaskException(request.task)
-        }
-        if (activeRequests.size >= capabilities.maxConcurrentRequests) {
-            throw BackendBusyException(request.model.id, activeRequests.keys.toSet())
-        }
-
         val job = currentCoroutineContext()[Job]
             ?: throw BackendInferenceException("Inference collection has no coroutine Job.")
-        val active = ActiveRequest(modelId = request.model.id, job = job)
-        if (activeRequests.putIfAbsent(request.id, active) != null) {
-            throw BackendInferenceException("Inference request ID is already active.")
+        val active = modelLifecycleMutex.withLock {
+            ensureOpen()
+            val registered = loadedModels[request.model.id]
+            if (registered != request.model || request.model.id in unloadingModels) {
+                throw ModelNotLoadedException(request.model.id)
+            }
+            if (request.task !in capabilities.supportedTasks ||
+                request.task !in request.model.supportedTasks
+            ) {
+                throw UnsupportedTaskException(request.task)
+            }
+            if (activeRequests.size >= capabilities.maxConcurrentRequests) {
+                throw BackendBusyException(request.model.id, activeRequests.keys.toSet())
+            }
+
+            val requestEntry = ActiveRequest(modelId = request.model.id, job = job)
+            if (activeRequests.putIfAbsent(request.id, requestEntry) != null) {
+                throw BackendInferenceException("Inference request ID is already active.")
+            }
+            publishState()
+            requestEntry
         }
-        publishState()
         try {
             emit(InferenceEvent.Started(request.id))
             emit(InferenceEvent.Progress(request.id, InferenceProgressPhase.PREFILL, 0f))
@@ -316,14 +343,18 @@ internal class FakeInferenceBackend(
                 ),
             )
         } finally {
-            activeRequests.remove(request.id, active)
-            publishState()
+            modelLifecycleMutex.withLock {
+                activeRequests.remove(request.id, active)
+                publishState()
+            }
         }
     }
 
     override suspend fun cancel(requestId: InferenceRequestId): CancellationResult {
-        ensureOpen()
-        val active = activeRequests[requestId] ?: return CancellationResult(requestId, false)
+        val active = modelLifecycleMutex.withLock {
+            ensureOpen()
+            activeRequests[requestId]
+        } ?: return CancellationResult(requestId, false)
         active.job.cancel(CancellationException("Cancelled by host."))
         active.job.cancelAndJoin()
         return CancellationResult(requestId, true)
@@ -342,16 +373,20 @@ internal class FakeInferenceBackend(
         }
         stateFlow.update { it.copy(phase = BackendPhase.SHUTTING_DOWN) }
 
-        val requests = activeRequests.entries.toList()
+        val requests = modelLifecycleMutex.withLock { activeRequests.entries.toList() }
         loads.forEach { it.cancel(CancellationException("Backend shutdown.")) }
         requests.forEach { it.value.job.cancel(CancellationException("Backend shutdown.")) }
         loads.forEach { it.cancelAndJoin() }
         requests.forEach { it.value.job.cancelAndJoin() }
-        requests.forEach { activeRequests.remove(it.key, it.value) }
 
-        val unloaded = loadedModels.size
-        loadedModels.clear()
-        stateFlow.value = BackendState(phase = BackendPhase.CLOSED)
+        val unloaded = modelLifecycleMutex.withLock {
+            requests.forEach { activeRequests.remove(it.key, it.value) }
+            val count = loadedModels.size
+            loadedModels.clear()
+            unloadingModels.clear()
+            stateFlow.value = BackendState(phase = BackendPhase.CLOSED)
+            count
+        }
         return BackendShutdownResult(
             unloadedModels = unloaded,
             cancelledRequests = requests.size,
