@@ -54,6 +54,9 @@ class InvalidModelManifestException(
  */
 object ModelManifestCodec {
     private val json = Json {
+        // Schema version is protocol metadata and must be present even when it equals the
+        // current default; decode() intentionally rejects unversioned manifests.
+        encodeDefaults = true
         ignoreUnknownKeys = false
         isLenient = false
         coerceInputValues = false

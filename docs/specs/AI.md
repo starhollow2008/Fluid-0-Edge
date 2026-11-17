@@ -35,6 +35,18 @@ Catalog parsing is strict: malformed JSON, unknown fields/enums and unsupported 
 
 Schema v1 is migrated to v2 by preserving the legacy revision, license, task/modality declarations, artifact digest/size/format, backend, context and memory estimates. The migration marks source provenance as `LEGACY_CATALOG` because v1 did not record a provider or model-card URL; it does not invent missing provenance. Unknown future schema versions are rejected until an explicit migration is implemented.
 
+## 2.2 Explicit model intake and provenance verification
+
+Remote intake is limited to an exact, immutable Hugging Face repository revision. Before any remote bytes are fetched or an existing file is reported as verified, the intake verifies the upstream repository ID, resolved revision SHA, declared license, supported task tags, artifact name and provider-reported byte size against the manifest. Missing or mismatched provenance is a hard failure; a display name or mutable branch is not provenance.
+
+The initial HTTPS adapter uses bounded metadata responses, explicit timeouts, a small redirect limit and HTTPS-only redirects. It does not accept credentials. Private or gated model repositories therefore remain unavailable until a separate secure credential flow is designed; no token is embedded in URLs or logs.
+
+Artifact files are written to app-private storage in a hidden `.part` file. Downloads use bounded streaming buffers, byte-range resume, cancellation checks, progress callbacks and available-space checks with a reserve. A completed transfer must match both the manifest's exact byte count and SHA-256 digest. Only a verified file is atomically renamed to its final path and returned as `VerifiedModelArtifact`; partial files are never ready entries. If the filesystem cannot provide atomic publication, intake fails rather than weakening this invariant.
+
+Local import is a separate explicit path. The caller supplies the stream from a user-selected document; the intake does not scan shared storage. The manifest must identify `LOCAL_IMPORT`, and the imported stream must match the declared size and digest. Source, revision and license remain attached to the returned artifact record. Local streams are not resumable; cancelled imports remain unverified and are restarted on the next explicit attempt.
+
+Model metadata and artifact bytes remain data only. The intake never loads native code or invokes an inference backend. Storage roots must be app-private and supplied by the owning application; download/import does not grant model execution or capability permissions.
+
 ## 3. Model strategy
 
 LFM3 is the preferred initial general-model family to evaluate, not a hard dependency. Specialist candidates named for evaluation include EmbeddingGemma 2, Audio8 TTS, Cactus Compute micro-models, ORC/ORC-family components, MiniCPM vision models, compact ASR and OCR models, and other models that meet device, license and task-quality requirements.
@@ -66,6 +78,38 @@ Backend interface responsibilities:
 - release resources deterministically.
 
 No application should link directly to llama.cpp APIs. Keep JNI/native handles inside the adapter module.
+
+### 4.1 Backend-neutral Kotlin contract
+
+The stable application-facing contract is implemented in the standalone Kotlin/JVM module `:fluid-ai-backend-api`. It depends on the data-only `:fluid-ai-catalog` contract and Kotlin coroutines; it does not depend on Android framework classes, JNI, llama.cpp headers or native handles.
+
+`InferenceBackend` exposes:
+
+- adapter descriptor, capabilities and an observable, content-free lifecycle state;
+- model inspection for catalog backend, artifact format, task and required device-feature compatibility;
+- context-specific peak-memory estimates with an explicit available-budget fit result;
+- cancellable model-load progress ending in one typed `Ready` event;
+- explicit loaded-model execution target (`CPU`, `VULKAN`, `NNAPI`, `GPU`, `NPU` or `OTHER`) so CPU fallback is never reported as accelerator execution;
+- ordered inference stream events for start, text deltas, progress, telemetry and terminal completion;
+- idempotent cancellation, explicit unload behavior when a model is busy, and whole-backend shutdown.
+
+Model compatibility is checked against the validated manifest, but the interface does not assume that every catalog entry uses GGUF or llama.cpp. Each adapter declares its supported catalog backends, artifact formats, tasks and device features. Unsupported models/tasks, context limits, memory admission, backend closure, busy-model conditions, load failures and inference failures use typed exceptions. Adapter-specific typed exceptions may extend the common `BackendException`.
+
+### 4.2 Threading, ownership and cancellation guarantees
+
+The interface is suspending or Flow-based; it performs no Android UI work and makes no assumption about the caller's dispatcher.
+
+- `inspectModel`, `estimateMemory`, `unloadModel`, `cancel` and `shutdown` are suspending operations. A caller must not block the main thread waiting for them.
+- `loadModel` and `stream` return cold flows. No model allocation or inference starts before collection. Adapters dispatch blocking disk, native initialization and JNI work onto an adapter-owned worker/dispatcher, never a UI or Binder thread.
+- A flow collector owns its request subscription. Cancelling collection stops that request and releases request-scoped buffers/native handles. Shared model weights and context remain owned by the adapter until explicit unload or shutdown.
+- External `cancel(requestId)` is idempotent and returns only after the adapter has observed request termination and completed request-scoped cleanup. Unknown/already-completed IDs return `cancelled = false`.
+- Unload defaults to `REJECT_IF_BUSY`. Cancelling other consumers is only allowed with explicit `CANCEL_ACTIVE_REQUESTS`; that operation waits for all affected requests to terminate before the model is released.
+- Shutdown is idempotent, rejects new work, cancels active load operations and inference requests, awaits their cleanup, releases all loaded resources and publishes `CLOSED`. Its result reports cancelled loads separately from cancelled inference requests.
+- Load progress is monotonic within one load. Successful load emits exactly one `Ready`; a failed or cancelled load emits no `Ready` and must roll back any partially initialized native resources.
+- A successful stream starts with `Started`, has monotonically sequenced text deltas, may report progress/telemetry, and ends with one `Completed`. Cancellation is not reported as successful completion.
+- State and telemetry contain IDs, counters and measurements only. They must not retain prompt/output text, user content, model secrets or access credentials.
+
+The contract test suite under `fluid-ai-backend-api/src/test` is designed to be reused by each adapter. The deterministic fake validates state/ordering, unsupported-model/task behavior, memory admission, typed load failure, load rollback, cancellation, explicit busy unload, shutdown and CPU-target reporting. It is not a native runtime or device-performance benchmark.
 
 ## 5. Task routing
 

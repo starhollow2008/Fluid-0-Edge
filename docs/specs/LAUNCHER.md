@@ -88,6 +88,16 @@ Implement the home activity and required launcher intent filters/role flow. Resp
 
 The first launcher implementation is a separate `app.fluid.launcher` package. Its activity exposes both the Android HOME entry point and a normal app-launcher entry point. On Android 10/API 29 and newer it requests the HOME role through `RoleManager`; on earlier supported releases it opens the system Home settings screen. Declining the role request leaves the activity launchable as a normal app. The initial frame does not initialize Core, AI, networking or icon rendering. This is the platform shell only; the app index, favorites, search and icon pipeline remain separate implementation slices.
 
+## 9.2 Installed-app index, favorites and deterministic search
+
+The initial app-index implementation queries `ACTION_MAIN` + `CATEGORY_LAUNCHER` through PackageManager. The manifest declares the matching narrow package-visibility query; do not request `QUERY_ALL_PACKAGES`. Fluid Launcher excludes its own package, resolves the launchable component for each package, de-duplicates packages, and sorts labels deterministically. Inventory reads and label resolution execute on an IO dispatcher and refresh when the Activity resumes so install/uninstall changes are reflected without restarting the launcher.
+
+Favorites are an ordered list of flattened package/activity component IDs in the Launcher's private SharedPreferences. The app exposes explicit add/remove and move-up/move-down actions, reconciles stale entries against the current installed inventory, and keeps the order across Activity/process recreation. This data remains local to the Launcher package.
+
+Search is deterministic and offline: exact app-name matches rank before prefixes, word-prefix matches, substring matches and package-name matches. A small local action provider also exposes Android Home settings for relevant Home/launcher/settings queries. Alphabetical sections and a letter index allow direct navigation; the list, search and controls use system text scaling and scroll rather than fixed-height content.
+
+The initial slice does not yet query dynamic/manifest app shortcuts or Fluid Core capability metadata. Those providers are added only when their Android/platform source is available and remain optional; missing Core must not affect installed-app lookup. Spaces, hidden-app policy and contextual/semantic search are separate implementation slices.
+
 ## 10. Privacy
 
 App inventory and source icons are processed locally. Contextual suggestions are opt-in and should avoid uploading installed-app inventory. Search providers must declare the data scopes they need. Hidden apps must not leak through suggestions when hidden-app policy says to exclude them.

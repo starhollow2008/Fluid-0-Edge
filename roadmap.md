@@ -60,13 +60,15 @@ A deliberate design decision: Fluid will **not** create or distribute icon packs
 - [ ] Async rendering, cache invalidation and original-icon fallback.
 - [ ] Accessibility, reduced-motion and real-device interaction tests.
 
+The deterministic rendering module is implemented in PR #119, and issue #16 now integrates it into lazily composed launcher rows. Package/source revision keys, original-first delivery, visible/favorite request priority and row-disposal cancellation are covered by automated tests. Physical-device launch/frame-time, scroll-jank, cache-hit and peak-memory measurements are still outstanding.
+
 ## Milestone 3 — Fluid AI foundation
 
 **Tracking epic:** [Issue #6 — Fluid AI runtime foundation](https://github.com/starhollow2008/Fluid/issues/6) (six implementation issues).
 
 - [ ] Model manifest and compatibility metadata.
 - [ ] Model download/import, integrity validation and storage management.
-- [ ] Inference backend interface and llama.cpp adapter.
+- [ ] Inference backend interface and llama.cpp adapter. (#52 contract API in review; #53 native adapter remains separate)
 - [ ] Runtime memory budgeting, load/unload and cancellation.
 - [ ] One text-model end-to-end test on supported Android hardware.
 - [ ] Capability tool execution with permission checks.
