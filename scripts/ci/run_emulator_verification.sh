@@ -30,6 +30,18 @@ elif ! timeout 90 adb install -r "$PROVIDER_APK"; then
   instrumentation_status=1
 fi
 
+# The emulator HOME process can enter an ANR while headless UI tests launch many activities.
+# Fluid tests launch their own Activities explicitly; stop the stock launcher so its ANR dialog
+# cannot cover the UI Gallery or instrumentation surfaces.
+adb shell am force-stop com.android.launcher3 >/dev/null 2>&1 || true
+adb shell am force-stop com.google.android.apps.nexuslauncher >/dev/null 2>&1 || true
+
+if python3 scripts/ci/capture_ui_gallery.py; then
+  gallery_status=0
+else
+  gallery_status=$?
+fi
+
 if [[ "$instrumentation_status" -eq 0 ]]; then
   if timeout 1800 ./gradlew --no-daemon --stacktrace \
     :sample-client:connectedDebugAndroidTest \
@@ -45,12 +57,6 @@ if [[ "$instrumentation_status" -ne 0 ]]; then
   adb shell uiautomator dump --compressed /sdcard/fluid-instrumentation-failure.xml >/dev/null 2>&1 || true
   adb pull /sdcard/fluid-instrumentation-failure.xml "$ARTIFACT_DIR/instrumentation-failure.xml" >/dev/null 2>&1 || true
   adb exec-out screencap -p > "$ARTIFACT_DIR/instrumentation-failure.png" 2>/dev/null || true
-fi
-
-if python3 scripts/ci/capture_ui_gallery.py; then
-  gallery_status=0
-else
-  gallery_status=$?
 fi
 
 adb logcat -d -t 1500 -v time > "$ARTIFACT_DIR/emulator-logcat.txt" 2>&1 || true
