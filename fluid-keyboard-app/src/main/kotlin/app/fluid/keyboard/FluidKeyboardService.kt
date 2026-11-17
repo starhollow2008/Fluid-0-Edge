@@ -19,6 +19,10 @@ import android.widget.TextView
  * remain independent.
  */
 class FluidKeyboardService : InputMethodService() {
+    private companion object {
+        const val TAG = "FluidKeyboard"
+    }
+
     private val composing = StringBuilder()
 
     private var rootView: LinearLayout? = null
