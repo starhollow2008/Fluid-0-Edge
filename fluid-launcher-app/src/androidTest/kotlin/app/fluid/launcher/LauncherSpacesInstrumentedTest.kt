@@ -1,5 +1,6 @@
 package app.fluid.launcher
 
+import android.content.Context
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -17,7 +18,17 @@ class LauncherSpacesInstrumentedTest {
         get() = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
 
     private fun resetLauncherData() {
-        device.executeShellCommand("pm clear app.fluid.launcher")
+        // Clearing the target package with "pm clear" can terminate the instrumentation process.
+        // Reset only this app's private stores so test isolation does not kill the test runner.
+        val targetContext = InstrumentationRegistry.getInstrumentation().targetContext
+        targetContext.getSharedPreferences(
+            "fluid_launcher_preferences",
+            Context.MODE_PRIVATE,
+        ).edit().clear().commit()
+        targetContext.getSharedPreferences(
+            "fluid_launcher_customization_v1",
+            Context.MODE_PRIVATE,
+        ).edit().clear().commit()
     }
 
     private fun searchField() =
