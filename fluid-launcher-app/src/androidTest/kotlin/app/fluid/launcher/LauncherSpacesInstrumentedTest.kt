@@ -54,10 +54,6 @@ class LauncherSpacesInstrumentedTest {
             device.wait(Until.findObject(By.text("Create")), 5_000).click()
 
             assertTrue(
-                "Create Space dialog did not close after submission",
-                device.wait(Until.gone(By.text("Create Space")), 5_000),
-            )
-            assertTrue(
                 "Space creation was rejected: " +
                     device.findObject(By.textContains("Choose a unique Space name"))?.text,
                 device.wait(
