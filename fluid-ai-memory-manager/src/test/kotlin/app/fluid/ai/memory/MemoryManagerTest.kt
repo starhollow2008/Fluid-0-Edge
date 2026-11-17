@@ -290,7 +290,7 @@ private fun estimate(requiredBytes: Long, availableBudget: Long) = MemoryEstimat
     availableBudgetBytes = availableBudget,
 )
 
-private fun textManifest() = ModelManifest(
+internal fun textManifest() = ModelManifest(
     schemaVersion = 2,
     id = "publisher/text-small",
     source = ModelSource(
