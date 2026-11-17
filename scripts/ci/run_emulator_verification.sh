@@ -45,8 +45,9 @@ fi
 if [[ "$instrumentation_status" -eq 0 ]]; then
   if timeout 1800 ./gradlew --no-daemon --stacktrace \
     :sample-client:connectedDebugAndroidTest \
-    :fluid-launcher-app:connectedDebugAndroidTest; then
-    echo "Core and Launcher Android instrumentation tests passed."
+    :fluid-launcher-app:connectedDebugAndroidTest \
+    :fluid-keyboard-app:connectedDebugAndroidTest; then
+    echo "Core, Launcher and Keyboard Android instrumentation tests passed."
   else
     instrumentation_status=$?
     echo "Android instrumentation tests failed with exit code $instrumentation_status." >&2

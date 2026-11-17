@@ -68,8 +68,8 @@ The deterministic rendering module is implemented in PR #119, and issue #16 now 
 
 - [ ] Model manifest and compatibility metadata.
 - [ ] Model download/import, integrity validation and storage management.
-- [ ] Inference backend interface and llama.cpp adapter. (#52 contract API in review; #53 native adapter remains separate)
-- [ ] Runtime memory budgeting, load/unload and cancellation. (#54 memory estimate/admission in review)
+- [ ] Inference backend interface and llama.cpp adapter. (#52 backend contract merged; #53 native adapter remains separate)
+- [ ] Runtime memory budgeting, load/unload and cancellation. (#54 conservative estimate/admission merged; runtime-specific calibration remains part of #53)
 - [ ] One text-model end-to-end test on supported Android hardware.
 - [ ] Capability tool execution with permission checks.
 - [ ] Sessions, task history and user-controlled retention.
@@ -79,7 +79,7 @@ The deterministic rendering module is implemented in PR #119, and issue #16 now 
 
 **Tracking epic:** [Issue #7 — Fluid Keyboard MVP](https://github.com/starhollow2008/Fluid/issues/7) (four implementation issues).
 
-- [ ] IME lifecycle and default-keyboard setup.
+- [ ] IME lifecycle and default-keyboard setup (initial InputMethodService shell and editor contract implemented; emulator and physical-device role verification remain required).
 - [ ] Layouts, composition, cursor control and personal dictionary.
 - [ ] Baseline prediction/correction independent of generative AI.
 - [ ] Streaming ASR prototype preserving profanity and informal speech.
