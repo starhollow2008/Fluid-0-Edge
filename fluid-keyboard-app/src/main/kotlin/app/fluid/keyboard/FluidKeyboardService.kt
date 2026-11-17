@@ -283,13 +283,10 @@ class FluidKeyboardService : InputMethodService() {
         Log.d(TAG, "performEditorAction requested=$action connection=${connection != null}")
         val directPerformed = action != EditorInfo.IME_ACTION_UNSPECIFIED &&
             connection.performEditorAction(action)
-        val performed = directPerformed || (action != EditorInfo.IME_ACTION_UNSPECIFIED && (
-            connection.performEditorAction(action) ||
-                // InputMethodService provides the platform's default dispatch path. Some
-                // editors wrap InputConnection and return false from the direct call even
-                // when their advertised action is supported.
-                sendDefaultEditorAction(true)
-            ))
+        // InputMethodService provides the platform's default dispatch path when the
+        // editor's InputConnection declines the direct action.
+        val performed = directPerformed ||
+            (action != EditorInfo.IME_ACTION_UNSPECIFIED && sendDefaultEditorAction(true))
         Log.d(TAG, "editor action direct=$directPerformed final=$performed")
         privacyStatus?.text = if (performed) {
             "Fluid Keyboard · dispatched ${actionLabel()}"
