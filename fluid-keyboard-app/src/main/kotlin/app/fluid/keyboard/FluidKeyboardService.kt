@@ -5,6 +5,8 @@ import android.util.Log
 import android.text.InputType
 import android.view.KeyEvent
 import android.view.View
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import android.widget.LinearLayout
@@ -98,10 +100,28 @@ class FluidKeyboardService : InputMethodService() {
     override fun onEvaluateFullscreenMode(): Boolean = false
 
     private fun createKeyboardView(): LinearLayout {
+        val horizontalPadding = dp(4)
+        val topPadding = dp(6)
+        val bottomPadding = dp(6)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(4), dp(6), dp(4), dp(6))
+            setPadding(horizontalPadding, topPadding, horizontalPadding, bottomPadding)
             isFocusable = false
+        }
+
+        // On gesture-navigation devices the IME window can extend behind the transparent
+        // navigation bar. Keep the bottom key row in the tappable area instead of placing
+        // Enter/Space under the system navigation handle.
+        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
+            val navigationBarBottom =
+                insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
+            view.setPadding(
+                horizontalPadding,
+                topPadding,
+                horizontalPadding,
+                bottomPadding + navigationBarBottom,
+            )
+            insets
         }
 
         privacyStatus = TextView(this).apply {
