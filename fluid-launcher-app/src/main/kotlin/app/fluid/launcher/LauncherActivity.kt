@@ -71,6 +71,7 @@ class LauncherActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         favoriteStore = SharedPreferencesFavoriteStore(applicationContext)
+        favoriteIds = favoriteStore.load()
         customizationStore = SharedPreferencesLauncherCustomizationStore(applicationContext)
         shortcutSource = LauncherShortcutSource(
             getSystemService(LauncherApps::class.java),
@@ -165,14 +166,16 @@ class LauncherActivity : ComponentActivity() {
             if (isFinishing || isDestroyed) return@launch
 
             installedApps = result
-            val reconciledGlobalFavorites = FavoriteOrder.reconcile(favoriteStore.load(), result)
+            // Reconcile the current in-memory state, not a stale preference snapshot. A refresh
+            // can finish after the user creates a Space or changes favorites/hidden apps.
+            val reconciledGlobalFavorites = FavoriteOrder.reconcile(favoriteIds, result)
             favoriteIds = reconciledGlobalFavorites
             favoriteStore.save(reconciledGlobalFavorites)
 
             val installedIds = result.mapTo(hashSetOf()) { it.id }
-            spaces = LauncherSpacePolicy.reconcile(customizationStore.loadSpaces(), result)
+            spaces = LauncherSpacePolicy.reconcile(spaces, result)
             customizationStore.saveSpaces(spaces)
-            hiddenAppIds = customizationStore.loadHiddenAppIds().intersect(installedIds)
+            hiddenAppIds = hiddenAppIds.intersect(installedIds)
             customizationStore.saveHiddenAppIds(hiddenAppIds)
             if (selectedSpaceId != null && spaces.none { it.id == selectedSpaceId }) {
                 selectedSpaceId = null
