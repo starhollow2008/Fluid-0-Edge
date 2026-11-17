@@ -52,9 +52,12 @@ jobs:
         id: build
         run: ./gradlew --no-daemon --stacktrace assembleDebug assembleRelease
 
-      - name: Run debug and release unit tests
+      - name: Run debug, release and JVM unit tests
         id: unit-tests
-        run: ./gradlew --no-daemon --stacktrace testDebugUnitTest testReleaseUnitTest
+        run: >-
+          ./gradlew --no-daemon --stacktrace
+          testDebugUnitTest testReleaseUnitTest
+          :fluid-ai-catalog:test :fluid-ai-backend-api:test
 
       - name: Enable KVM for Android Emulator
         run: |

@@ -52,6 +52,7 @@ kotlin {
 }
 
 dependencies {
+    implementation(project(":fluid-icon-rendering"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.ktx)

@@ -7,6 +7,8 @@ data class LauncherApp(
     val className: String,
     val label: String,
     val isSystemApp: Boolean,
+    /** Package install/update revision used to keep stale icon sources out of the render cache. */
+    val packageLastUpdateTime: Long = 0L,
 ) {
     val initial: String
         get() = label.firstOrNull()?.uppercaseChar()?.toString() ?: "#"

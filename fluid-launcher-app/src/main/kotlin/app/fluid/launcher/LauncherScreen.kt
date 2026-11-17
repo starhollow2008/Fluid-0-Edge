@@ -1,6 +1,12 @@
 package app.fluid.launcher
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import app.fluid.icons.IconRenderOutput
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -70,6 +76,7 @@ internal fun LauncherScreen(
     favoriteIds: List<String>,
     query: String,
     loading: Boolean,
+    iconLoader: LauncherIconLoader,
     spaces: List<LauncherSpace>,
     selectedSpaceId: String?,
     hiddenAppIds: Set<String>,
@@ -301,6 +308,7 @@ internal fun LauncherScreen(
                         items(favorites, key = { "favorite:${it.id}" }) { app ->
                             LauncherAppRow(
                                 app = app,
+                                iconLoader = iconLoader,
                                 favorite = true,
                                 includedInSpace = activeSpace?.includedAppIds?.contains(app.id) ?: true,
                                 hidden = false,
@@ -358,6 +366,7 @@ internal fun LauncherScreen(
                         items(entries, key = { "app:${it.id}" }) { app ->
                             LauncherAppRow(
                                 app = app,
+                                iconLoader = iconLoader,
                                 favorite = app.id in favoriteIds,
                                 includedInSpace = activeSpace?.includedAppIds?.contains(app.id) ?: true,
                                 hidden = manageHiddenApps,
@@ -612,6 +621,7 @@ private fun LauncherGestureAction.displayName(): String = when (this) {
 private fun LauncherAppRow(
     app: LauncherApp,
     favorite: Boolean,
+    iconLoader: LauncherIconLoader,
     includedInSpace: Boolean,
     hidden: Boolean,
     showReorder: Boolean,
@@ -633,15 +643,7 @@ private fun LauncherAppRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .width(38.dp)
-                    .height(38.dp)
-                    .background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(app.initial, fontWeight = FontWeight.SemiBold)
-            }
+            LauncherAppIcon(app = app, favorite = favorite, iconLoader = iconLoader)
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -774,4 +776,43 @@ private fun SectionHeader(text: String) {
 private fun sectionFor(label: String): String {
     val initial = label.trim().firstOrNull()?.uppercaseChar() ?: return "#"
     return if (initial in 'A'..'Z') initial.toString() else "#"
+}
+
+@Composable
+private fun LauncherAppIcon(
+    app: LauncherApp,
+    favorite: Boolean,
+    iconLoader: LauncherIconLoader,
+) {
+    var output by remember(app.id, app.packageLastUpdateTime) {
+        mutableStateOf<IconRenderOutput?>(null)
+    }
+
+    DisposableEffect(iconLoader, app.id, app.packageLastUpdateTime) {
+        val request = iconLoader.request(app, favorite) { next -> output = next }
+        onDispose { request.cancel() }
+    }
+
+    val bitmap = output?.bitmap?.takeUnless { it.isRecycled }
+    if (bitmap != null) {
+        Image(
+            bitmap = bitmap.asImageBitmap(),
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .width(38.dp)
+                .height(38.dp)
+                .clip(RoundedCornerShape(10.dp)),
+        )
+    } else {
+        Box(
+            modifier = Modifier
+                .width(38.dp)
+                .height(38.dp)
+                .background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(app.initial, fontWeight = FontWeight.SemiBold)
+        }
+    }
 }

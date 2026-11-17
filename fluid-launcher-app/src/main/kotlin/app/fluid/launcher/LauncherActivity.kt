@@ -13,6 +13,7 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -53,6 +54,7 @@ class LauncherActivity : ComponentActivity() {
     private var shortcutsLoading by mutableStateOf(false)
 
     private lateinit var favoriteStore: FavoriteStore
+    private lateinit var iconLoader: LauncherIconLoader
     private lateinit var customizationStore: LauncherCustomizationStore
     private lateinit var shortcutSource: LauncherShortcutSource
     private var inventoryRefreshJob: Job? = null
@@ -72,6 +74,7 @@ class LauncherActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         favoriteStore = SharedPreferencesFavoriteStore(applicationContext)
         favoriteIds = favoriteStore.load()
+        iconLoader = LauncherIconLoader(packageManager, ContextCompat.getMainExecutor(this))
         customizationStore = SharedPreferencesLauncherCustomizationStore(applicationContext)
         shortcutSource = LauncherShortcutSource(
             getSystemService(LauncherApps::class.java),
@@ -110,6 +113,7 @@ class LauncherActivity : ComponentActivity() {
                         favoriteIds = activeSpace?.favoriteIds ?: favoriteIds,
                         query = searchQuery,
                         loading = loadingApps,
+                        iconLoader = iconLoader,
                         spaces = spaces,
                         selectedSpaceId = selectedSpaceId,
                         hiddenAppIds = hiddenAppIds,
@@ -153,6 +157,7 @@ class LauncherActivity : ComponentActivity() {
     override fun onDestroy() {
         inventoryRefreshJob?.cancel()
         shortcutQueryJob?.cancel()
+        iconLoader.close()
         super.onDestroy()
     }
 
