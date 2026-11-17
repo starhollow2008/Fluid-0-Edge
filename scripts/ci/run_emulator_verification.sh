@@ -42,11 +42,22 @@ else
   gallery_status=$?
 fi
 
+# Gallery grants CAMERA to exercise the live preview. Reset it before the test runner starts;
+# changing a runtime permission from inside the target instrumentation UID kills that process.
+if adb shell pm revoke --user 0 app.fluid.capture android.permission.CAMERA; then
+  echo "Reset Capture CAMERA permission to denied before instrumentation."
+else
+  echo "Could not revoke Capture CAMERA permission before instrumentation." >&2
+  adb shell dumpsys package app.fluid.capture | grep -A 8 -B 3 "android.permission.CAMERA" || true
+  instrumentation_status=1
+fi
+
 if [[ "$instrumentation_status" -eq 0 ]]; then
   if timeout 1800 ./gradlew --no-daemon --stacktrace \
     :sample-client:connectedDebugAndroidTest \
-    :fluid-launcher-app:connectedDebugAndroidTest; then
-    echo "Core and Launcher Android instrumentation tests passed."
+    :fluid-launcher-app:connectedDebugAndroidTest \
+    :fluid-capture-app:connectedDebugAndroidTest; then
+    echo "Core, Launcher and Capture Android instrumentation tests passed."
   else
     instrumentation_status=$?
     echo "Android instrumentation tests failed with exit code $instrumentation_status." >&2
