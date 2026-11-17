@@ -89,8 +89,10 @@ class KeyboardActivity : ComponentActivity() {
         val textEditor = EditText(this).apply {
             hint = "Type here to try Fluid Keyboard"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-            imeOptions = EditorInfo.IME_ACTION_SEARCH or EditorInfo.IME_FLAG_NO_EXTRACT_UI
             setSingleLine(true)
+            // Set the action after single-line configuration because TextView may adjust
+            // editor flags while changing its input mode.
+            imeOptions = EditorInfo.IME_ACTION_SEARCH or EditorInfo.IME_FLAG_NO_EXTRACT_UI
             contentDescription = "Standard text input test field"
             setOnEditorActionListener { _, actionId, event ->
                 when {
