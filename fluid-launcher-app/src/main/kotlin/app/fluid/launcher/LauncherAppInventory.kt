@@ -24,6 +24,22 @@ internal class LauncherAppInventory(
             packageManager.queryIntentActivities(query, 0)
         }
 
+        val packageUpdateTimes = mutableMapOf<String, Long>()
+        fun packageLastUpdateTime(packageName: String): Long =
+            packageUpdateTimes.getOrPut(packageName) {
+                runCatching {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        packageManager.getPackageInfo(
+                            packageName,
+                            PackageManager.PackageInfoFlags.of(0L),
+                        ).lastUpdateTime
+                    } else {
+                        @Suppress("DEPRECATION")
+                        packageManager.getPackageInfo(packageName, 0).lastUpdateTime
+                    }
+                }.getOrDefault(0L)
+            }
+
         val candidates = resolved.mapNotNull { resolveInfo ->
             val activity = resolveInfo.activityInfo ?: return@mapNotNull null
             val packageName = activity.packageName ?: return@mapNotNull null
@@ -42,6 +58,7 @@ internal class LauncherAppInventory(
                 label = label,
                 isSystemApp = (activity.applicationInfo.flags and
                     android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0,
+                packageLastUpdateTime = packageLastUpdateTime(packageName),
             )
         }
 
