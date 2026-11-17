@@ -41,7 +41,10 @@ class LauncherSpacesInstrumentedTest {
             device.wait(Until.findObject(By.text("+ Space")), 8_000).click()
             val name = device.wait(Until.findObject(By.desc("Create Space name")), 5_000)
             assertTrue("Space name editor was not exposed", name != null)
+            name.click()
             name.setText("Work")
+            val create = device.wait(Until.findObject(By.text("Create")), 5_000)
+            assertTrue("Create action stayed disabled after entering a valid name", create != null && create.isEnabled)
             // setText() does not consistently show the IME across emulator images. Only
             // dismiss it when its window is actually present; an unconditional Back can close
             // the dialog itself on images where the IME stayed hidden.
