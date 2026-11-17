@@ -42,9 +42,12 @@ class LauncherSpacesInstrumentedTest {
             val name = device.wait(Until.findObject(By.desc("Create Space name")), 5_000)
             assertTrue("Space name editor was not exposed", name != null)
             name.setText("Work")
-            // UiAutomator text entry can open the soft keyboard; dismiss it before tapping
-            // the dialog action so the click cannot be intercepted by the IME surface.
-            device.pressBack()
+            // setText() does not consistently show the IME across emulator images. Only
+            // dismiss it when its window is actually present; an unconditional Back can close
+            // the dialog itself on images where the IME stayed hidden.
+            val imeVisible = device.hasObject(By.pkg("com.android.inputmethod.latin")) ||
+                device.hasObject(By.pkg("com.google.android.inputmethod.latin"))
+            if (imeVisible) device.pressBack()
             device.wait(Until.findObject(By.text("Create")), 5_000).click()
 
             assertTrue(
