@@ -17,7 +17,6 @@ import app.fluid.ai.backend.LoadedModelId
 import app.fluid.ai.backend.ModelInspection
 import app.fluid.ai.backend.ModelLoadEvent
 import app.fluid.ai.backend.ModelLoadOptions
-import app.fluid.ai.backend.ModelLoadProgress
 import app.fluid.ai.backend.LoadProgress
 import app.fluid.ai.backend.LoadPhase
 import app.fluid.ai.backend.ModelCompatibilityIssue
@@ -42,7 +41,8 @@ class MemoryManagedBackendTest {
     fun overBudgetLoadIsRejectedBeforeDelegateAllocationStarts() = runBlocking {
         val delegate = RecordingBackend()
         val snapshot = smallBudgetSnapshot()
-        val backend = managed(delegate, snapshot)
+        val reservationManager = MemoryReservationManager { snapshot }
+        val backend = managed(delegate, snapshot, reservationManager)
 
         val error = try {
             backend.loadModel(
@@ -56,7 +56,7 @@ class MemoryManagedBackendTest {
 
         assertTrue(error is MemoryBudgetExceededException)
         assertEquals("The underlying backend must not start loading an over-budget model.", 0, delegate.loadCalls)
-        assertEquals(0L, delegateMemory(delegate = delegate, backend = backend, snapshot = snapshot))
+        assertEquals(0L, reservationManager.snapshot().reservedBytes)
     }
 
     @Test
