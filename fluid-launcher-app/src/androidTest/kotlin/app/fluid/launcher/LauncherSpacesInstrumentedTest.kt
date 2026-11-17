@@ -91,8 +91,8 @@ class LauncherSpacesInstrumentedTest {
             assertTrue("Space-specific favorite action was not available", addFavorite != null)
             addFavorite.click()
             assertTrue(
-                "Space favorite section was not shown",
-                device.wait(Until.hasObject(By.text("Favorites")), 5_000),
+                "Space favorite state was not applied",
+                device.wait(Until.hasObject(By.desc("Remove Fluid Core from favorites")), 5_000),
             )
 
             scenario.recreate()
