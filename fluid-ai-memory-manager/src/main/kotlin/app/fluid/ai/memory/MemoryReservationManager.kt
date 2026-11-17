@@ -47,11 +47,14 @@ class MemoryReservationManager(
     private var nextId = 1L
     private var reservedBytes = 0L
 
-    fun reserve(result: MemoryEstimateResult): MemoryAdmissionDecision {
+    fun reserve(
+        result: MemoryEstimateResult,
+        currentSnapshot: DeviceMemorySnapshot? = null,
+    ): MemoryAdmissionDecision {
         val estimate = when (result) {
             is MemoryEstimateResult.Complete -> result.estimate
             is MemoryEstimateResult.Incomplete -> {
-                val budget = snapshotProvider().inferenceBudgetBytes()
+                val budget = (currentSnapshot ?: snapshotProvider()).inferenceBudgetBytes()
                 return MemoryAdmissionDecision.Rejected(
                     reason = MemoryAdmissionRejection.INCOMPLETE_ESTIMATE,
                     requiredBytes = null,
@@ -60,7 +63,7 @@ class MemoryReservationManager(
                 )
             }
         }
-        val currentBudget = snapshotProvider().inferenceBudgetBytes()
+        val currentBudget = (currentSnapshot ?: snapshotProvider()).inferenceBudgetBytes()
 
         return synchronized(lock) {
             val available = (currentBudget - reservedBytes).coerceAtLeast(0L)
