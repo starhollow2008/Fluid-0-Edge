@@ -61,19 +61,15 @@ class LauncherSpacesInstrumentedTest {
                 device.wait(Until.hasObject(By.text("Done choosing apps")), 8_000),
             )
             assertTrue(
-                "App inventory did not finish loading",
-                device.wait(Until.gone(By.text("Loading installed apps…")), 20_000),
-            )
-            assertTrue(
-                "Selected Space app list was not rendered",
-                device.wait(Until.hasObject(By.text("Choose apps for Work")), 8_000),
+                "Selected Space was not reflected in its search control",
+                device.wait(Until.hasObject(By.text("Search Work")), 8_000),
             )
             val search = searchField()
             assertTrue("Search field was not available while managing a Space", search != null)
             search.setText("Fluid Core")
             val addToSpace = device.wait(
                 Until.findObject(By.desc("Add Fluid Core to this Space")),
-                8_000,
+                20_000,
             )
             assertTrue("Space membership action was not available", addToSpace != null)
             addToSpace.click()
