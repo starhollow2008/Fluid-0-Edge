@@ -114,7 +114,10 @@ class ModelMemoryEstimatorTest {
     @Test
     fun arithmeticOverflowIsReportedInsteadOfWrappingToSmallAllocation() {
         val manifest = textManifest().copy(
-            memory = textManifest().memory.copy(kvCacheBytesPerToken = Long.MAX_VALUE),
+            memory = textManifest().memory.copy(
+                kvCacheBytesPerToken = Long.MAX_VALUE,
+                estimatedPeakBytes = Long.MAX_VALUE,
+            ),
         )
         val error = try {
             ModelMemoryEstimator().estimate(
@@ -266,7 +269,7 @@ private fun deviceSnapshot() = DeviceMemorySnapshot(
 
 private fun smallBudgetSnapshot() = DeviceMemorySnapshot(
     totalDeviceRamBytes = 100_000L,
-    availableSystemBytes = 50_000L,
+    availableSystemBytes = 25_000L,
     appWorkingSetBytes = 0L,
     systemReserveBytes = 0L,
     maxInferencePermille = 900,
