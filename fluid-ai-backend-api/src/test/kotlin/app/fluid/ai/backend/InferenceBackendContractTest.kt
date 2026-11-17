@@ -366,6 +366,7 @@ abstract class InferenceBackendContractTest {
         }
         assertTrue(exception is BackendClosedException)
         backend.shutdown()
+        Unit
     }
 
     private suspend fun loadSupportedModel(backend: InferenceBackend): LoadedModel =
