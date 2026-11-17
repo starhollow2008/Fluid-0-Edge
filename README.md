@@ -88,6 +88,7 @@ fluid-core-settings/  Shared settings schema and migrations
 fluid-icon-rendering/  Bounded Drawable normalization, map extraction and dimensional presets
 fluid-ai-catalog/    Versioned model metadata and verified artifact intake
 fluid-ai-backend-api/ Backend-neutral inference contract and coroutine streaming API
+fluid-ai-memory-manager/ Memory estimation, admission budgets and reservations
 fluid-launcher-app/  Independent HOME app with local index, favorites and search
 fluid-capture-app/  CameraX preview and runtime camera capability discovery
 sample-provider/      Sample provider package (two harmless capabilities)
@@ -152,8 +153,8 @@ client build and pass unit tests in CI; the vertical slice demonstrates discover
 permission denial and recovery from Core process death. Launcher has its HOME setup shell and the
 app-index/favorites/search implementation is in review; the AI catalog has versioned metadata and
 verified artifact intake. Capture has an initial CameraX preview and runtime capability-discovery
-slice; physical-device qualification remains open. Full launcher customization, keyboard and
-the remaining app features are still in progress. Requirements marked *initial target* are proposed
+slice under review; physical-device camera qualification remains open. Full launcher customization,
+keyboard and the remaining app features are still in progress. Requirements marked *initial target* are proposed
 acceptance thresholds that must be validated on real devices.
 
 > [!IMPORTANT]
