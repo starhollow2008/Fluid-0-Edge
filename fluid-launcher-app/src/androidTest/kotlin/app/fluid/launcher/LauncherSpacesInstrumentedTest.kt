@@ -48,9 +48,7 @@ class LauncherSpacesInstrumentedTest {
             // setText() does not consistently show the IME across emulator images. Only
             // dismiss it when its window is actually present; an unconditional Back can close
             // the dialog itself on images where the IME stayed hidden.
-            val imeVisible = device.hasObject(By.pkg("com.android.inputmethod.latin")) ||
-                device.hasObject(By.pkg("com.google.android.inputmethod.latin"))
-            if (imeVisible) device.pressBack()
+            if (device.isKeyboardShown) device.pressBack()
             device.wait(Until.findObject(By.text("Create")), 5_000).click()
 
             assertTrue(
