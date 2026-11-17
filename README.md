@@ -85,12 +85,11 @@ fluid-core-registry/  Capability registry: declarations, identity, discovery
 fluid-core-permissions/  Service-side scope enforcement and audit
 fluid-core-events/    Bounded lifecycle-aware event hub and reconciliation
 fluid-core-settings/  Shared settings schema and migrations
+fluid-icon-rendering/  Bounded Drawable normalization, map extraction and dimensional presets
 fluid-ai-catalog/    Versioned model metadata and verified artifact intake
-fluid-launcher-app/  Independent HOME/launcher Android application
-fluid-capture-app/   CameraX preview and runtime camera capability discovery
-fluid-ai-catalog/    Versioned model metadata and verified artifact intake
-fluid-launcher-app/  Independent HOME/launcher application
-fluid-capture-app/   CameraX preview and runtime camera capabilities
+fluid-ai-backend-api/ Backend-neutral inference contract and coroutine streaming API
+fluid-launcher-app/  Independent HOME app with local index, favorites and search
+fluid-capture-app/  CameraX preview and runtime camera capability discovery
 sample-provider/      Sample provider package (two harmless capabilities)
 sample-client/        Sample client package (discovery + invocation demo)
 docs/specs/           Product and technical specifications
@@ -150,9 +149,12 @@ See [roadmap.md](roadmap.md). The first implementation issue is [Issue #1 — Bu
 
 **Fluid Core implemented (Milestone 1).** The shared platform modules, sample provider and sample
 client build and pass unit tests in CI; the vertical slice demonstrates discovery, invocation,
-permission denial and recovery from Core process death. Launcher, AI runtime, keyboard and the
-remaining applications are still at specification stage. Requirements marked *initial target* are
-proposed acceptance thresholds that must be validated on real devices.
+permission denial and recovery from Core process death. Launcher has its HOME setup shell and the
+app-index/favorites/search implementation is in review; the AI catalog has versioned metadata and
+verified artifact intake. Capture has an initial CameraX preview and runtime capability-discovery
+slice; physical-device qualification remains open. Full launcher customization, keyboard and
+the remaining app features are still in progress. Requirements marked *initial target* are proposed
+acceptance thresholds that must be validated on real devices.
 
 > [!IMPORTANT]
 > **AI-generated code and content:** Fluid may use AI agents during development. Generated code is not automatically trusted, reviewed, tested, or accepted. Every contribution—including AI-generated changes—must be reviewed by a responsible maintainer, meet the relevant specification and security requirements, and pass the applicable tests before merge. Agents must disclose generated work and validation limits in their completion report. See [AGENTS.md](AGENTS.md).

@@ -104,6 +104,35 @@ class ScopeEnforcerTest {
     }
 
     @Test
+    fun `Android runtime permission revocation is rechecked on every invocation`() {
+        val packageName = context.packageName
+        val store = TestStore(
+            policies = mapOf(
+                "$packageName:sample.echo" to PermissionPolicyState(PermissionPolicy.ALLOW_PERSISTENT),
+            ),
+            androidPermission = "android.permission.CAMERA",
+        )
+        var permissionGranted = true
+        val verifier = object : CallerIdentityVerifier {
+            override fun verifyCurrentCaller(): CallerIdentity = caller(packageName)
+        }
+        val enforcer = ScopeEnforcer(
+            context = context,
+            verifier = verifier,
+            store = store,
+            androidPermissionChecker = { _, _ -> permissionGranted },
+        )
+
+        assertEquals(ScopeDecision.Allowed, enforcer.check(echoDescriptor, foregroundNow = true))
+
+        // Simulate Android revoking the runtime permission while the Fluid scope remains granted.
+        permissionGranted = false
+        val revoked = enforcer.check(echoDescriptor, foregroundNow = true)
+        val error = (revoked as ScopeDecision.Denied).error
+        assertEquals("android.permission.missing", error.code)
+    }
+
+    @Test
     fun `denied fluid scope rejects with typed error`() {
         val decision = enforcer(caller(), TestStore()).check(echoDescriptor, foregroundNow = true)
         val error = (decision as ScopeDecision.Denied).error
@@ -118,6 +147,55 @@ class ScopeEnforcerTest {
         )
         val decision = enforcer(caller(), store).check(echoDescriptor, foregroundNow = true)
         assertEquals(ScopeDecision.Allowed, decision)
+    }
+
+    @Test
+    fun `event subscription scope checks use the current caller grants`() {
+        val scope = FluidScope("contacts.read")
+        val allowedStore = TestStore(
+            policies = mapOf(
+                "app.fluid.sample.client:contacts.read" to
+                    PermissionPolicyState(PermissionPolicy.ALLOW_PERSISTENT),
+            ),
+        )
+        assertEquals(
+            ScopeDecision.Allowed,
+            enforcer(caller(), allowedStore).checkScopes(setOf(scope), foregroundNow = true),
+        )
+
+        val denied = enforcer(caller(), TestStore())
+            .checkScopes(setOf(scope), foregroundNow = true)
+        val error = (denied as ScopeDecision.Denied).error
+        assertEquals("scope.denied", error.code)
+    }
+
+    @Test
+    fun `revoked persistent scope grant is denied on the next invocation`() {
+        val key = "app.fluid.sample.client:sample.echo"
+        val policies = mutableMapOf(
+            key to PermissionPolicyState(PermissionPolicy.ALLOW_PERSISTENT),
+        )
+        val store = object : PermissionStore {
+            override fun policyFor(packageName: String, scope: FluidScope): PermissionPolicyState =
+                policies["$packageName:${scope.value}"]
+                    ?: PermissionPolicyState(PermissionPolicy.DENIED)
+
+            override fun androidPermissionFor(scope: FluidScope): String? = null
+            override fun audit(decision: AuditRecord) = Unit
+        }
+        val enforcer = enforcer(caller(), store)
+
+        assertEquals(
+            ScopeDecision.Allowed,
+            enforcer.check(echoDescriptor, foregroundNow = true),
+        )
+
+        // Simulate user revocation in Core's grant store between independent Binder calls.
+        policies[key] = PermissionPolicyState(PermissionPolicy.DENIED)
+        val revoked = enforcer.check(echoDescriptor, foregroundNow = true)
+
+        val error = (revoked as ScopeDecision.Denied).error
+        assertEquals("scope.denied", error.code)
     }
 
     @Test

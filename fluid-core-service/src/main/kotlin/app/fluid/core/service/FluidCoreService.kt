@@ -154,6 +154,13 @@ class FluidCoreService : Service() {
                 return encodeFailure(FluidError(ErrorCategory.BAD_REQUEST, "Malformed request payload", "request.malformed"))
             }
 
+            // The Binder method's capability ID is the authorization target. The
+            // serialized request must not be able to substitute a different dispatcher ID
+            // after the service has checked the original descriptor's scopes.
+            CapabilityInvocationGuard.mismatchError(id, request)?.let { error ->
+                return encodeFailure(error)
+            }
+
             // 6. Dispatch. Local fast path only; long work would return a job envelope.
             val result = try {
                 dispatcher.dispatch(status.descriptor, request)
@@ -172,14 +179,32 @@ class FluidCoreService : Service() {
 
         override fun subscribeEvents(types: MutableList<String>?, requiredScopesJoined: String?, callback: ICoreCallback?): Boolean {
             if (types == null || callback == null) return false
+            if (types.size > app.fluid.core.EventFilter.MAX_TYPES) return false
+            if (types.any { it.length > MAX_EVENT_TYPE_LENGTH || !EVENT_TYPE_PATTERN.matches(it) }) return false
+            if ((requiredScopesJoined?.length ?: 0) > MAX_EVENT_SCOPE_LIST_LENGTH) return false
+
             val identity = verifier.verifyCurrentCaller() ?: return false
-            val scopes = requiredScopesJoined?.split(',')?.filter { it.isNotBlank() }?.map {
+            val requestedScopes = requiredScopesJoined
+                ?.split(',')
+                ?.filter { it.isNotBlank() }
+                ?: emptyList()
+            if (requestedScopes.size > app.fluid.core.EventFilter.MAX_SCOPES) return false
+
+            val scopes = requestedScopes.map {
                 try {
                     app.fluid.core.FluidScope(it.trim())
                 } catch (e: IllegalArgumentException) {
                     return false
                 }
-            }?.toSet() ?: emptySet()
+            }.toSet()
+
+            // requiredScopes is client input, not proof of a grant. Verify the caller's
+            // current Android/Fluid grants before storing the filter.
+            val scopeDecision = enforcer.checkScopes(
+                requiredScopes = scopes,
+                foregroundNow = isCallerForeground(identity),
+            )
+            if (scopeDecision is app.fluid.core.ScopeDecision.Denied) return false
 
             val handle = eventHub.subscribe(
                 app.fluid.core.EventFilter(types = types.toSet(), requiredScopes = scopes),
@@ -254,8 +279,25 @@ class FluidCoreService : Service() {
             debugFingerprintProvider = ::installedSigningFingerprint,
         )
 
-        override fun expectedFingerprint(packageName: String): String? =
-            trustPolicy.expectedFingerprint(packageName)
+        override fun expectedFingerprint(packageName: String): String? {
+            if (packageName in providerPackages) {
+                return trustPolicy.expectedFingerprint(packageName)
+            }
+
+            // Third-party trust is based on a pin captured when the user enabled the provider.
+            // Never use the installed package's current certificate as its own expected value.
+            val preferences = context.getSharedPreferences(PREFS, MODE_PRIVATE)
+            val enabledPackages = preferences
+                .getStringSet(PREF_ENABLED_THIRD_PARTIES, emptySet())
+                .orEmpty()
+            val persistedPin = preferences.getString("pin.$packageName", null)
+            val pins = persistedPin?.let { mapOf(packageName to it) }.orEmpty()
+            return ThirdPartyProviderPinPolicy.expectedFingerprint(
+                packageName = packageName,
+                enabledPackages = enabledPackages,
+                persistedPins = pins,
+            )
+        }
 
         /**
          * Debug-only fallback. ProviderTrustPolicy guarantees this callback is never invoked
@@ -274,28 +316,69 @@ class FluidCoreService : Service() {
             null
         }
 
+        private val thirdPartyPinLock = Any()
+
         override fun recordThirdPartyPin(packageName: String, fingerprint: String) {
-            context.getSharedPreferences(PREFS, MODE_PRIVATE)
-                .edit()
-                .putString("pin.$packageName", fingerprint)
-                .apply()
+            val preferences = context.getSharedPreferences(PREFS, MODE_PRIVATE)
+            val enabledPackages = preferences
+                .getStringSet(PREF_ENABLED_THIRD_PARTIES, emptySet())
+                .orEmpty()
+            if (packageName !in enabledPackages) return
+
+            synchronized(thirdPartyPinLock) {
+                val key = "pin.$packageName"
+                val existingPin = preferences.getString(key, null)
+                val initialPin = ThirdPartyProviderPinPolicy.pinOnInitialEnablement(
+                    existingPin = existingPin,
+                    observedFingerprint = fingerprint,
+                ) ?: return
+                if (existingPin == null) {
+                    // An established pin is immutable here. Trust reset/key rotation needs a
+                    // separate explicit flow and must not happen as a side effect of re-enable.
+                    preferences.edit().putString(key, initialPin).apply()
+                }
+            }
         }
     }
 
-    /** Binder caller → verified identity. */
+    /** Binder caller → unique, package-bound signing identity. */
     private class PackageCallerIdentityVerifier(private val context: Context) : CallerIdentityVerifier {
         override fun verifyCurrentCaller(): CallerIdentity? {
             val uid = android.os.Binder.getCallingUid()
-            val pid = android.os.Binder.getCallingPid()
-            val self = uid == android.os.Process.myUid()
             val packages = context.packageManager.getPackagesForUid(uid) ?: return null
-            val packageName = packages.firstOrNull() ?: return null
-            return CallerIdentity(
+
+            // A UID that maps to multiple packages is ambiguous: never choose the first package.
+            val packageName = packages.singleOrNull() ?: return null
+            val fingerprint = signingCertificateSha256(packageName) ?: return null
+
+            return BinderCallerIdentityResolver.resolve(
                 uid = uid,
-                packageName = packageName,
-                signingCertificateSha256 = null, // Registry owns signature verification.
-                isSelf = self,
+                processUid = android.os.Process.myUid(),
+                ownPackage = context.packageName,
+                packagesForUid = packages,
+                signingCertificateSha256 = fingerprint,
             )
+        }
+
+        private fun signingCertificateSha256(packageName: String): String? = try {
+            val signatures = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+                context.packageManager.getPackageInfo(
+                    packageName,
+                    android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES,
+                ).signingInfo?.apkContentsSigners
+            } else {
+                @Suppress("DEPRECATION")
+                context.packageManager.getPackageInfo(
+                    packageName,
+                    android.content.pm.PackageManager.GET_SIGNATURES,
+                ).signatures
+            }
+            val signer = signatures?.singleOrNull() ?: return null
+            java.security.MessageDigest.getInstance("SHA-256")
+                .digest(signer.toByteArray())
+                .joinToString("") { "%02x".format(it) }
+        } catch (_: Exception) {
+            null
         }
     }
 
@@ -317,7 +400,8 @@ class FluidCoreService : Service() {
             return app.fluid.core.permissions.PermissionPolicyState(policy)
         }
 
-        override fun androidPermissionFor(scope: app.fluid.core.FluidScope): String? = null
+        override fun androidPermissionFor(scope: app.fluid.core.FluidScope): String? =
+            AndroidPermissionForScope.resolve(scope)
 
         override fun audit(decision: app.fluid.core.permissions.AuditRecord) {
             // Audit records are persisted only in debug builds for developer inspection.
@@ -333,5 +417,9 @@ class FluidCoreService : Service() {
 
         /** UID threshold below which packages are considered platform/first-party. */
         const val FIRST_PARTY_UID_THRESHOLD = 10_000
+
+        private const val MAX_EVENT_TYPE_LENGTH = 128
+        private const val MAX_EVENT_SCOPE_LIST_LENGTH = 8 * 1024
+        private val EVENT_TYPE_PATTERN = Regex("""[a-z]+(\\.[a-z_.]+)+""")
     }
 }

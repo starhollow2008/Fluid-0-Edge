@@ -21,6 +21,13 @@ Consider malicious or compromised third-party capability providers, prompt injec
 - Re-check authorization at execution time, not only at discovery time.
 - Deny by default when permission or provider identity is ambiguous.
 
+### Execution-time permission checks
+
+- A persistent Fluid scope grant does not override Android runtime permissions. For permission-backed scopes, Core re-checks the calling package's Android permission on every invocation so a system revocation takes effect immediately.
+- Current direct mappings include `contacts.read` → `READ_CONTACTS`, `messages.send` → `SEND_SMS`, and `microphone.capture` → `RECORD_AUDIO`.
+- `media.read`, `files.write` and `screen.context.read` require resource-specific Photo Picker/content-URI grants, Storage Access Framework grants or MediaProjection consent. Do not replace those with broad package permissions; the resource-owning component must validate each URI/token at use time.
+- Third-party provider enablement is bound to a persisted certificate fingerprint captured during the explicit enablement flow. The first pin is immutable on re-enable; a different signer is rejected until a separate explicit trust-reset/key-rotation flow exists. A provider's current installed certificate is never accepted as its own expected fingerprint.
+
 ## 4. AI trust boundaries
 
 Model output is untrusted. Tool calls are proposals, not authorization. Validate every argument against a schema, check caller and permission, enforce confirmation policy and pass only minimum required data.
@@ -56,6 +63,15 @@ Local inference is default when available. No silent remote fallback. Before sen
 ## 9. Model supply chain
 
 Record exact model source, revision/hash, license, quantization and adapter. Verify downloaded artifact hashes. Do not execute arbitrary code bundled with a model. Separate model data from executable native libraries. Keep third-party license notices.
+
+### Model intake enforcement details
+
+- Remote model intake is pinned to an immutable provider revision and verifies upstream repository ID, license, task declarations, artifact name and byte size before transfer.
+- HTTPS redirects remain HTTPS-only and bounded; the initial adapter has no credential support and must not place secrets in URLs or logs.
+- Downloads and explicit local imports stream into a staging file, enforce storage and byte bounds, and verify the final SHA-256 before atomic publication.
+- Partial, cancelled, interrupted, oversized or hash-mismatched files are never returned as usable model artifacts. An existing artifact is re-hashed before reuse.
+- Local import requires an explicit user-selected stream and `LOCAL_IMPORT` provenance. The importer does not scan shared storage or infer trust from a filename.
+- The application supplies an app-private storage root. Artifact path components are normalized and checked for symlinks before any write; partial/final files are opened without following links. Model artifacts are data and are not executable code; successful intake does not load a backend or authorize tool calls.
 
 ## 10. Diagnostics
 

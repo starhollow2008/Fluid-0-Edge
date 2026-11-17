@@ -274,14 +274,23 @@ object WireCodec {
 
     // ---- helpers ----
 
-    private inline fun <reified T> parseOrThrow(raw: String): T =
-        try {
+    private inline fun <reified T> parseOrThrow(raw: String): T {
+        // Apply the same hard byte bound to inbound messages as to outbound encodings.
+        // Checking the UTF-8 byte size (not String.length) prevents multi-byte text from
+        // bypassing the limit. The conversion is bounded to a Binder-sized payload.
+        if (raw.toByteArray(Charsets.UTF_8).size > app.fluid.core.PayloadLimits.MAX_BINDER_PAYLOAD_BYTES) {
+            throw WireCodecException("Wire payload exceeds Binder bound")
+        }
+        return try {
             json.decodeFromString<T>(raw)
+        } catch (e: WireCodecException) {
+            throw e
         } catch (e: SerializationException) {
             throw WireCodecException("Malformed wire payload", e)
         } catch (e: IllegalArgumentException) {
             throw WireCodecException("Malformed wire payload", e)
         }
+    }
 
     private fun requireWire(version: Int) {
         if (version > WIRE_SCHEMA_VERSION) {
@@ -292,7 +301,7 @@ object WireCodec {
     private inline fun checked(block: () -> String): String =
         try {
             val raw = block()
-            require(raw.length <= app.fluid.core.PayloadLimits.MAX_BINDER_PAYLOAD_BYTES) {
+            require(raw.toByteArray(Charsets.UTF_8).size <= app.fluid.core.PayloadLimits.MAX_BINDER_PAYLOAD_BYTES) {
                 "Wire payload exceeds Binder bound"
             }
             raw

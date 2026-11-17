@@ -25,6 +25,13 @@ class ScopeEnforcer(
     private val context: Context,
     private val verifier: CallerIdentityVerifier,
     private val store: PermissionStore,
+    /**
+     * Injectable only to make OS permission revocation deterministic in tests. Production
+     * always re-queries PackageManager for every invocation.
+     */
+    private val androidPermissionChecker: (permission: String, packageName: String) -> Boolean = { permission, packageName ->
+        context.packageManager.checkPermission(permission, packageName) == PackageManager.PERMISSION_GRANTED
+    },
 ) {
 
     /**
@@ -61,7 +68,28 @@ class ScopeEnforcer(
             )
         }
 
-        for (scope in descriptor.requiredScopes) {
+        return checkScopes(identity, descriptor.requiredScopes, foregroundNow)
+    }
+
+    /**
+     * Checks event-subscription or other scope sets using the same service-side identity and
+     * Android/Fluid permission policy as capability invocation.
+     */
+    fun checkScopes(requiredScopes: Set<FluidScope>, foregroundNow: Boolean): ScopeDecision {
+        val identity = verifier.verifyCurrentCaller() ?: return denied(
+            ErrorCategory.UNTRUSTED_CALLER,
+            "Caller identity could not be verified",
+            code = "caller.unverified",
+        )
+        return checkScopes(identity, requiredScopes, foregroundNow)
+    }
+
+    private fun checkScopes(
+        identity: CallerIdentity,
+        requiredScopes: Collection<FluidScope>,
+        foregroundNow: Boolean,
+    ): ScopeDecision {
+        for (scope in requiredScopes) {
             val decision = checkScope(identity, scope, foregroundNow)
             if (decision is ScopeDecision.Denied) return decision
         }
@@ -73,8 +101,7 @@ class ScopeEnforcer(
         val androidPermission = store.androidPermissionFor(scope)
         if (androidPermission != null && !identity.isSelf) {
             val granted = try {
-                context.packageManager.checkPermission(androidPermission, identity.packageName) ==
-                    PackageManager.PERMISSION_GRANTED
+                androidPermissionChecker(androidPermission, identity.packageName)
             } catch (e: Exception) {
                 false // Unknown package: fail closed.
             }

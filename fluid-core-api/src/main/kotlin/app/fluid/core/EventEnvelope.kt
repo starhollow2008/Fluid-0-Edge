@@ -53,9 +53,11 @@ data class EventFilter(
 ) {
     init {
         require(types.size <= MAX_TYPES) { "Too many subscribed event types" }
+        require(requiredScopes.size <= MAX_SCOPES) { "Too many required event scopes" }
     }
 
     companion object {
         const val MAX_TYPES = 64
+        const val MAX_SCOPES = 64
     }
 }

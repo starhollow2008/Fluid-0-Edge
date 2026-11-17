@@ -14,6 +14,7 @@ import app.fluid.core.FluidError
 import app.fluid.core.FluidScope
 import app.fluid.core.ProviderHealth
 import app.fluid.core.ProviderIdentity
+import app.fluid.core.PayloadLimits
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -138,6 +139,42 @@ class WireCodecTest {
         val v = ContractVersion(2, 13)
         assertEquals(v, WireCodec.versionFromCode(WireCodec.versionCode(v)))
         assertEquals(null, WireCodec.versionFromCode(0))
+    }
+
+    @Test
+    fun `oversized inbound payload with ignored fields is rejected before JSON parsing`() {
+        val raw = """{"wireVersion":1,"capabilityId":"fluid.sample.echo","deadlineMillis":100,"futureField":"${"x".repeat(PayloadLimits.MAX_BINDER_PAYLOAD_BYTES + 1)}"}"""
+        try {
+            WireCodec.decodeRequest(raw)
+            throw AssertionError("expected oversized inbound payload rejection")
+        } catch (error: WireCodec.WireCodecException) {
+            assertTrue(error.message!!.contains("Binder bound"))
+        }
+    }
+
+    @Test
+    fun `multi byte UTF8 payload cannot bypass inbound byte limit`() {
+        val raw = """{"wireVersion":1,"capabilityId":"fluid.sample.echo","deadlineMillis":100,"futureField":"${"é".repeat(PayloadLimits.MAX_BINDER_PAYLOAD_BYTES / 2 + 1)}"}"""
+        try {
+            WireCodec.decodeRequest(raw)
+            throw AssertionError("expected oversized UTF-8 payload rejection")
+        } catch (error: WireCodec.WireCodecException) {
+            assertTrue(error.message!!.contains("Binder bound"))
+        }
+    }
+
+    @Test
+    fun `multi byte UTF8 outbound payload cannot bypass Binder byte limit`() {
+        val request = CapabilityRequest(
+            capabilityId = CapabilityId("fluid.sample.echo"),
+            arguments = (0 until 17).associate { "k$it" to "é".repeat(6_000) },
+        )
+        try {
+            WireCodec.encodeRequest(request)
+            throw AssertionError("expected oversized UTF-8 payload rejection")
+        } catch (error: WireCodec.WireCodecException) {
+            assertTrue(error.message!!.contains("Binder bound"))
+        }
     }
 
     @Test(expected = WireCodec.WireCodecException::class)
