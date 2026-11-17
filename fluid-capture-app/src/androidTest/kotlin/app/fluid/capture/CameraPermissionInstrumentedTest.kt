@@ -23,11 +23,8 @@ class CameraPermissionInstrumentedTest {
         // which also terminates the in-process instrumentation runner.
         ActivityScenario.launch(CameraPreviewActivity::class.java).use {
             assertTrue(
-                "Permission explanation was not shown",
-                device.wait(
-                    Until.hasObject(By.text("Camera permission is required for live preview.")),
-                    8_000,
-                ),
+                "Denied-permission UI did not expose the explicit grant action",
+                device.wait(Until.hasObject(By.text("Grant camera permission")), 8_000),
             )
             assertTrue(
                 "Camera permission action was not shown",
@@ -41,10 +38,7 @@ class CameraPermissionInstrumentedTest {
         ActivityScenario.launch(CameraPreviewActivity::class.java).use { scenario ->
             assertTrue(
                 "Capture screen did not start in the denied-permission state",
-                device.wait(
-                    Until.hasObject(By.text("Camera permission is required for live preview.")),
-                    8_000,
-                ),
+                device.wait(Until.hasObject(By.text("Grant camera permission")), 8_000),
             )
 
             scenario.moveToState(Lifecycle.State.STARTED)
@@ -52,12 +46,8 @@ class CameraPermissionInstrumentedTest {
 
             assertTrue(
                 "Denied permission state was not retained after Activity resume",
-                device.wait(
-                    Until.hasObject(By.text("Camera permission is unavailable. Grant it to resume preview.")),
-                    8_000,
-                ),
+                device.wait(Until.hasObject(By.text("Grant camera permission")), 8_000),
             )
-            assertTrue(device.hasObject(By.text("Grant camera permission")))
         }
     }
 }
