@@ -1,6 +1,7 @@
 package app.fluid.keyboard
 
 import android.inputmethodservice.InputMethodService
+import android.util.Log
 import android.text.InputType
 import android.view.KeyEvent
 import android.view.View
@@ -39,6 +40,7 @@ class FluidKeyboardService : InputMethodService() {
         shifted = true
         sensitiveEditor = EditorPrivacyPolicy.isSensitive(attribute)
         currentAction = attribute.imeOptions and EditorInfo.IME_MASK_ACTION
+        Log.d(TAG, "onStartInput action=$currentAction connection=${currentInputConnection != null}")
         refreshInputState()
     }
 
@@ -46,6 +48,7 @@ class FluidKeyboardService : InputMethodService() {
         super.onStartInputView(info, restarting)
         sensitiveEditor = EditorPrivacyPolicy.isSensitive(info)
         currentAction = info.imeOptions and EditorInfo.IME_MASK_ACTION
+        Log.d(TAG, "onStartInputView action=$currentAction connection=${currentInputConnection != null}")
         refreshInputState()
     }
 
@@ -182,7 +185,10 @@ class FluidKeyboardService : InputMethodService() {
             }
             "Delete" -> deleteBackward()
             "Space" -> commitSeparator(" ")
-            "Enter" -> performEditorAction()
+            "Enter" -> {
+                Log.d(TAG, "action key clicked action=$currentAction connection=${currentInputConnection != null}")
+                performEditorAction()
+            }
             "←" -> moveCursor(KeyEvent.KEYCODE_DPAD_LEFT)
             "→" -> moveCursor(KeyEvent.KEYCODE_DPAD_RIGHT)
             "Select" -> {
@@ -270,13 +276,17 @@ class FluidKeyboardService : InputMethodService() {
         // Dispatch the action advertised by the focused EditorInfo directly through the
         // current InputConnection. This targets the editor that owns the connection and
         // avoids relying on InputMethodService's default-action fallback heuristics.
-        val performed = action != EditorInfo.IME_ACTION_UNSPECIFIED && (
+        Log.d(TAG, "performEditorAction requested=$action connection=${connection != null}")
+        val directPerformed = action != EditorInfo.IME_ACTION_UNSPECIFIED &&
+            connection.performEditorAction(action)
+        val performed = directPerformed || (action != EditorInfo.IME_ACTION_UNSPECIFIED && (
             connection.performEditorAction(action) ||
                 // InputMethodService provides the platform's default dispatch path. Some
                 // editors wrap InputConnection and return false from the direct call even
                 // when their advertised action is supported.
                 sendDefaultEditorAction(true)
-            )
+            ))
+        Log.d(TAG, "editor action direct=$directPerformed final=$performed")
         privacyStatus?.text = if (performed) {
             "Fluid Keyboard · dispatched ${actionLabel()}"
         } else {
@@ -358,3 +368,4 @@ internal object EditorPrivacyPolicy {
         }
     }
 }
+
