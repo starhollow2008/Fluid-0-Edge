@@ -42,7 +42,10 @@ class LauncherSpacesInstrumentedTest {
             val name = device.wait(Until.findObject(By.desc("Create Space name")), 5_000)
             assertTrue("Space name editor was not exposed", name != null)
             name.setText("Work")
-            device.findObject(By.text("Create")).click()
+            // UiAutomator text entry can open the soft keyboard; dismiss it before tapping
+            // the dialog action so the click cannot be intercepted by the IME surface.
+            device.pressBack()
+            device.wait(Until.findObject(By.text("Create")), 5_000).click()
 
             assertTrue(
                 "Create Space dialog did not close after submission",
