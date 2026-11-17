@@ -248,7 +248,11 @@ class FluidKeyboardService : InputMethodService() {
     }
 
     private fun performEditorAction() {
-        val connection = currentInputConnection ?: return
+        val connection = currentInputConnection
+        if (connection == null) {
+            privacyStatus?.text = "Fluid Keyboard · editor connection unavailable"
+            return
+        }
         finishTrackedComposition()
         val action = when (currentAction) {
             EditorInfo.IME_ACTION_GO,
