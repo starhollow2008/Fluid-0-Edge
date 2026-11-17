@@ -83,6 +83,10 @@ class KeyboardImeInstrumentedTest {
             val search = device.wait(Until.findObject(By.desc("Editor action Search")), 5_000)
             assertTrue("Editor action key did not use the Search label", search != null)
             search.click()
+            val clickReceived = device.wait(
+                Until.hasObject(By.textContains("Fluid Keyboard · action key pressed")),
+                2_000,
+            )
             val dispatched = device.wait(
                 Until.hasObject(By.textContains("Fluid Keyboard · dispatched Search")),
                 5_000,
@@ -105,7 +109,7 @@ class KeyboardImeInstrumentedTest {
             }
             assertEquals(
                 "Search editor action should reach the focused EditText. " +
-                    "IME diagnostics: dispatched=$dispatched, noAction=$noAction, " +
+                    "IME diagnostics: clickReceived=$clickReceived, dispatched=$dispatched, noAction=$noAction, " +
                     "targetVisible=$targetReceived, fallbackVisible=$fallbackReceived",
                 "Search editor action received (id=${android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH}).",
                 statusValue,
