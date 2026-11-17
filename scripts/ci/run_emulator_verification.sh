@@ -30,6 +30,12 @@ elif ! timeout 90 adb install -r "$PROVIDER_APK"; then
   instrumentation_status=1
 fi
 
+# The emulator HOME process can enter an ANR while headless UI tests launch many activities.
+# Fluid tests launch their own Activities explicitly; stop the stock launcher so its ANR dialog
+# cannot cover the UI Gallery or instrumentation surfaces.
+adb shell am force-stop com.android.launcher3 >/dev/null 2>&1 || true
+adb shell am force-stop com.google.android.apps.nexuslauncher >/dev/null 2>&1 || true
+
 if python3 scripts/ci/capture_ui_gallery.py; then
   gallery_status=0
 else
