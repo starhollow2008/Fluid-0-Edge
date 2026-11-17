@@ -18,8 +18,9 @@ class CameraPermissionInstrumentedTest {
 
     @Test
     fun deniedCameraPermissionShowsSafeFallbackAndExplicitGrantAction() {
-        device.executeShellCommand("pm revoke app.fluid.capture android.permission.CAMERA")
-
+        // CI resets CAMERA before instrumentation starts. Do not revoke it from this
+        // process: Android terminates the target UID when a runtime permission changes,
+        // which also terminates the in-process instrumentation runner.
         ActivityScenario.launch(CameraPreviewActivity::class.java).use {
             assertTrue(
                 "Permission explanation was not shown",
@@ -36,23 +37,21 @@ class CameraPermissionInstrumentedTest {
     }
 
     @Test
-    fun cameraPermissionRevocationIsDetectedWhenActivityResumes() {
-        device.executeShellCommand("pm grant app.fluid.capture android.permission.CAMERA")
-
+    fun deniedPermissionStateIsRecheckedWhenActivityResumes() {
         ActivityScenario.launch(CameraPreviewActivity::class.java).use { scenario ->
             assertTrue(
-                "Capture screen did not open",
-                device.wait(Until.hasObject(By.text("Camera preview")), 8_000),
+                "Capture screen did not start in the denied-permission state",
+                device.wait(
+                    Until.hasObject(By.text("Camera permission is required for live preview.")),
+                    8_000,
+                ),
             )
 
-            // Revoke while the Activity is alive, then force a pause/resume so the
-            // lifecycle observer re-reads PackageManager rather than trusting stale state.
-            device.executeShellCommand("pm revoke app.fluid.capture android.permission.CAMERA")
             scenario.moveToState(Lifecycle.State.STARTED)
             scenario.moveToState(Lifecycle.State.RESUMED)
 
             assertTrue(
-                "Permission revocation was not reflected after resume",
+                "Denied permission state was not retained after Activity resume",
                 device.wait(
                     Until.hasObject(By.text("Camera permission is unavailable. Grant it to resume preview.")),
                     8_000,
