@@ -163,7 +163,13 @@ class FluidKeyboardService : InputMethodService() {
                     "→" -> "Move cursor right"
                     else -> label
                 }
-                setOnClickListener { handleKey(label) }
+                setOnClickListener {
+                    if (label == "Enter") {
+                        Log.d(TAG, "action key click listener invoked")
+                        privacyStatus?.text = "Fluid Keyboard · action key pressed"
+                    }
+                    handleKey(label)
+                }
             }
             val weight = when (label) {
                 "Space" -> 2.2f
