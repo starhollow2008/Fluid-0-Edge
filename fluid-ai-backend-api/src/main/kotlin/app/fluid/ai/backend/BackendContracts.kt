@@ -271,7 +271,6 @@ enum class InferenceFinishReason {
     END_OF_TURN,
     STOP_SEQUENCE,
     OUTPUT_LIMIT,
-    CANCELLED,
 }
 
 sealed interface InferenceEvent {
