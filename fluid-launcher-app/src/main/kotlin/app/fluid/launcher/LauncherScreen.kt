@@ -1,5 +1,6 @@
 package app.fluid.launcher
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -21,6 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
@@ -32,15 +34,22 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import app.fluid.icons.IconRenderOutput
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 
@@ -52,6 +61,7 @@ internal fun LauncherScreen(
     favoriteIds: List<String>,
     query: String,
     loading: Boolean,
+    iconLoader: LauncherIconLoader,
     onQueryChanged: (String) -> Unit,
     onOpenHomeRole: () -> Unit,
     onOpenHomeSettings: () -> Unit,
@@ -137,6 +147,7 @@ internal fun LauncherScreen(
                             LauncherAppRow(
                                 app = app,
                                 favorite = true,
+                                iconLoader = iconLoader,
                                 onLaunch = { onLaunch(app) },
                                 onToggleFavorite = { onToggleFavorite(app) },
                                 onMoveUp = { onMoveFavorite(app, -1) },
@@ -186,6 +197,7 @@ internal fun LauncherScreen(
                             LauncherAppRow(
                                 app = app,
                                 favorite = app.id in favoriteIds,
+                                iconLoader = iconLoader,
                                 onLaunch = { onLaunch(app) },
                                 onToggleFavorite = { onToggleFavorite(app) },
                                 showReorder = false,
@@ -253,6 +265,7 @@ private fun SectionHeader(text: String) {
 private fun LauncherAppRow(
     app: LauncherApp,
     favorite: Boolean,
+    iconLoader: LauncherIconLoader,
     onLaunch: () -> Unit,
     onToggleFavorite: () -> Unit,
     onMoveUp: (() -> Unit)? = null,
@@ -265,15 +278,7 @@ private fun LauncherAppRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .width(38.dp)
-                    .height(38.dp)
-                    .background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(app.initial, fontWeight = FontWeight.SemiBold)
-            }
+            LauncherAppIcon(app = app, favorite = favorite, iconLoader = iconLoader)
             Column(
                 modifier = Modifier.weight(1f).clickable(onClick = onLaunch),
                 verticalArrangement = Arrangement.Center,
@@ -314,4 +319,44 @@ private fun LauncherAppRow(
 private fun sectionFor(label: String): String {
     val initial = label.trim().firstOrNull()?.uppercaseChar() ?: return "#"
     return if (initial in 'A'..'Z') initial.toString() else "#"
+}
+
+
+@Composable
+private fun LauncherAppIcon(
+    app: LauncherApp,
+    favorite: Boolean,
+    iconLoader: LauncherIconLoader,
+) {
+    var output by remember(app.id, app.packageLastUpdateTime) {
+        mutableStateOf<IconRenderOutput?>(null)
+    }
+
+    DisposableEffect(iconLoader, app.id, app.packageLastUpdateTime) {
+        val request = iconLoader.request(app, favorite) { next -> output = next }
+        onDispose { request.cancel() }
+    }
+
+    val bitmap = output?.bitmap?.takeUnless { it.isRecycled }
+    if (bitmap != null) {
+        Image(
+            bitmap = bitmap.asImageBitmap(),
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .width(38.dp)
+                .height(38.dp)
+                .clip(RoundedCornerShape(10.dp)),
+        )
+    } else {
+        Box(
+            modifier = Modifier
+                .width(38.dp)
+                .height(38.dp)
+                .background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(app.initial, fontWeight = FontWeight.SemiBold)
+        }
+    }
 }
