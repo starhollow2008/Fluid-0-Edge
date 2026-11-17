@@ -68,8 +68,8 @@ The deterministic rendering module is implemented in PR #119, and issue #16 now 
 
 - [ ] Model manifest and compatibility metadata.
 - [ ] Model download/import, integrity validation and storage management.
-- [ ] Inference backend interface and llama.cpp adapter. (#52 contract API in review; #53 native adapter remains separate)
-- [ ] Runtime memory budgeting, load/unload and cancellation.
+- [ ] Inference backend interface and llama.cpp adapter. (#52 backend contract merged; #53 native adapter remains separate)
+- [ ] Runtime memory budgeting, load/unload and cancellation. (#54 conservative estimate/admission merged; runtime-specific calibration remains part of #53)
 - [ ] One text-model end-to-end test on supported Android hardware.
 - [ ] Capability tool execution with permission checks.
 - [ ] Sessions, task history and user-controlled retention.

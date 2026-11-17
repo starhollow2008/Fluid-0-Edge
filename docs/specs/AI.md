@@ -141,6 +141,22 @@ Actual budgets must be computed from runtime memory signals and device testing. 
 
 Required lifecycle states: `not_installed`, `available`, `queued`, `loading`, `ready`, `running`, `unloading`, `failed`, `evicted`. Model loads are serialized or explicitly scheduled to prevent memory spikes. Support cancellation, inactivity eviction, Android memory-pressure callbacks, battery saver and thermal throttling.
 
+### 6.1 Memory estimate and admission contract
+
+The standalone `:fluid-ai-memory-manager` module performs category-level admission before a backend starts allocating model resources. It accounts for weights, context-sized KV cache, runtime activations, baseline and adapter-specific backend buffers, transient multimodal input buffers, the owning app's current working set, manifest safety headroom and an additional device-policy reserve.
+
+Runtime estimates for activations and backend buffers are required inputs. Multimodal models/tasks also require an explicit input-buffer estimate; a text-only model may use zero for that category. Missing estimates produce an incomplete result and cannot obtain a reservation. Arithmetic uses checked byte operations; overflow is a typed failure, never a wrapped small allocation.
+
+The device budget is constrained by all of:
+- current system-available memory minus an OS/system reserve;
+- a conservative profile fraction of physical RAM, reduced by the app's existing working set;
+- an optional user-selected cap;
+- additional safety headroom retained in the model's estimate.
+
+The app working set is included in the reported total device working set and is subtracted from the physical-RAM profile cap once. The reservation is for additional inference allocations, so existing app memory is not reserved a second time. Reservations are acquired atomically before backend load and held until unload, load failure or cancellation cleanup completes. Closing a reservation is idempotent. Concurrent callers cannot over-commit the same available budget.
+
+Actual peak-memory telemetry records model ID, estimated and observed peak bytes, overrun and timestamp only. Prompts, outputs, media and other task content are not included. Emulator contract tests verify arithmetic, missing-estimate rejection, device-budget caps, concurrent reservation and release behavior; physical device sampling is still required to calibrate real per-runtime activation/buffer estimates and profile thresholds.
+
 ## 7. Sessions and memory
 
 Borrow Pi-Bolt's persistent session, extension and long-running task concepts without embedding Pi-Bolt itself. A session contains task state, selected model/backend, bounded context, tool history and timestamps. Session branching is useful for alternative task paths; it is not required for every transient keyboard request.
