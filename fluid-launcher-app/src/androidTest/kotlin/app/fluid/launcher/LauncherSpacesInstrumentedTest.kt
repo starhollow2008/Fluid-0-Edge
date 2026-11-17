@@ -44,9 +44,14 @@ class LauncherSpacesInstrumentedTest {
             name.setText("Work")
             device.findObject(By.text("Create")).click()
 
+            // App discovery can still be running after the Space dialog is dismissed. The
+            // launcher intentionally keeps the app list in a loading state until PackageManager
+            // discovery completes, so wait for that state before asserting the selected Space.
+            device.wait(Until.gone(By.text("Loading installed apps…")), 20_000)
             assertTrue(
-                "New Space was not selected after creation",
-                device.wait(Until.hasObject(By.text("Choose apps for Work")), 5_000),
+                "New Space was not selected or app discovery did not complete",
+                device.wait(Until.hasObject(By.text("Done choosing apps")), 8_000) &&
+                    device.wait(Until.hasObject(By.text("Choose apps for Work")), 8_000),
             )
             val search = searchField()
             assertTrue("Search field was not available while managing a Space", search != null)
