@@ -10,6 +10,7 @@ kotlin {
 dependencies {
     api(project(":fluid-ai-catalog"))
     api(project(":fluid-ai-backend-api"))
+    api(libs.kotlinx.coroutines.core)
 
     testImplementation(libs.junit)
 }
