@@ -645,8 +645,12 @@ private fun LauncherAppRow(
             Column(
                 modifier = Modifier
                     .weight(1f)
+                    .semantics(mergeDescendants = true) {
+                        contentDescription = "App actions for ${app.label}"
+                    }
                     .combinedClickable(
                         onClick = onLaunch,
+                        onLongClickLabel = "Show app actions",
                         onLongClick = {
                             onLongPressHaptic()
                             menuExpanded = true
