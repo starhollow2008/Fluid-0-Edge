@@ -343,9 +343,11 @@ internal class FakeInferenceBackend(
                 ),
             )
         } finally {
-            modelLifecycleMutex.withLock {
-                activeRequests.remove(request.id, active)
-                publishState()
+            withContext(NonCancellable) {
+                modelLifecycleMutex.withLock {
+                    activeRequests.remove(request.id, active)
+                    publishState()
+                }
             }
         }
     }
