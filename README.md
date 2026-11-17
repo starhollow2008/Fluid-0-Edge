@@ -88,6 +88,7 @@ fluid-core-settings/  Shared settings schema and migrations
 fluid-icon-rendering/  Bounded Drawable normalization, map extraction and dimensional presets
 fluid-ai-catalog/    Versioned model metadata and verified artifact intake
 fluid-ai-backend-api/ Backend-neutral inference contract and coroutine streaming API
+fluid-ai-memory-manager/ Memory estimation, admission budgets and reservations
 fluid-launcher-app/  Independent HOME app with local index, favorites and search
 sample-provider/      Sample provider package (two harmless capabilities)
 sample-client/        Sample client package (discovery + invocation demo)
