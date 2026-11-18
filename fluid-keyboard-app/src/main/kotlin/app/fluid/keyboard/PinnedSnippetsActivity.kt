@@ -143,7 +143,9 @@ class PinnedSnippetsActivity : ComponentActivity() {
             .setPositiveButton("Save", null)
             .create()
         dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).apply {
+                contentDescription = "Save pinned snippet"
+                setOnClickListener {
                 val result = if (existing == null) {
                     store.add(title.text.toString(), text.text.toString()) != null
                 } else {
@@ -164,14 +166,19 @@ class PinnedSnippetsActivity : ComponentActivity() {
     }
 
     private fun confirmRemove(snippet: PinnedSnippet) {
-        AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this)
             .setTitle("Remove pinned snippet?")
             .setMessage("Remove \"" + snippet.title + "\" from your pinned snippets?")
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Remove") { _, _ ->
                 if (store.remove(snippet.id)) renderSnippets()
             }
-            .show()
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).contentDescription =
+                "Confirm remove pinned snippet"
+        }
+        dialog.show()
     }
 
     private fun renderSnippets() {
