@@ -60,6 +60,8 @@ class PinnedSnippetsInstrumentedTest {
             val title = device.wait(Until.findObject(By.hint("Snippet title")), 5_000)
             assertTrue("Snippet title editor was not shown", title != null)
             title.setText("Renamed pin")
+            // Dismiss the editor IME so the AlertDialog action row is visible to UIAutomator.
+            device.pressBack()
             val save = device.wait(Until.findObject(By.text("Save")), 5_000)
             assertTrue("Save action was not available in the rename dialog", save != null)
             save.click()
@@ -75,7 +77,9 @@ class PinnedSnippetsInstrumentedTest {
             )
             assertTrue("Remove action was not available", remove != null)
             remove.click()
-            device.wait(Until.findObject(By.text("Remove")), 5_000).click()
+            val confirmRemove = device.wait(Until.findObject(By.text("Remove")), 5_000)
+            assertTrue("Remove confirmation action was not shown", confirmRemove != null)
+            confirmRemove.click()
 
             assertTrue(
                 "Removed pin remained visible",
