@@ -404,7 +404,7 @@ class FluidKeyboardService : InputMethodService() {
                 when (item.title.toString()) {
                     "Paste current clipboard" -> pasteFromClipboard()
                     "Pin current clipboard" -> pinClipboardText()
-                    "Insert pinned snippet (" + pinCount + ")" -> showPinnedSnippets(anchor)
+                    "Insert pinned snippet (" + pinCount + ")" -> anchor.post { showPinnedSnippets(anchor) }
                     "Manage pinned snippets" -> openPinnedSnippetManager()
                 }
                 true
@@ -513,7 +513,7 @@ class FluidKeyboardService : InputMethodService() {
             menu.add("Keyboard settings")
             setOnMenuItemClickListener { item ->
                 when (item.title.toString()) {
-                    "Emoji" -> showEmojiMenu(anchor)
+                    "Emoji" -> anchor.post { showEmojiMenu(anchor) }
                     "Languages" -> selectInputLanguage()
                     "Keyboard settings" -> openKeyboardSettings()
                 }
