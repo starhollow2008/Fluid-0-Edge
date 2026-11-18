@@ -327,6 +327,13 @@ internal class LlamaCppInferenceBackendImpl(
             if (activeRequests.putIfAbsent(request.id, active) != null) {
                 throw BackendInferenceException("Inference request ID is already active.")
             }
+            try {
+                native.beginRequest(request.id.value)
+            } catch (error: Throwable) {
+                activeRequests.remove(request.id, active)
+                active.completed.complete(Unit)
+                throw BackendInferenceException("Native request registration failed.", error)
+            }
             publishState()
 
             val sequence = AtomicInteger()
