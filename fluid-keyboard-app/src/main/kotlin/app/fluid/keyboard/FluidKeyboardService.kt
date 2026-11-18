@@ -194,7 +194,6 @@ class FluidKeyboardService : InputMethodService() {
         suggestionStrip = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = android.view.Gravity.CENTER
-            minHeight = dp(38)
             contentDescription = "Typing suggestions"
             isFocusable = false
         }
