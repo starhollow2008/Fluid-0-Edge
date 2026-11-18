@@ -344,6 +344,10 @@ class KeyboardImeInstrumentedTest {
                     3_000,
                 ),
             )
+            assertTrue(
+                "The dismissal control should also disappear with the candidate row",
+                device.wait(Until.gone(By.desc("Dismiss suggestions")), 3_000),
+            )
 
             val finalLetter = device.wait(Until.findObject(By.text("l")), 5_000)
             assertTrue("The next letter key was not available", finalLetter != null)
