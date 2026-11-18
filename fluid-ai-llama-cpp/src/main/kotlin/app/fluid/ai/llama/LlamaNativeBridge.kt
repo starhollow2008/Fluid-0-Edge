@@ -25,6 +25,7 @@ internal class LlamaNativeBridge {
         threadCount: Int,
     ): Long
 
+    external fun nativeBeginLoad(loadId: String)
     external fun nativeCancelLoad(loadId: String)
 
     /**
