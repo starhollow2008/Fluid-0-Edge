@@ -98,8 +98,18 @@ class KeyboardLearningStoreTest {
         val store = PreferencesKeyboardLearningStore(MemoryPreferences())
         store.setEnabled(true)
 
+        fun alphabetic(index: Int): String {
+            var value = index
+            val result = StringBuilder()
+            do {
+                result.append(('a'.code + value % 26).toChar())
+                value = value / 26 - 1
+            } while (value >= 0)
+            return result.reverse().toString()
+        }
+
         repeat(512) { index ->
-            assertTrue(store.remember("word" + index))
+            assertTrue(store.remember("word" + alphabetic(index)))
         }
         assertFalse(store.remember("overflow"))
         assertEquals(512, store.list().size)
