@@ -10,6 +10,7 @@ import android.util.Log
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodSubtype
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.LinearLayout
@@ -79,6 +80,12 @@ class FluidKeyboardService : InputMethodService() {
         currentAction = info.imeOptions and EditorInfo.IME_MASK_ACTION
         Log.d(TAG, "onStartInputView action=$currentAction connection=${currentInputConnection != null}")
         refreshInputState()
+        requestSuggestions()
+    }
+
+    override fun onCurrentInputMethodSubtypeChanged(newSubtype: InputMethodSubtype) {
+        super.onCurrentInputMethodSubtypeChanged(newSubtype)
+        dismissedSuggestionContext = null
         requestSuggestions()
     }
 
@@ -536,15 +543,15 @@ class FluidKeyboardService : InputMethodService() {
             return
         }
 
-        val editorLocale = currentInputEditorInfo?.hintLocales
-            ?.takeIf { !it.isEmpty }
-            ?.get(0)
-            ?.toLanguageTag()
         val subtypeLocale = (getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)
             ?.currentInputMethodSubtype
             ?.locale
             ?.takeIf(String::isNotBlank)
-        val localeTag = editorLocale ?: subtypeLocale ?: Locale.getDefault().toLanguageTag()
+        val editorLocale = currentInputEditorInfo?.hintLocales
+            ?.takeIf { !it.isEmpty }
+            ?.get(0)
+            ?.toLanguageTag()
+        val localeTag = subtypeLocale ?: editorLocale ?: Locale.getDefault().toLanguageTag()
         val contextKey = "$localeTag|$lastCommittedWord|$composing"
         // Do not leave a previous candidate tappable while a newer async result is pending.
         clearSuggestionViews()
@@ -619,15 +626,15 @@ class FluidKeyboardService : InputMethodService() {
     }
 
     private fun currentSuggestionLocaleTag(): String {
-        val editorLocale = currentInputEditorInfo?.hintLocales
-            ?.takeIf { !it.isEmpty }
-            ?.get(0)
-            ?.toLanguageTag()
         val subtypeLocale = (getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)
             ?.currentInputMethodSubtype
             ?.locale
             ?.takeIf(String::isNotBlank)
-        return editorLocale ?: subtypeLocale ?: Locale.getDefault().toLanguageTag()
+        val editorLocale = currentInputEditorInfo?.hintLocales
+            ?.takeIf { !it.isEmpty }
+            ?.get(0)
+            ?.toLanguageTag()
+        return subtypeLocale ?: editorLocale ?: Locale.getDefault().toLanguageTag()
     }
 
     private fun clearSuggestionViews() {
