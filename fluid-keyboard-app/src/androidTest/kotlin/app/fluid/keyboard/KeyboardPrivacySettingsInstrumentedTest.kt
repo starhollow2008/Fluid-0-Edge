@@ -60,7 +60,13 @@ class KeyboardPrivacySettingsInstrumentedTest {
                 )
                 assertTrue("Individual word removal control was missing", remove != null)
                 remove.click()
-                assertTrue("Individual word removal did not update storage", store.list().isEmpty())
+                // Verify through the settings UI itself. The instrumentation process can
+                // hold a separate SharedPreferences cache from the Activity process.
+                scenario.recreate()
+                assertTrue(
+                    "Individual word removal did not update the visible lexicon",
+                    device.wait(Until.hasObject(By.text("No learned words.")), 5_000),
+                )
 
                 assertTrue(store.remember("launcher", sensitiveEditor = false))
                 scenario.recreate()
