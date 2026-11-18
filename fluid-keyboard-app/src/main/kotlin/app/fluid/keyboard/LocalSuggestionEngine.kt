@@ -149,7 +149,7 @@ internal class LocalSuggestionEngine(
     }
 
     private fun languageFor(localeTag: String): String =
-        Locale.forLanguageTag(localeTag).language.lowercase(Locale.ROOT)
+        Locale.forLanguageTag(localeTag.replace('_', '-')).language.lowercase(Locale.ROOT)
             .takeIf { it in WORDS }
             ?: LANGUAGE_ENGLISH
 
