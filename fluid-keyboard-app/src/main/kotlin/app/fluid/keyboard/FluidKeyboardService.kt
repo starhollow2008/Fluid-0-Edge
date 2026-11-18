@@ -50,7 +50,7 @@ class FluidKeyboardService : InputMethodService() {
     private var suggestionStrip: LinearLayout? = null
     private var suggestionController: LocalSuggestionController? = null
     private var lastCommittedWord: String? = null
-    private var suggestionsDismissedForCurrentInput = false
+    private var dismissedSuggestionContext: Pair<String, String?>? = null
     private var languageKey: Button? = null
     private var actionKey: Button? = null
     private var shifted = true
@@ -67,7 +67,7 @@ class FluidKeyboardService : InputMethodService() {
         suggestionController?.cancel()
         finishTrackedComposition()
         lastCommittedWord = null
-        suggestionsDismissedForCurrentInput = false
+        dismissedSuggestionContext = null
         super.onStartInput(attribute, restarting)
         shifted = true
         sensitiveEditor = EditorPrivacyPolicy.isSensitive(attribute)
@@ -88,7 +88,7 @@ class FluidKeyboardService : InputMethodService() {
 
     override fun onCurrentInputMethodSubtypeChanged(newSubtype: InputMethodSubtype) {
         super.onCurrentInputMethodSubtypeChanged(newSubtype)
-        suggestionsDismissedForCurrentInput = false
+        dismissedSuggestionContext = null
         requestSuggestions()
     }
 
@@ -132,7 +132,7 @@ class FluidKeyboardService : InputMethodService() {
         suggestionController?.cancel()
         finishTrackedComposition()
         lastCommittedWord = null
-        suggestionsDismissedForCurrentInput = false
+        dismissedSuggestionContext = null
         clearSuggestionViews()
         sensitiveEditor = false
         currentAction = EditorInfo.IME_ACTION_UNSPECIFIED
@@ -330,7 +330,7 @@ class FluidKeyboardService : InputMethodService() {
         val connection = currentInputConnection ?: return
         composing.append(value)
         connection.setComposingText(composing.toString(), 1)
-        suggestionsDismissedForCurrentInput = false
+        dismissedSuggestionContext = null
         requestSuggestions()
     }
 
@@ -342,7 +342,7 @@ class FluidKeyboardService : InputMethodService() {
         finishTrackedComposition()
         connection.commitText(value, 1)
         shifted = true
-        suggestionsDismissedForCurrentInput = false
+        dismissedSuggestionContext = null
         refreshInputState()
         requestSuggestions()
     }
@@ -357,7 +357,7 @@ class FluidKeyboardService : InputMethodService() {
                 connection.setComposingText("", 1)
                 connection.finishComposingText()
             }
-            suggestionsDismissedForCurrentInput = false
+            dismissedSuggestionContext = null
             requestSuggestions()
             return
         }
@@ -365,7 +365,7 @@ class FluidKeyboardService : InputMethodService() {
         // Code-point deletion avoids splitting surrogate pairs in editors that contain emoji.
         connection.deleteSurroundingTextInCodePoints(1, 0)
         lastCommittedWord = null
-        suggestionsDismissedForCurrentInput = false
+        dismissedSuggestionContext = null
         requestSuggestions()
     }
 
@@ -556,7 +556,7 @@ class FluidKeyboardService : InputMethodService() {
         currentInputConnection?.commitText(value, 1)
         lastCommittedWord = null
         shifted = true
-        suggestionsDismissedForCurrentInput = false
+        dismissedSuggestionContext = null
         refreshInputState()
         requestSuggestions()
     }
@@ -643,7 +643,8 @@ class FluidKeyboardService : InputMethodService() {
         val localeTag = subtypeLocale ?: editorLocale ?: Locale.getDefault().toLanguageTag()
         // Do not leave a previous candidate tappable while a newer async result is pending.
         clearSuggestionViews()
-        if (suggestionsDismissedForCurrentInput) {
+        val suggestionContext = composing.toString() to lastCommittedWord
+        if (dismissedSuggestionContext == suggestionContext) {
             suggestionController?.cancel()
             clearSuggestionViews()
             return
@@ -672,7 +673,11 @@ class FluidKeyboardService : InputMethodService() {
         // A result may already have been posted to the main executor when the user dismisses
         // the row. Re-check the current UI policy at render time so that a queued callback
         // cannot resurrect candidates after the dismissal action.
-        if (sensitiveEditor || suggestionsDismissedForCurrentInput || suggestions.isEmpty()) return
+        if (sensitiveEditor || suggestions.isEmpty()) {
+            strip.visibility = View.GONE
+            return
+        }
+        strip.visibility = View.VISIBLE
 
         suggestions.take(3).forEach { suggestion ->
             val button = Button(this).apply {
@@ -706,7 +711,7 @@ class FluidKeyboardService : InputMethodService() {
                 setPadding(0, 0, 0, 0)
                 contentDescription = "Dismiss suggestions"
                 setOnClickListener {
-                    suggestionsDismissedForCurrentInput = true
+                    dismissedSuggestionContext = composing.toString() to lastCommittedWord
                     suggestionController?.cancel()
                     clearSuggestionViews()
                 }
@@ -716,7 +721,10 @@ class FluidKeyboardService : InputMethodService() {
     }
 
     private fun clearSuggestionViews() {
-        suggestionStrip?.removeAllViews()
+        suggestionStrip?.apply {
+            removeAllViews()
+            visibility = View.GONE
+        }
     }
 
     private fun applySuggestion(suggestion: KeyboardSuggestion) {
@@ -729,7 +737,7 @@ class FluidKeyboardService : InputMethodService() {
                 composing.clear()
                 composing.append(suggestion.text)
                 connection.setComposingText(composing.toString(), 1)
-                suggestionsDismissedForCurrentInput = false
+                dismissedSuggestionContext = null
                 requestSuggestions()
             }
             SuggestionKind.NEXT_WORD -> {
@@ -737,7 +745,7 @@ class FluidKeyboardService : InputMethodService() {
                 connection.commitText(suggestion.text + " ", 1)
                 lastCommittedWord = suggestion.text
                 shifted = true
-                suggestionsDismissedForCurrentInput = false
+                dismissedSuggestionContext = null
                 refreshInputState()
                 requestSuggestions()
             }
