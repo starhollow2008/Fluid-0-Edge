@@ -96,18 +96,32 @@ class LauncherSpacesInstrumentedTest {
             )
 
             scenario.recreate()
-            device.wait(Until.findObject(By.text("Work")), 8_000).click()
+            val openWorkSpace = device.wait(Until.findObject(By.desc("Open Space Work")), 8_000)
+            assertTrue("Space selector did not expose a unique Work action", openWorkSpace != null)
+            openWorkSpace.click()
+            assertTrue(
+                "Work Space was not selected after Activity recreation",
+                device.wait(Until.hasObject(By.desc("Space Work selected")), 5_000),
+            )
             assertTrue(
                 "Space was not restored after Activity recreation",
                 device.wait(Until.hasObject(By.desc("Remove Fluid Core from favorites")), 8_000),
             )
 
-            device.findObject(By.text("All apps")).click()
+            val showAllApps = device.wait(Until.findObject(By.desc("Show all apps")), 5_000)
+            assertTrue("Global All apps selector was not exposed", showAllApps != null)
+            showAllApps.click()
+            assertTrue(
+                "Global All apps view was not selected",
+                device.wait(Until.hasObject(By.desc("All apps selected")), 5_000),
+            )
             assertTrue(
                 "Space favorites leaked into the global All apps favorites",
                 !device.wait(Until.hasObject(By.text("Favorites")), 2_000),
             )
-            device.findObject(By.text("Work")).click()
+            val reopenWorkSpace = device.wait(Until.findObject(By.desc("Open Space Work")), 5_000)
+            assertTrue("Work Space selector disappeared from All apps", reopenWorkSpace != null)
+            reopenWorkSpace.click()
             assertTrue(
                 "Space favorites were not isolated from the global app list",
                 device.wait(Until.hasObject(By.text("Favorites")), 5_000),
