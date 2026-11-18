@@ -168,7 +168,7 @@ class FluidKeyboardService : InputMethodService() {
             suggestionStrip,
             LinearLayout.LayoutParams(0, dp(38), 1f),
         )
-        languageKey = toolbarButton("EN", "Select input language") {
+        languageKey = toolbarButton("🌐", "Select input language") {
             selectInputLanguage()
         }
         toolbar.addView(languageKey, LinearLayout.LayoutParams(dp(44), dp(38)))
