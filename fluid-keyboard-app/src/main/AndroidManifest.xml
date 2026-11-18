@@ -17,6 +17,11 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".KeyboardPrivacySettingsActivity"
+            android:exported="false"
+            android:label="Personalization &amp; privacy" />
+
         <service
             android:name=".FluidKeyboardService"
             android:label="Fluid Keyboard"
