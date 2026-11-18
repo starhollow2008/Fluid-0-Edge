@@ -225,7 +225,10 @@ class KeyboardImeInstrumentedTest {
         store.setEnabled(true)
         try {
             ActivityScenario.launch(KeyboardActivity::class.java).use {
-                val editor = device.findObject(By.desc("Standard text input test field"))
+                val editor = device.wait(
+                    Until.findObject(By.desc("Standard text input test field")),
+                    5_000,
+                )
                 assertTrue("Standard text editor was not shown", editor != null)
                 editor.click()
 
@@ -242,10 +245,16 @@ class KeyboardImeInstrumentedTest {
                     "An opted-in word should be learned when the composing region is committed",
                     store.list().any { it.word == "private" },
                 )
+            }
 
-                val password = device.findObject(By.desc("Sensitive password input test field"))
+            ActivityScenario.launch(KeyboardActivity::class.java).use {
+                val password = device.wait(
+                    Until.findObject(By.desc("Sensitive password input test field")),
+                    5_000,
+                )
                 assertTrue("Password editor was not shown", password != null)
                 password.click()
+
                 listOf("S", "e", "c", "r", "e", "t").forEach { key ->
                     val button = device.wait(Until.findObject(By.text(key)), 5_000)
                     assertTrue("Password entry key $key was not shown", button != null)
