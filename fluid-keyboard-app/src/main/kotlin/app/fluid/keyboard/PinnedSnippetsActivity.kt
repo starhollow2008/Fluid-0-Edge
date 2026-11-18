@@ -209,7 +209,7 @@ class PinnedSnippetsActivity : ComponentActivity() {
             )
             actions.addView(
                 Button(this).apply {
-                    text = "Remove"
+                    text = "Delete pin"
                     contentDescription = "Remove pinned snippet " + snippet.title
                     setOnClickListener { confirmRemove(snippet) }
                 },
