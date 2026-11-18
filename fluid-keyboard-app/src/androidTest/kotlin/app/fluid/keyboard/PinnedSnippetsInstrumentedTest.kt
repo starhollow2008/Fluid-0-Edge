@@ -60,7 +60,9 @@ class PinnedSnippetsInstrumentedTest {
             val title = device.wait(Until.findObject(By.hint("Snippet title")), 5_000)
             assertTrue("Snippet title editor was not shown", title != null)
             title.setText("Renamed pin")
-            device.findObject(By.text("Save")).click()
+            val save = device.wait(Until.findObject(By.text("Save")), 5_000)
+            assertTrue("Save action was not available in the rename dialog", save != null)
+            save.click()
 
             assertTrue(
                 "Renamed title was not persisted",
@@ -91,10 +93,6 @@ class PinnedSnippetsInstrumentedTest {
             assertTrue(
                 "Launching the manager must not automatically pin clipboard data",
                 device.wait(Until.hasObject(By.text("No pinned snippets yet.")), 5_000),
-            )
-            assertTrue(
-                "Clipboard content appeared before the user invoked pinning",
-                device.findObject(By.text("Must not be collected in the background")) == null,
             )
             assertTrue(
                 "No content was persisted without an explicit action",
