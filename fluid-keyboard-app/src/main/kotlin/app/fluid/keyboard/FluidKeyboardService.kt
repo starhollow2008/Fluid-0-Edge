@@ -404,7 +404,7 @@ class FluidKeyboardService : InputMethodService() {
                 when (item.title.toString()) {
                     "Paste current clipboard" -> pasteFromClipboard()
                     "Pin current clipboard" -> pinClipboardText()
-                    "Insert pinned snippet (" + pinCount + ")" -> showPinnedSnippets()
+                    "Insert pinned snippet (" + pinCount + ")" -> showPinnedSnippets(anchor)
                     "Manage pinned snippets" -> openPinnedSnippetManager()
                 }
                 true
@@ -455,28 +455,27 @@ class FluidKeyboardService : InputMethodService() {
         }
     }
 
-    private fun showPinnedSnippets() {
+    private fun showPinnedSnippets(anchor: View) {
         if (sensitiveEditor) return
         val snippets = pinnedSnippetStore.list()
         if (snippets.isEmpty()) {
-            android.app.AlertDialog.Builder(this)
-                .setTitle("Pinned snippets")
-                .setMessage("No pinned snippets yet.")
-                .setPositiveButton("Manage pins") { _, _ -> openPinnedSnippetManager() }
-                .setNegativeButton("Close", null)
-                .show()
+            Toast.makeText(this, "No pinned snippets yet.", Toast.LENGTH_SHORT).show()
             return
         }
-        val labels = snippets.map { snippet ->
-            val preview = snippet.text.replace(Regex("\\s+"), " ").take(52)
-            snippet.title + ": " + preview
-        }.toTypedArray()
-        android.app.AlertDialog.Builder(this)
-            .setTitle("Insert pinned snippet")
-            .setItems(labels) { _, index -> commitInsertedText(snippets[index].text) }
-            .setPositiveButton("Manage pins") { _, _ -> openPinnedSnippetManager() }
-            .setNegativeButton("Close", null)
-            .show()
+
+        // IME service contexts do not own an Activity window token. Use an anchored PopupMenu
+        // in the input-method window rather than AlertDialog, which crashes with BadTokenException.
+        PopupMenu(this, anchor).apply {
+            snippets.forEachIndexed { index, snippet ->
+                val preview = snippet.text.replace(Regex("\\s+"), " ").take(52)
+                menu.add(0, index, index, snippet.title + ": " + preview)
+            }
+            setOnMenuItemClickListener { item ->
+                snippets.getOrNull(item.itemId)?.let { commitInsertedText(it.text) }
+                true
+            }
+            show()
+        }
     }
 
     private fun openPinnedSnippetManager() {
