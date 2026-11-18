@@ -44,7 +44,9 @@ Require a user gesture or explicit confirmation for sending messages, placing ca
 - Suppress personalization and AI context in password/sensitive fields.
 - Never log raw typed text.
 - Do not upload text for autocomplete by default.
-- Make learning opt-in and provide inspect/clear controls.
+- Make learning opt-in and disabled by default; provide inspect, individual remove, disable and clear-all controls.
+- Store only bounded individual words in app-private Keyboard storage. Never persist full typed strings or surrounding editor context.
+- Enforce the sensitive-editor gate at the learning call site as well as the UI; a disabled preference or sensitive editor must reject learning.
 - Dictation microphone use must be explicit and visibly indicated.
 
 ## 7. Storage and retention
