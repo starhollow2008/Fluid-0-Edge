@@ -88,6 +88,16 @@ class KeyboardActivity : ComponentActivity() {
         )
 
         content.addView(
+            Button(this).apply {
+                text = "Manage pinned snippets"
+                contentDescription = "Manage pinned keyboard snippets"
+                setOnClickListener {
+                    startActivity(Intent(this@KeyboardActivity, PinnedSnippetsActivity::class.java))
+                }
+            },
+        )
+
+        content.addView(
             TextView(this).apply {
                 text = "Try keyboard"
                 textSize = 18f

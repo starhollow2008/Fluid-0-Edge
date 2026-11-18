@@ -22,6 +22,11 @@
             android:exported="false"
             android:label="Personalization &amp; privacy" />
 
+        <activity
+            android:name=".PinnedSnippetsActivity"
+            android:exported="false"
+            android:label="Pinned snippets" />
+
         <service
             android:name=".FluidKeyboardService"
             android:label="Fluid Keyboard"
