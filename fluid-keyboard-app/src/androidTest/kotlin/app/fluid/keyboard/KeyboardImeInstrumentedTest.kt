@@ -277,6 +277,67 @@ class KeyboardImeInstrumentedTest {
     }
 
     @Test
+    fun deterministicSuggestionsCanBeCommittedAndProvideNextWordCandidates() = withFluidIme {
+        ActivityScenario.launch(KeyboardActivity::class.java).use {
+            val editorDescription = "Standard text input test field"
+            val editor = device.findObject(By.desc(editorDescription))
+            assertTrue("Standard test editor was not shown", editor != null)
+            editor.click()
+
+            listOf("T", "e", "h").forEach { key ->
+                val button = device.wait(Until.findObject(By.text(key)), 5_000)
+                assertTrue("Keyboard key $key was not available", button != null)
+                button.click()
+            }
+
+            val correction = device.wait(Until.findObject(By.desc("Suggestion the")), 5_000)
+            assertTrue("A typo correction should be offered without silently replacing text", correction != null)
+            correction.click()
+            assertTrue(
+                "Tapping the correction did not update the focused editor",
+                device.wait(Until.hasObject(By.textContains("the")), 5_000),
+            )
+
+            val space = device.wait(Until.findObject(By.desc("Space")), 5_000)
+            assertTrue("Space key was not available", space != null)
+            space.click()
+
+            val i = device.wait(Until.findObject(By.text("I")), 5_000)
+            assertTrue("Uppercase I key was not available after Space", i != null)
+            i.click()
+            space.click()
+
+            val nextWord = device.wait(Until.findObject(By.desc("Suggestion am")), 5_000)
+            assertTrue("Local next-word candidate was not shown after 'I '", nextWord != null)
+            nextWord.click()
+
+            val finalText = device.findObject(By.desc(editorDescription)).text.orEmpty()
+            assertEquals("Selected next-word candidate should be committed with a trailing separator.", "the I am ", finalText)
+        }
+    }
+
+    @Test
+    fun sensitiveEditorsNeverShowPredictionCandidates() = withFluidIme {
+        ActivityScenario.launch(KeyboardActivity::class.java).use {
+            val password = device.findObject(By.desc("Sensitive password input test field"))
+            assertTrue("Password test editor was not shown", password != null)
+            password.click()
+
+            listOf("H", "e", "l").forEach { key ->
+                val button = device.wait(Until.findObject(By.text(key)), 5_000)
+                assertTrue("Password entry key $key was not shown", button != null)
+                button.click()
+            }
+
+            assertTrue(
+                "Sensitive editor must suppress suggestion candidates",
+                device.findObject(By.desc("Suggestion hello")) == null &&
+                    device.findObject(By.desc("Suggestion help")) == null,
+            )
+        }
+    }
+
+    @Test
     fun passwordEditorSwitchesImeToSensitiveMode() = withFluidIme {
         ActivityScenario.launch(KeyboardActivity::class.java).use {
             val password = device.findObject(By.desc("Sensitive password input test field"))
