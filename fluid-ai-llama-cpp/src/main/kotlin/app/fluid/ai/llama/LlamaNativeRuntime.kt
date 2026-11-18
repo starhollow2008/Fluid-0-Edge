@@ -10,6 +10,7 @@ internal interface LlamaNativeRuntime {
     fun version(): String
     fun inspectModel(path: String): LlamaGgufMetadata
     fun loadModel(path: String, loadId: String, contextTokens: Int, threadCount: Int): Long
+    fun beginLoad(loadId: String)
     fun cancelLoad(loadId: String)
     fun generate(
         handleId: Long,
@@ -51,6 +52,7 @@ internal class JniLlamaNativeRuntime(
         threadCount: Int,
     ): Long = bridge.nativeLoadModel(path, loadId, contextTokens, threadCount)
 
+    override fun beginLoad(loadId: String) = bridge.nativeBeginLoad(loadId)
     override fun cancelLoad(loadId: String) = bridge.nativeCancelLoad(loadId)
 
     override fun generate(
