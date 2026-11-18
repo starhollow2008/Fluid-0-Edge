@@ -20,6 +20,21 @@ class KeyboardImeInstrumentedTest {
     private val device: UiDevice
         get() = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
 
+    private fun clickFresh(description: String) {
+        repeat(5) {
+            val target = device.wait(Until.findObject(By.desc(description)), 1_000)
+            if (target != null) {
+                try {
+                    target.click()
+                    return
+                } catch (_: androidx.test.uiautomator.StaleObjectException) {
+                    android.os.SystemClock.sleep(50)
+                }
+            }
+        }
+        throw AssertionError("Could not click refreshed accessibility target: $description")
+    }
+
     private inline fun withFluidIme(block: () -> Unit) {
         val component = "app.fluid.keyboard/.FluidKeyboardService"
         val previousIme = device.executeShellCommand(
@@ -369,7 +384,7 @@ class KeyboardImeInstrumentedTest {
 
             val correction = device.wait(Until.findObject(By.desc("Suggestion the")), 5_000)
             assertTrue("A typo correction should be offered without silently replacing text", correction != null)
-            correction.click()
+            clickFresh("Suggestion the")
             assertTrue(
                 "Tapping the correction did not update the focused editor",
                 device.wait(Until.hasObject(By.textContains("the")), 5_000),
@@ -386,7 +401,7 @@ class KeyboardImeInstrumentedTest {
 
             val nextWord = device.wait(Until.findObject(By.desc("Suggestion am")), 5_000)
             assertTrue("Local next-word candidate was not shown after 'I '", nextWord != null)
-            nextWord.click()
+            clickFresh("Suggestion am")
 
             val finalText = device.findObject(By.desc(editorDescription)).text.orEmpty()
             assertEquals("Selected next-word candidate should be committed with a trailing separator.", "the I am ", finalText)
