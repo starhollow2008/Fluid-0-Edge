@@ -52,7 +52,7 @@ Correction must distinguish spelling mistakes from:
 - code, URLs, addresses and identifiers;
 - words deliberately added to the personal dictionary.
 
-Personalization is opt-in. Users can inspect learned vocabulary, delete individual items, clear all learning and disable it.
+Personalization is opt-in and disabled by default. When enabled, the lexicon stores bounded, normalized individual words with frequency metadata only; it never stores complete messages or surrounding editor text. Users can inspect learned vocabulary, delete individual items, clear all learning and disable future learning. Password and sensitive editors are excluded regardless of the user preference. The Keyboard app exposes these controls in its privacy settings screen.
 
 ## 5. Speech-to-text
 
