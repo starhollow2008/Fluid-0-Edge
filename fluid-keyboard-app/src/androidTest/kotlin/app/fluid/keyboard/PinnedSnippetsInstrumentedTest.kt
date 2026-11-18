@@ -2,6 +2,7 @@ package app.fluid.keyboard
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.view.inputmethod.InputMethodManager
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -37,7 +38,7 @@ class PinnedSnippetsInstrumentedTest {
         val clipboardText = "Pinned from clipboard"
         setClipboard(clipboardText)
 
-        ActivityScenario.launch(PinnedSnippetsActivity::class.java).use {
+        ActivityScenario.launch(PinnedSnippetsActivity::class.java).use { scenario ->
             val pin = device.wait(
                 Until.findObject(By.desc("Explicitly pin current clipboard text")),
                 5_000,
@@ -61,9 +62,19 @@ class PinnedSnippetsInstrumentedTest {
             assertTrue("Snippet title editor was not shown", title != null)
             title.click()
             title.setText("Renamed pin")
-            // Dismiss the editor IME so the AlertDialog action row is visible to UIAutomator.
-            device.pressBack()
-            val save = device.wait(Until.findObject(By.text("Save")), 5_000)
+            // Hide the editor IME without risking a second Back press dismissing the dialog.
+            scenario.onActivity { activity ->
+                val inputMethodManager =
+                    activity.getSystemService(InputMethodManager::class.java)
+                activity.currentFocus?.windowToken?.let { token ->
+                    inputMethodManager?.hideSoftInputFromWindow(token, 0)
+                }
+            }
+            assertTrue(
+                "Rename dialog was dismissed while hiding the editor IME",
+                device.wait(Until.hasObject(By.text("Rename snippet")), 5_000),
+            )
+            val save = device.wait(Until.findObject(By.desc("Save pinned snippet")), 5_000)
             assertTrue("Save action was not available in the rename dialog", save != null)
             save.click()
 
@@ -78,7 +89,7 @@ class PinnedSnippetsInstrumentedTest {
             )
             assertTrue("Remove action was not available", remove != null)
             remove.click()
-            val confirmRemove = device.wait(Until.findObject(By.text("Remove")), 5_000)
+            val confirmRemove = device.wait(Until.findObject(By.desc("Confirm remove pinned snippet")), 5_000)
             assertTrue("Remove confirmation action was not shown", confirmRemove != null)
             confirmRemove.click()
 
