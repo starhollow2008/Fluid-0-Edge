@@ -1,5 +1,8 @@
 package app.fluid.keyboard
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -53,10 +56,15 @@ class KeyboardImeInstrumentedTest {
             assertTrue(
                 "IME did not report its standard input surface",
                 device.wait(
-                    Until.hasObject(By.text("Fluid Keyboard · local text entry")),
+                    Until.hasObject(By.desc("Fluid Keyboard input privacy: normal")),
                     10_000,
                 ),
             )
+
+            assertTrue("Clipboard toolbar control was missing", device.findObject(By.desc("Open clipboard")) != null)
+            assertTrue("Dictation toolbar control was missing", device.findObject(By.desc("Start dictation")) != null)
+            assertTrue("Language toolbar control was missing", device.findObject(By.desc("Select input language")) != null)
+            assertTrue("Suggestion strip was missing", device.findObject(By.desc("Typing suggestions")) != null)
 
             listOf("F", "l", "u", "i", "d").forEach { key ->
                 val keyButton = device.wait(Until.findObject(By.text(key)), 5_000)
@@ -85,37 +93,127 @@ class KeyboardImeInstrumentedTest {
             val actionBounds = search.visibleBounds
             assertTrue("Search action key had no visible tap target: $actionBounds", !actionBounds.isEmpty)
             device.click(actionBounds.centerX(), actionBounds.centerY())
-            val clickReceived = device.wait(
-                Until.hasObject(By.textContains("Fluid Keyboard · action key pressed")),
-                2_000,
-            )
-            val dispatched = device.wait(
-                Until.hasObject(By.textContains("Fluid Keyboard · dispatched Search")),
-                5_000,
-            )
-            val noAction = device.wait(
-                Until.hasObject(By.textContains("Fluid Keyboard · no editor action")),
-                1_000,
-            )
             val targetReceived = device.wait(
                 Until.hasObject(By.textContains("Search editor action received")),
                 5_000,
-            )
-            val fallbackReceived = device.wait(
-                Until.hasObject(By.textContains("Enter fallback received")),
-                1_000,
             )
             var statusValue = ""
             scenario.onActivity { activity ->
                 statusValue = activity.status.text.toString()
             }
+            assertTrue("Search editor action callback was not observed", targetReceived)
             assertEquals(
-                "Search editor action should reach the focused EditText. " +
-                    "IME diagnostics: clickReceived=$clickReceived, dispatched=$dispatched, noAction=$noAction, " +
-                    "targetVisible=$targetReceived, fallbackVisible=$fallbackReceived",
+                "Search editor action should reach the focused EditText.",
                 "Search editor action received (id=${android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH}).",
                 statusValue,
             )
+        }
+    }
+
+
+    @Test
+    fun spaceCommitsComposingWordAndNumberRowInsertsDigits() = withFluidIme {
+        ActivityScenario.launch(KeyboardActivity::class.java).use {
+            val editorDescription = "Standard text input test field"
+            val editor = device.findObject(By.desc(editorDescription))
+            assertTrue("Standard test editor was not shown", editor != null)
+            editor.click()
+
+            listOf("F", "l", "u", "i", "d").forEach { key ->
+                val keyButton = device.wait(Until.findObject(By.text(key)), 5_000)
+                assertTrue("IME key $key was not available", keyButton != null)
+                keyButton.click()
+            }
+
+            val space = device.wait(Until.findObject(By.desc("Space")), 5_000)
+            assertTrue("Space key was not exposed", space != null)
+            space.click()
+
+            val seven = device.wait(Until.findObject(By.desc("7")), 5_000)
+            assertTrue("Number row key 7 was not exposed", seven != null)
+            seven.click()
+
+            space.click()
+            space.click()
+
+            val typedText = device.findObject(By.desc(editorDescription)).text.orEmpty()
+            assertEquals(
+                "Space must preserve the composing word and append one separator each time.",
+                "Fluid 7  ",
+                typedText,
+            )
+        }
+    }
+
+    @Test
+    fun clipboardToolbarPastesOnlyAfterExplicitTap() = withFluidIme {
+        ActivityScenario.launch(KeyboardActivity::class.java).use {
+            val editor = device.findObject(By.desc("Standard text input test field"))
+            assertTrue("Standard test editor was not shown", editor != null)
+            editor.click()
+            listOf("F", "l", "u", "i", "d").forEach { key ->
+                device.wait(Until.findObject(By.text(key)), 5_000).click()
+            }
+
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            clipboard.setPrimaryClip(ClipData.newPlainText("test", " pasted sample"))
+
+            val paste = device.wait(Until.findObject(By.desc("Open clipboard")), 5_000)
+            assertTrue("Clipboard toolbar control was not available", paste != null)
+            paste.click()
+
+            val pastedText = device.findObject(By.desc("Standard text input test field")).text
+            assertEquals(
+                "Clipboard text should append after the composing word only after explicit tap.",
+                "Fluid pasted sample",
+                pastedText,
+            )
+        }
+    }
+
+    @Test
+    fun cursorKeysKeepTapActionsAndExposeLongPressMenus() = withFluidIme {
+        ActivityScenario.launch(KeyboardActivity::class.java).use {
+            val editor = device.findObject(By.desc("Standard text input test field"))
+            assertTrue("Standard test editor was not shown", editor != null)
+            editor.click()
+
+            val left = device.wait(Until.findObject(By.desc("Move cursor left")), 5_000)
+            assertTrue("Cursor-back key was not available", left != null)
+            val select = device.wait(Until.findObject(By.desc("Select all text")), 5_000)
+            assertTrue("Select-all action was not available", select != null)
+            assertTrue(
+                "Cursor-back must be the primary left-most bottom-row control",
+                left.visibleBounds.centerX() < select.visibleBounds.centerX(),
+            )
+            left.longClick()
+            assertTrue(
+                "Cursor-back long press did not expose emoji action",
+                device.wait(Until.hasObject(By.text("Emoji")), 3_000),
+            )
+            assertTrue(
+                "Cursor-back long press did not expose language action",
+                device.wait(Until.hasObject(By.text("Languages")), 3_000),
+            )
+            assertTrue(
+                "Cursor-back long press did not expose settings action",
+                device.wait(Until.hasObject(By.text("Keyboard settings")), 3_000),
+            )
+            device.pressBack()
+
+            val right = device.wait(Until.findObject(By.desc("Move cursor right")), 5_000)
+            assertTrue("Cursor-forward key was not available", right != null)
+            right.longClick()
+            assertTrue(
+                "Cursor-forward long press did not expose comma choice",
+                device.wait(Until.hasObject(By.text("Comma ,")), 3_000),
+            )
+            assertTrue(
+                "Cursor-forward long press did not expose period choice",
+                device.wait(Until.hasObject(By.text("Period .")), 3_000),
+            )
+            device.pressBack()
         }
     }
 
@@ -129,10 +227,16 @@ class KeyboardImeInstrumentedTest {
             assertTrue(
                 "Password/sensitive editor state was not communicated by the IME",
                 device.wait(
-                    Until.hasObject(By.text("Sensitive field · learning and context disabled")),
+                    Until.hasObject(By.desc("Fluid Keyboard input privacy: sensitive")),
                     10_000,
                 ),
             )
+            assertTrue(
+                "Clipboard control must be hidden in sensitive editors",
+                device.findObject(By.desc("Open clipboard")) == null,
+            )
+            val dictation = device.findObject(By.desc("Start dictation"))
+            assertTrue("Dictation control must be present but disabled in sensitive editors", dictation != null && !dictation.isEnabled)
         }
     }
 }
