@@ -24,11 +24,11 @@ class KeyboardLearningStoreTest {
     fun `learning is disabled by default and cannot store words until enabled`() {
         val store = PreferencesKeyboardLearningStore(MemoryPreferences())
         assertFalse(store.isEnabled())
-        assertFalse(store.remember("fluid"))
+        assertFalse(store.remember("fluid", sensitiveEditor = false))
         assertTrue(store.list().isEmpty())
 
         store.setEnabled(true)
-        assertTrue(store.remember("fluid"))
+        assertTrue(store.remember("fluid", sensitiveEditor = false))
         assertEquals(listOf("fluid"), store.list().map(LearnedWord::word))
     }
 
@@ -39,7 +39,7 @@ class KeyboardLearningStoreTest {
 
         assertFalse(store.remember("password", sensitiveEditor = true))
         assertTrue(store.list().isEmpty())
-        assertTrue(store.remember("ordinary"))
+        assertTrue(store.remember("ordinary", sensitiveEditor = false))
         assertFalse(store.remember("secret", sensitiveEditor = true))
         assertEquals(listOf("ordinary"), store.list().map(LearnedWord::word))
     }
@@ -49,12 +49,12 @@ class KeyboardLearningStoreTest {
         val store = PreferencesKeyboardLearningStore(MemoryPreferences())
         store.setEnabled(true)
 
-        assertTrue(store.remember("  FÉSHI  "))
+        assertTrue(store.remember("  FÉSHI  ", sensitiveEditor = false))
         assertEquals("féshi", store.list().single().word)
-        assertFalse(store.remember("https://example.com"))
-        assertFalse(store.remember("user_name"))
-        assertFalse(store.remember("123456"))
-        assertFalse(store.remember("x"))
+        assertFalse(store.remember("https://example.com", sensitiveEditor = false))
+        assertFalse(store.remember("user_name", sensitiveEditor = false))
+        assertFalse(store.remember("123456", sensitiveEditor = false))
+        assertFalse(store.remember("x", sensitiveEditor = false))
     }
 
     @Test
@@ -62,7 +62,7 @@ class KeyboardLearningStoreTest {
         val preferences = MemoryPreferences()
         val first = PreferencesKeyboardLearningStore(preferences, clock = { 42L })
         first.setEnabled(true)
-        repeat(5) { assertTrue(first.remember("hello")) }
+        repeat(5) { assertTrue(first.remember("hello", sensitiveEditor = false)) }
 
         val restored = PreferencesKeyboardLearningStore(preferences, clock = { 99L })
         val word = restored.list().single()
@@ -75,10 +75,10 @@ class KeyboardLearningStoreTest {
     fun `disabling pauses future learning without deleting words and clear removes them`() {
         val store = PreferencesKeyboardLearningStore(MemoryPreferences())
         store.setEnabled(true)
-        assertTrue(store.remember("hello"))
+        assertTrue(store.remember("hello", sensitiveEditor = false))
 
         store.setEnabled(false)
-        assertFalse(store.remember("world"))
+        assertFalse(store.remember("world", sensitiveEditor = false))
         assertEquals(listOf("hello"), store.list().map(LearnedWord::word))
         assertEquals(1, store.clear())
         assertTrue(store.list().isEmpty())
@@ -109,9 +109,9 @@ class KeyboardLearningStoreTest {
         }
 
         repeat(512) { index ->
-            assertTrue(store.remember("word" + alphabetic(index)))
+            assertTrue(store.remember("word" + alphabetic(index), sensitiveEditor = false))
         }
-        assertFalse(store.remember("overflow"))
+        assertFalse(store.remember("overflow", sensitiveEditor = false))
         assertEquals(512, store.list().size)
     }
 }
