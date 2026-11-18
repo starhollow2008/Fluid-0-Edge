@@ -18,7 +18,7 @@ internal interface KeyboardLearningStore {
     fun isEnabled(): Boolean
     fun setEnabled(enabled: Boolean)
     fun list(): List<LearnedWord>
-    fun remember(word: String, sensitiveEditor: Boolean = false): Boolean
+    fun remember(word: String, sensitiveEditor: Boolean): Boolean
     fun remove(word: String): Boolean
     fun clear(): Int
 }
