@@ -21,6 +21,7 @@ internal interface LlamaNativeRuntime {
         seed: Long,
         onToken: (String) -> Boolean,
     ): NativeGenerationResult
+    fun beginRequest(requestId: String)
     fun cancelRequest(requestId: String)
     fun unloadModel(handleId: Long)
 }
@@ -85,6 +86,7 @@ internal class JniLlamaNativeRuntime(
         )
     }
 
+    override fun beginRequest(requestId: String) = bridge.nativeBeginRequest(requestId)
     override fun cancelRequest(requestId: String) = bridge.nativeCancelRequest(requestId)
     override fun unloadModel(handleId: Long) = bridge.nativeUnloadModel(handleId)
 }
