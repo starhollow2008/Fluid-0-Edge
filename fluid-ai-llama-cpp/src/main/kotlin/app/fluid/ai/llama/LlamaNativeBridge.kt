@@ -42,6 +42,7 @@ internal class LlamaNativeBridge {
         callback: NativeTokenCallback,
     ): Int
 
+    external fun nativeBeginRequest(requestId: String)
     external fun nativeCancelRequest(requestId: String)
 
     external fun nativeUnloadModel(handleId: Long)
