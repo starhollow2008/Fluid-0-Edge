@@ -33,6 +33,9 @@ class FluidKeyboardService : InputMethodService() {
     }
 
     private val composing = StringBuilder()
+    private val keyboardLearningStore: KeyboardLearningStore by lazy {
+        SharedPreferencesKeyboardLearningStore(applicationContext)
+    }
 
     private var rootView: LinearLayout? = null
     private var privacyStatus: TextView? = null
@@ -297,6 +300,7 @@ class FluidKeyboardService : InputMethodService() {
         // commitText replaces an active composing region. Finish it first so Space/punctuation
         // is appended after the word instead of replacing the word with the separator. Call the
         // platform even when our local tracker is empty: the editor may still own a composing span.
+        rememberComposingWord()
         connection.finishComposingText()
         composing.clear()
         connection.commitText(value, 1)
@@ -325,8 +329,18 @@ class FluidKeyboardService : InputMethodService() {
         // The editor can retain a composing span even if the local tracker was invalidated by
         // an asynchronous selection update. Always finalize the platform span before inserting
         // a different kind of text.
+        rememberComposingWord()
         currentInputConnection?.finishComposingText()
         composing.clear()
+    }
+
+    /** Learn only one complete candidate word, and only when the opt-in store accepts it. */
+    private fun rememberComposingWord() {
+        if (composing.isEmpty()) return
+        keyboardLearningStore.remember(
+            word = composing.toString(),
+            sensitiveEditor = sensitiveEditor,
+        )
     }
 
     private fun moveCursor(keyCode: Int) {
