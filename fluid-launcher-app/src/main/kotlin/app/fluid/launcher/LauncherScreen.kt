@@ -225,16 +225,36 @@ internal fun LauncherScreen(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            val allAppsDescription =
+                if (selectedSpaceId == null && !manageHiddenApps) "All apps selected"
+                else "Show all apps"
             if (selectedSpaceId == null && !manageHiddenApps) {
-                Button(onClick = { onSelectSpace(null) }) { Text("All apps") }
+                Button(
+                    onClick = { onSelectSpace(null) },
+                    modifier = Modifier.semantics { contentDescription = allAppsDescription },
+                ) { Text("All apps") }
             } else {
-                OutlinedButton(onClick = { onSelectSpace(null) }) { Text("All apps") }
+                OutlinedButton(
+                    onClick = { onSelectSpace(null) },
+                    modifier = Modifier.semantics { contentDescription = allAppsDescription },
+                ) { Text("All apps") }
             }
             spaces.forEach { space ->
-                if (space.id == selectedSpaceId && !manageHiddenApps) {
-                    Button(onClick = { onSelectSpace(space.id) }) { Text(space.name) }
+                val spaceDescription = if (space.id == selectedSpaceId && !manageHiddenApps) {
+                    "Space ${space.name} selected"
                 } else {
-                    OutlinedButton(onClick = { onSelectSpace(space.id) }) { Text(space.name) }
+                    "Open Space ${space.name}"
+                }
+                if (space.id == selectedSpaceId && !manageHiddenApps) {
+                    Button(
+                        onClick = { onSelectSpace(space.id) },
+                        modifier = Modifier.semantics { contentDescription = spaceDescription },
+                    ) { Text(space.name) }
+                } else {
+                    OutlinedButton(
+                        onClick = { onSelectSpace(space.id) },
+                        modifier = Modifier.semantics { contentDescription = spaceDescription },
+                    ) { Text(space.name) }
                 }
             }
             OutlinedButton(
