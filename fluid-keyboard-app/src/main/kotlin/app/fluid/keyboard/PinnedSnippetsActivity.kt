@@ -117,12 +117,14 @@ class PinnedSnippetsActivity : ComponentActivity() {
         }
         val title = EditText(this).apply {
             hint = "Snippet title"
+            contentDescription = "Snippet title"
             setSingleLine(true)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
             setText(existing?.title.orEmpty())
         }
         val text = EditText(this).apply {
             hint = "Snippet text"
+            contentDescription = "Snippet text"
             minLines = 3
             maxLines = 8
             gravity = android.view.Gravity.TOP
@@ -143,9 +145,9 @@ class PinnedSnippetsActivity : ComponentActivity() {
             .setPositiveButton("Save", null)
             .create()
         dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).apply {
-                contentDescription = "Save pinned snippet"
-                setOnClickListener {
+            val saveButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+            saveButton.contentDescription = "Save pinned snippet"
+            saveButton.setOnClickListener {
                 val result = if (existing == null) {
                     store.add(title.text.toString(), text.text.toString()) != null
                 } else {
