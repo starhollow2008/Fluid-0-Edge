@@ -650,6 +650,7 @@ class FluidKeyboardService : InputMethodService() {
         // Do not leave a previous candidate tappable while a newer async result is pending.
         clearSuggestionViews()
         if (suggestionsDismissed) {
+            Log.d(TAG, "suggestion request suppressed composingLength=${composing.length}")
             suggestionController?.cancel()
             clearSuggestionViews()
             return
@@ -720,6 +721,7 @@ class FluidKeyboardService : InputMethodService() {
                 setPadding(0, 0, 0, 0)
                 contentDescription = "Dismiss suggestions"
                 setOnClickListener {
+                    Log.d(TAG, "suggestions dismissed composingLength=${composing.length}")
                     suggestionsDismissed = true
                     suggestionController?.cancel()
                     clearSuggestionViews()
@@ -840,4 +842,3 @@ internal object EditorPrivacyPolicy {
         }
     }
 }
-
