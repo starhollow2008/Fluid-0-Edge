@@ -151,17 +151,24 @@ class KeyboardImeInstrumentedTest {
             val editor = device.findObject(By.desc("Standard text input test field"))
             assertTrue("Standard test editor was not shown", editor != null)
             editor.click()
+            listOf("F", "l", "u", "i", "d").forEach { key ->
+                device.wait(Until.findObject(By.text(key)), 5_000).click()
+            }
 
             val context = InstrumentationRegistry.getInstrumentation().targetContext
             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            clipboard.setPrimaryClip(ClipData.newPlainText("test", "pasted sample"))
+            clipboard.setPrimaryClip(ClipData.newPlainText("test", " pasted sample"))
 
             val paste = device.wait(Until.findObject(By.desc("Open clipboard")), 5_000)
             assertTrue("Clipboard toolbar control was not available", paste != null)
             paste.click()
 
             val pastedText = device.findObject(By.desc("Standard text input test field")).text
-            assertEquals("Clipboard text should be inserted only after tapping the toolbar action.", "pasted sample", pastedText)
+            assertEquals(
+                "Clipboard text should append after the composing word only after explicit tap.",
+                "Fluid pasted sample",
+                pastedText,
+            )
         }
     }
 
