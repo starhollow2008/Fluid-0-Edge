@@ -26,7 +26,7 @@ import app.fluid.ai.backend.MemoryEstimateRequest
 import app.fluid.ai.backend.ModelInspection
 import app.fluid.ai.backend.ModelLoadEvent
 import app.fluid.ai.backend.ModelLoadOptions
-import app.fluid.ai.backend.ModelTask
+import app.fluid.ai.catalog.ModelTask
 import app.fluid.ai.backend.ModelNotLoadedException
 import app.fluid.ai.backend.ModelCompatibilityIssue
 import app.fluid.ai.backend.CompatibilityCode
@@ -63,7 +63,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.suspendCancellableCoroutine
