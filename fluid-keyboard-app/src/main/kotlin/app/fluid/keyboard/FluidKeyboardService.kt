@@ -546,6 +546,8 @@ class FluidKeyboardService : InputMethodService() {
             ?.takeIf(String::isNotBlank)
         val localeTag = editorLocale ?: subtypeLocale ?: Locale.getDefault().toLanguageTag()
         val contextKey = "$localeTag|$lastCommittedWord|$composing"
+        // Do not leave a previous candidate tappable while a newer async result is pending.
+        clearSuggestionViews()
         if (dismissedSuggestionContext == contextKey) {
             suggestionController?.cancel()
             clearSuggestionViews()
