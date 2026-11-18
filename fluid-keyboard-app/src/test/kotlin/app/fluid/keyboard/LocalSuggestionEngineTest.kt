@@ -37,7 +37,7 @@ class LocalSuggestionEngineTest {
             localeTag = "es_ES",
         )
 
-        assertEquals(listOf("buenas", "bueno", "buenos"), suggestions.map(KeyboardSuggestion::text))
+        assertEquals(listOf("bueno", "buenas", "buenos"), suggestions.map(KeyboardSuggestion::text))
     }
 
     @Test
