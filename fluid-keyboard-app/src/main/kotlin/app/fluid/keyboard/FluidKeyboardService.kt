@@ -733,6 +733,14 @@ class FluidKeyboardService : InputMethodService() {
 
     private fun clearSuggestionViews() {
         suggestionStrip?.apply {
+            // Detach candidate nodes from accessibility before removing them. UIAutomator can
+            // otherwise retain a stale virtual node briefly after a dynamic child is detached.
+            for (index in 0 until childCount) {
+                getChildAt(index).apply {
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                    visibility = View.GONE
+                }
+            }
             removeAllViews()
             // Preserve the toolbar's stable accessible suggestion-strip node when empty.
             visibility = View.VISIBLE
