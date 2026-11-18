@@ -58,7 +58,7 @@ class KeyboardPrivacySettingsInstrumentedTest {
                 val clear = device.wait(Until.findObject(By.desc("Clear all learned words")), 5_000)
                 assertTrue("Clear-all control was missing", clear != null)
                 clear.click()
-                val confirm = device.wait(Until.findObject(By.text("Clear")), 5_000)
+                val confirm = device.wait(Until.findObject(By.desc("Confirm clear learned words")), 5_000)
                 assertTrue("Clear confirmation was not shown", confirm != null)
                 confirm.click()
                 assertTrue(
