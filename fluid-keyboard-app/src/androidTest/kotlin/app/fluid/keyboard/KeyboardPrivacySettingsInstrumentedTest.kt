@@ -38,7 +38,7 @@ class KeyboardPrivacySettingsInstrumentedTest {
             learning.click()
             assertTrue("Turning the control on did not enable learning", store.isEnabled())
 
-            assertTrue("An enabled lexicon did not accept an explicit word", store.remember("fluid"))
+            assertTrue("An enabled lexicon did not accept an explicit word", store.remember("fluid", sensitiveEditor = false))
             scenario.recreate()
             assertTrue(
                 "Learned vocabulary could not be inspected",
@@ -53,7 +53,7 @@ class KeyboardPrivacySettingsInstrumentedTest {
             remove.click()
             assertTrue("Individual word removal did not update storage", store.list().isEmpty())
 
-            assertTrue(store.remember("launcher"))
+            assertTrue(store.remember("launcher", sensitiveEditor = false))
             scenario.recreate()
             val clear = device.wait(Until.findObject(By.desc("Clear all learned words")), 5_000)
             assertTrue("Clear-all control was missing", clear != null)
