@@ -33,6 +33,9 @@ class FluidKeyboardService : InputMethodService() {
     }
 
     private val composing = StringBuilder()
+    private val pinnedSnippetStore: PinnedSnippetStore by lazy {
+        SharedPreferencesPinnedSnippetStore(applicationContext)
+    }
     private val keyboardLearningStore: KeyboardLearningStore by lazy {
         SharedPreferencesKeyboardLearningStore(applicationContext)
     }
@@ -153,7 +156,9 @@ class FluidKeyboardService : InputMethodService() {
             privacyStatus,
             LinearLayout.LayoutParams(dp(24), dp(38)),
         )
-        clipboardKey = toolbarButton("▤", "Open clipboard") { pasteFromClipboard() }
+        clipboardKey = toolbarButton("▤", "Open clipboard and pinned snippets") {
+            clipboardKey?.let(::showClipboardMenu)
+        }
         toolbar.addView(clipboardKey, LinearLayout.LayoutParams(dp(42), dp(38)))
         microphoneKey = toolbarButton("🎙", "Start dictation") {
             Toast.makeText(this, "Dictation is not available yet.", Toast.LENGTH_SHORT).show()
@@ -334,7 +339,7 @@ class FluidKeyboardService : InputMethodService() {
         composing.clear()
     }
 
-    /** Learn only one complete candidate word, and only when the opt-in store accepts it. */
+    /** Learn only one normalized candidate word when the user opted in. */
     private fun rememberComposingWord() {
         if (composing.isEmpty()) return
         keyboardLearningStore.remember(
@@ -401,20 +406,100 @@ class FluidKeyboardService : InputMethodService() {
         setOnClickListener { onClick() }
     }
 
-    private fun pasteFromClipboard() {
+    private fun showClipboardMenu(anchor: View) {
         if (sensitiveEditor) return
-        // Clipboard access happens only after the user's explicit toolbar tap.
+        val pinCount = pinnedSnippetStore.list().size
+        PopupMenu(this, anchor).apply {
+            menu.add("Paste current clipboard")
+            menu.add("Pin current clipboard")
+            menu.add("Insert pinned snippet (" + pinCount + ")").isEnabled = pinCount > 0
+            menu.add("Manage pinned snippets")
+            setOnMenuItemClickListener { item ->
+                when (item.title.toString()) {
+                    "Paste current clipboard" -> pasteFromClipboard()
+                    "Pin current clipboard" -> pinClipboardText()
+                    "Insert pinned snippet (" + pinCount + ")" -> anchor.post { showPinnedSnippets(anchor) }
+                    "Manage pinned snippets" -> openPinnedSnippetManager()
+                }
+                true
+            }
+            show()
+        }
+    }
+
+    private fun readClipboardText(): String? {
+        // No clipboard reads happen before the user chooses Paste or Pin in the menu.
         val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         val item = clipboard?.primaryClip
             ?.takeIf { it.itemCount > 0 }
             ?.getItemAt(0)
         val text = item?.text?.toString()
-        when {
-            text.isNullOrEmpty() ->
+        return when {
+            text.isNullOrEmpty() -> {
                 Toast.makeText(this, "No plain-text clipboard item.", Toast.LENGTH_SHORT).show()
-            text.length > MAX_CLIPBOARD_CHARACTERS ->
-                Toast.makeText(this, "Clipboard text is too large to paste here.", Toast.LENGTH_SHORT).show()
-            else -> commitInsertedText(text)
+                null
+            }
+            text.length > MAX_CLIPBOARD_CHARACTERS -> {
+                Toast.makeText(this, "Clipboard text is too large.", Toast.LENGTH_SHORT).show()
+                null
+            }
+            else -> text
+        }
+    }
+
+    private fun pasteFromClipboard() {
+        if (sensitiveEditor) return
+        readClipboardText()?.let(::commitInsertedText)
+    }
+
+    private fun pinClipboardText() {
+        if (sensitiveEditor) return
+        val text = readClipboardText() ?: return
+        val title = text.lineSequence().firstOrNull()
+            ?.replace(Regex("\\s+"), " ")
+            ?.trim()
+            ?.take(48)
+            ?.ifBlank { null }
+            ?: "Pinned text"
+        val saved = pinnedSnippetStore.add(title, text)
+        if (saved == null) {
+            Toast.makeText(this, "Could not pin this item. The pin limit may be reached.", Toast.LENGTH_SHORT).show()
+        } else {
+            Toast.makeText(this, "Snippet pinned.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun showPinnedSnippets(anchor: View) {
+        if (sensitiveEditor) return
+        val snippets = pinnedSnippetStore.list()
+        if (snippets.isEmpty()) {
+            Toast.makeText(this, "No pinned snippets yet.", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        // IME service contexts do not own an Activity window token. Use an anchored PopupMenu
+        // in the input-method window rather than AlertDialog, which crashes with BadTokenException.
+        PopupMenu(this, anchor).apply {
+            snippets.forEachIndexed { index, snippet ->
+                val preview = snippet.text.replace(Regex("\\s+"), " ").take(52)
+                menu.add(0, index, index, snippet.title + ": " + preview)
+            }
+            setOnMenuItemClickListener { item ->
+                snippets.getOrNull(item.itemId)?.let { commitInsertedText(it.text) }
+                true
+            }
+            show()
+        }
+    }
+
+    private fun openPinnedSnippetManager() {
+        runCatching {
+            startActivity(
+                Intent(this, PinnedSnippetsActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }.onFailure {
+            Toast.makeText(this, "Pinned snippets could not be opened.", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -442,7 +527,7 @@ class FluidKeyboardService : InputMethodService() {
             menu.add("Keyboard settings")
             setOnMenuItemClickListener { item ->
                 when (item.title.toString()) {
-                    "Emoji" -> showEmojiMenu(anchor)
+                    "Emoji" -> anchor.post { showEmojiMenu(anchor) }
                     "Languages" -> selectInputLanguage()
                     "Keyboard settings" -> openKeyboardSettings()
                 }

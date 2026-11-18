@@ -35,8 +35,17 @@ class KeyboardPrivacySettingsInstrumentedTest {
                 assertTrue("Personal learning control was not exposed", learning != null)
                 assertFalse("Personal learning must default to off", learning.isChecked)
 
-                learning.click()
-                assertTrue("Turning the control on did not enable learning", store.isEnabled())
+                val switchBounds = learning.visibleBounds
+                assertTrue("Personal learning switch had no tap bounds: $switchBounds", !switchBounds.isEmpty)
+                device.click(switchBounds.centerX(), switchBounds.centerY())
+                val enableDeadline = System.currentTimeMillis() + 3_000
+                while (!store.isEnabled() && System.currentTimeMillis() < enableDeadline) {
+                    android.os.SystemClock.sleep(50)
+                }
+                assertTrue(
+                    "Turning the control on did not enable learning (checked=${learning.isChecked})",
+                    store.isEnabled(),
+                )
 
                 assertTrue("An enabled lexicon did not accept an explicit word", store.remember("fluid", sensitiveEditor = false))
                 scenario.recreate()
