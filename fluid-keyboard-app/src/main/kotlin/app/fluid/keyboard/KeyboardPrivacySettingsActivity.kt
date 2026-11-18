@@ -47,7 +47,10 @@ class KeyboardPrivacySettingsActivity : ComponentActivity() {
             text = "Learn individual words"
             contentDescription = "Enable personal word learning"
             isChecked = store.isEnabled()
-            setOnCheckedChangeListener { _, enabled ->
+            setOnClickListener {
+                // Persist from the control's actual post-click state. This also keeps
+                // accessibility/UiAutomator activation on the same explicit click path.
+                val enabled = isChecked
                 store.setEnabled(enabled)
                 renderWords()
                 Toast.makeText(
@@ -86,12 +89,9 @@ class KeyboardPrivacySettingsActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         if (::learningSwitch.isInitialized) {
-            learningSwitch.setOnCheckedChangeListener(null)
+            // Refresh state after returning from a child screen without replacing the
+            // explicit click listener that writes user changes.
             learningSwitch.isChecked = store.isEnabled()
-            learningSwitch.setOnCheckedChangeListener { _, enabled ->
-                store.setEnabled(enabled)
-                renderWords()
-            }
             renderWords()
         }
     }
