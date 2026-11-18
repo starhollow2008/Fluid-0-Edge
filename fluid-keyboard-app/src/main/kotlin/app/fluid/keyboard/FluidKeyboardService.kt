@@ -189,7 +189,7 @@ class FluidKeyboardService : InputMethodService() {
             ),
         )
 
-        val bottom = keyRow(arrayOf("Select", "←", "Space", "→", "Enter"))
+        val bottom = keyRow(arrayOf("←", "Select", "Space", "→", "Enter"))
         root.addView(bottom)
         actionKey = bottom.getChildAt(bottom.childCount - 1) as? Button
 
@@ -412,13 +412,9 @@ class FluidKeyboardService : InputMethodService() {
     }
 
     private fun selectInputLanguage() {
-        // InputMethodService's subtype-switch API was added in API 28. The system picker
-        // remains the compatible fallback and is also useful when no Fluid subtype is enabled.
-        val switched = if (android.os.Build.VERSION.SDK_INT >= 28) {
-            runCatching { switchToNextInputMethod(true) }.getOrDefault(false)
-        } else {
-            false
-        }
+        // Cycle only through this IME's enabled subtypes. If the platform cannot switch,
+        // fall back to the system picker so another enabled keyboard can still be selected.
+        val switched = runCatching { switchToNextInputMethod(true) }.getOrDefault(false)
         if (!switched) {
             (getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)
                 ?.showInputMethodPicker()
