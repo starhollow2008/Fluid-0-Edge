@@ -78,6 +78,16 @@ class KeyboardActivity : ComponentActivity() {
         )
 
         content.addView(
+            Button(this).apply {
+                text = "Personalization & privacy"
+                contentDescription = "Open keyboard privacy settings"
+                setOnClickListener {
+                    startActivity(Intent(this@KeyboardActivity, KeyboardPrivacySettingsActivity::class.java))
+                }
+            },
+        )
+
+        content.addView(
             TextView(this).apply {
                 text = "Try keyboard"
                 textSize = 18f
