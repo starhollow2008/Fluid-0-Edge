@@ -6,6 +6,8 @@ import java.text.Normalizer
 import java.util.Base64
 import java.util.Locale
 
+private const val KEYBOARD_LEARNING_PREFERENCES_NAME = "fluid_keyboard_learning_v1"
+
 internal data class LearnedWord(
     val word: String,
     val frequency: Int,
@@ -146,7 +148,6 @@ internal class PreferencesKeyboardLearningStore(
         const val MAX_WORD_LENGTH = 64
         const val MIN_WORD_LENGTH = 2
         const val MAX_FREQUENCY = 1_000
-        const val PREFERENCES_NAME = "fluid_keyboard_learning_v1"
     }
 }
 
@@ -162,7 +163,7 @@ internal class SharedPreferencesLearningPreferenceStore(
     context: Context,
 ) : LearningPreferenceStore {
     private val preferences = context.applicationContext.getSharedPreferences(
-        "fluid_keyboard_learning_v1",
+        KEYBOARD_LEARNING_PREFERENCES_NAME,
         Context.MODE_PRIVATE,
     )
 
