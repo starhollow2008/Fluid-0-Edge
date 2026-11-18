@@ -38,6 +38,7 @@ internal object LlamaCppCompatibility {
         isArm64: Boolean,
         osApiLevel: Int,
         gguf: LlamaGgufMetadata?,
+        metadataChecked: Boolean = true,
     ): ModelInspection {
         val issues = buildList {
             ModelManifestValidator.validate(manifest).forEach { violation ->
@@ -115,7 +116,7 @@ internal object LlamaCppCompatibility {
                     ),
                 )
             }
-            if (gguf == null || gguf.architecture.isBlank()) {
+            if (metadataChecked && (gguf == null || gguf.architecture.isBlank())) {
                 add(
                     ModelCompatibilityIssue(
                         CompatibilityCode.INVALID_MODEL_METADATA,
