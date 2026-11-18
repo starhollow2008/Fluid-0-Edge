@@ -110,7 +110,10 @@ internal class LlamaCppInferenceBackendImpl(
         Thread(task, "fluid-llama-native").apply { isDaemon = true }
     }
     private val closed = AtomicBoolean(false)
+    private val lifecycleLock = Any()
     private val loadMutex = Mutex()
+    private val modelOperationMutex = Mutex()
+    private val unloadingModels = ConcurrentHashMap.newKeySet<LoadedModelId>()
     private val loadedModels = ConcurrentHashMap<LoadedModelId, LoadedRuntimeModel>()
     private val activeRequests = ConcurrentHashMap<InferenceRequestId, ActiveRequest>()
     private val activeLoads = ConcurrentHashMap<String, CompletableDeferred<Unit>>()
@@ -122,17 +125,22 @@ internal class LlamaCppInferenceBackendImpl(
     override val descriptor = LlamaCppCompatibility.descriptor
     override val capabilities = LlamaCppCompatibility.capabilities
 
-    override suspend fun inspectModel(manifest: ModelManifest): ModelInspection =
-        withContext(Dispatchers.IO) {
+    override suspend fun inspectModel(manifest: ModelManifest): ModelInspection {
+        ensureOpen()
+        return withContext(Dispatchers.IO) {
             prepareModel(manifest).inspection
         }
+    }
 
     override suspend fun estimateMemory(
         manifest: ModelManifest,
         request: MemoryEstimateRequest,
-    ): BackendMemoryEstimate = withContext(Dispatchers.Default) {
+    ): BackendMemoryEstimate {
+        ensureOpen()
+        return withContext(Dispatchers.Default) {
         ModelManifestValidator.requireValid(manifest)
         LlamaCppMemoryPolicy.estimate(manifest, request)
+        }
     }
 
     override fun loadModel(
@@ -144,8 +152,11 @@ internal class LlamaCppInferenceBackendImpl(
             ensureOpen()
             val loadId = "load-${loadCounter.incrementAndGet()}-${UUID.randomUUID()}"
             val loadCompleted = CompletableDeferred<Unit>()
-            activeLoads[loadId] = loadCompleted
-            publishState()
+            synchronized(lifecycleLock) {
+                ensureOpen()
+                activeLoads[loadId] = loadCompleted
+                publishState()
+            }
 
             var nativeHandle: Long? = null
             var published = false
@@ -261,79 +272,99 @@ internal class LlamaCppInferenceBackendImpl(
     override suspend fun unloadModel(
         model: LoadedModel,
         mode: UnloadMode,
-    ): UnloadResult {
-        ensureOpen()
-        val runtimeModel = loadedModels[model.id]
-            ?: throw ModelNotLoadedException(model.id)
-        if (runtimeModel.publicModel != model) {
-            throw ModelNotLoadedException(model.id)
+    ): UnloadResult = modelOperationMutex.withLock {
+        val (runtimeModel, requests) = synchronized(lifecycleLock) {
+            ensureOpen()
+            val loaded = loadedModels[model.id]
+                ?: throw ModelNotLoadedException(model.id)
+            if (loaded.publicModel != model) {
+                throw ModelNotLoadedException(model.id)
+            }
+            val active = activeRequests.values.filter { it.request.model.id == model.id }
+            if (active.isNotEmpty() && mode == UnloadMode.REJECT_IF_BUSY) {
+                throw BackendBusyException(model.id, active.mapTo(linkedSetOf()) { it.request.id })
+            }
+            if (!unloadingModels.add(model.id)) {
+                throw BackendBusyException(model.id, active.mapTo(linkedSetOf()) { it.request.id })
+            }
+            loaded to active
         }
 
-        val requests = activeRequests.values.filter { it.request.model.id == model.id }
-        if (requests.isNotEmpty() && mode == UnloadMode.REJECT_IF_BUSY) {
-            throw BackendBusyException(model.id, requests.mapTo(linkedSetOf()) { it.request.id })
-        }
+        try {
+            requests.forEach { request ->
+                request.cancellationRequested.set(true)
+                native.cancelRequest(request.request.id.value)
+            }
+            requests.forEach { it.completed.await() }
 
-        requests.forEach { request ->
-            request.cancellationRequested.set(true)
-            native.cancelRequest(request.request.id.value)
+            withContext(Dispatchers.IO) {
+                native.unloadModel(runtimeModel.nativeHandle)
+            }
+            synchronized(lifecycleLock) {
+                loadedModels.remove(model.id, runtimeModel)
+            }
+            UnloadResult(
+                modelId = model.id,
+                activeRequestsCancelled = requests.size,
+                resourcesReleased = true,
+            )
+        } finally {
+            synchronized(lifecycleLock) {
+                unloadingModels.remove(model.id)
+                publishState()
+            }
         }
-        requests.forEach { it.completed.await() }
-
-        withContext(Dispatchers.IO) {
-            native.unloadModel(runtimeModel.nativeHandle)
-        }
-        loadedModels.remove(model.id, runtimeModel)
-        publishState()
-        return UnloadResult(
-            modelId = model.id,
-            activeRequestsCancelled = requests.size,
-            resourcesReleased = true,
-        )
     }
 
     override fun stream(request: InferenceRequest): Flow<InferenceEvent> = callbackFlow {
         try {
-            ensureOpen()
-            val loaded = loadedModels[request.model.id]
-                ?: throw ModelNotLoadedException(request.model.id)
-            if (loaded.publicModel != request.model) {
-                throw ModelNotLoadedException(request.model.id)
-            }
-            if (request.task !in loaded.publicModel.supportedTasks) {
-                throw UnsupportedTaskException(request.task)
-            }
             val prompt = (request.input as? InferenceInput.Text)?.value
                 ?: throw UnsupportedTaskException(request.task)
             require(prompt.isNotBlank()) { "Prompt must contain non-whitespace text." }
             require(request.options.maxOutputTokens in 1..MAX_OUTPUT_TOKENS) {
                 "Requested output token count exceeds the adapter's bounded limit."
             }
-            if (request.options.maxOutputTokens + 1 > loaded.publicModel.contextTokens) {
-                throw UnsupportedContextLengthException(
-                    request.options.maxOutputTokens + 1,
-                    loaded.publicModel.contextTokens,
-                )
-            }
 
-            val active = ActiveRequest(request)
-            if (activeRequests.size >= capabilities.maxConcurrentRequests) {
-                throw BackendBusyException(
-                    request.model.id,
-                    activeRequests.keys.toSet(),
-                )
+            val (loaded, active) = synchronized(lifecycleLock) {
+                ensureOpen()
+                val model = loadedModels[request.model.id]
+                    ?: throw ModelNotLoadedException(request.model.id)
+                if (model.publicModel != request.model) {
+                    throw ModelNotLoadedException(request.model.id)
+                }
+                if (request.model.id in unloadingModels) {
+                    throw BackendBusyException(request.model.id, activeRequests.keys.toSet())
+                }
+                if (request.task !in model.publicModel.supportedTasks) {
+                    throw UnsupportedTaskException(request.task)
+                }
+                if (request.options.maxOutputTokens + 1 > model.publicModel.contextTokens) {
+                    throw UnsupportedContextLengthException(
+                        request.options.maxOutputTokens + 1,
+                        model.publicModel.contextTokens,
+                    )
+                }
+
+                val activeRequest = ActiveRequest(request)
+                if (activeRequests.size >= capabilities.maxConcurrentRequests) {
+                    throw BackendBusyException(
+                        request.model.id,
+                        activeRequests.keys.toSet(),
+                    )
+                }
+                if (activeRequests.putIfAbsent(request.id, activeRequest) != null) {
+                    throw BackendInferenceException("Inference request ID is already active.")
+                }
+                try {
+                    native.beginRequest(request.id.value)
+                } catch (error: Throwable) {
+                    activeRequests.remove(request.id, activeRequest)
+                    activeRequest.completed.complete(Unit)
+                    throw BackendInferenceException("Native request registration failed.", error)
+                }
+                publishState()
+                model to activeRequest
             }
-            if (activeRequests.putIfAbsent(request.id, active) != null) {
-                throw BackendInferenceException("Inference request ID is already active.")
-            }
-            try {
-                native.beginRequest(request.id.value)
-            } catch (error: Throwable) {
-                activeRequests.remove(request.id, active)
-                active.completed.complete(Unit)
-                throw BackendInferenceException("Native request registration failed.", error)
-            }
-            publishState()
 
             val sequence = AtomicInteger()
             val startedAt = System.nanoTime()
@@ -438,11 +469,14 @@ internal class LlamaCppInferenceBackendImpl(
                     close()
                 } catch (error: Throwable) {
                     close(
-                        if (error is BackendException) error
-                        else BackendInferenceException(
+                        when (error) {
+                            is kotlinx.coroutines.CancellationException -> error
+                            is BackendException -> error
+                            else -> BackendInferenceException(
                             "llama.cpp inference failed. Prompt and generated text are intentionally omitted from diagnostics.",
                             error,
-                        ),
+                            )
+                        },
                     )
                 } finally {
                     activeRequests.remove(request.id, active)
@@ -474,17 +508,19 @@ internal class LlamaCppInferenceBackendImpl(
     }
 
     override suspend fun shutdown(): BackendShutdownResult {
-        if (!closed.compareAndSet(false, true)) {
-            return BackendShutdownResult(
-                unloadedModels = 0,
-                cancelledRequests = 0,
-                cancelledLoads = 0,
-            )
+        val (loads, requests) = synchronized(lifecycleLock) {
+            if (!closed.compareAndSet(false, true)) {
+                return BackendShutdownResult(
+                    unloadedModels = 0,
+                    cancelledRequests = 0,
+                    cancelledLoads = 0,
+                )
+            }
+            publishState()
+            activeLoads.toMap() to activeRequests.values.toList()
         }
 
-        val loads = activeLoads.toMap()
         loads.keys.forEach(native::cancelLoad)
-        val requests = activeRequests.values.toList()
         requests.forEach {
             it.cancellationRequested.set(true)
             native.cancelRequest(it.request.id.value)
@@ -492,12 +528,15 @@ internal class LlamaCppInferenceBackendImpl(
         requests.forEach { it.completed.await() }
         loads.values.forEach { it.await() }
 
-        val models = loadedModels.values.toList()
-        models.forEach { model ->
-            withContext(Dispatchers.IO) {
-                runCatching { native.unloadModel(model.nativeHandle) }
+        val models = modelOperationMutex.withLock {
+            loadedModels.values.toList().also { current ->
+                current.forEach { model ->
+                    withContext(Dispatchers.IO) {
+                        runCatching { native.unloadModel(model.nativeHandle) }
+                    }
+                    loadedModels.remove(model.publicModel.id, model)
+                }
             }
-            loadedModels.remove(model.publicModel.id, model)
         }
         executor.shutdownNow()
         publishState()
