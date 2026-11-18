@@ -34,17 +34,17 @@ class KeyboardPrivacySettingsInstrumentedTest {
                 )
                 assertTrue("Personal learning control was not exposed", learning != null)
                 assertFalse("Personal learning must default to off", learning.isChecked)
-    
+
                 learning.click()
                 assertTrue("Turning the control on did not enable learning", store.isEnabled())
-    
+
                 assertTrue("An enabled lexicon did not accept an explicit word", store.remember("fluid", sensitiveEditor = false))
                 scenario.recreate()
                 assertTrue(
                     "Learned vocabulary could not be inspected",
                     device.wait(Until.hasObject(By.textContains("fluid")), 5_000),
                 )
-    
+
                 val remove = device.wait(
                     Until.findObject(By.desc("Remove learned word fluid")),
                     5_000,
@@ -52,7 +52,7 @@ class KeyboardPrivacySettingsInstrumentedTest {
                 assertTrue("Individual word removal control was missing", remove != null)
                 remove.click()
                 assertTrue("Individual word removal did not update storage", store.list().isEmpty())
-    
+
                 assertTrue(store.remember("launcher", sensitiveEditor = false))
                 scenario.recreate()
                 val clear = device.wait(Until.findObject(By.desc("Clear all learned words")), 5_000)
@@ -66,17 +66,16 @@ class KeyboardPrivacySettingsInstrumentedTest {
                     device.wait(Until.hasObject(By.text("No learned words.")), 5_000) &&
                         store.list().isEmpty(),
                 )
-    
+
                 val refreshedSwitch = device.findObject(By.desc("Enable personal word learning"))
                 assertTrue("Learning switch disappeared after clearing", refreshedSwitch != null)
                 refreshedSwitch.click()
                 assertFalse("Turning learning off did not persist", store.isEnabled())
-    
+
             }
         } finally {
             store.clear()
             store.setEnabled(false)
-        }
         }
     }
 }
