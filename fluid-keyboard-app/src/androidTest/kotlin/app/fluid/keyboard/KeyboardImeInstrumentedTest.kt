@@ -218,6 +218,55 @@ class KeyboardImeInstrumentedTest {
     }
 
     @Test
+    fun composingWordIsRememberedOnlyWhenOptedInAndNeverInPasswordEditors() = withFluidIme {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val store = SharedPreferencesKeyboardLearningStore(context)
+        store.clear()
+        store.setEnabled(true)
+        try {
+            ActivityScenario.launch(KeyboardActivity::class.java).use {
+                val editor = device.findObject(By.desc("Standard text input test field"))
+                assertTrue("Standard text editor was not shown", editor != null)
+                editor.click()
+
+                listOf("P", "r", "i", "v", "a", "t", "e").forEach { key ->
+                    val button = device.wait(Until.findObject(By.text(key)), 5_000)
+                    assertTrue("Letter key $key was not shown", button != null)
+                    button.click()
+                }
+                val space = device.wait(Until.findObject(By.desc("Space")), 5_000)
+                assertTrue("Space key was not shown", space != null)
+                space.click()
+
+                assertTrue(
+                    "An opted-in word should be learned when the composing region is committed",
+                    store.list().any { it.word == "private" },
+                )
+
+                val password = device.findObject(By.desc("Sensitive password input test field"))
+                assertTrue("Password editor was not shown", password != null)
+                password.click()
+                listOf("S", "e", "c", "r", "e", "t").forEach { key ->
+                    val button = device.wait(Until.findObject(By.text(key)), 5_000)
+                    assertTrue("Password entry key $key was not shown", button != null)
+                    button.click()
+                }
+                val passwordSpace = device.wait(Until.findObject(By.desc("Space")), 5_000)
+                assertTrue("Password editor Space key was not shown", passwordSpace != null)
+                passwordSpace.click()
+
+                assertFalse(
+                    "Password text must never enter the learning store",
+                    store.list().any { it.word == "secret" },
+                )
+            }
+        } finally {
+            store.clear()
+            store.setEnabled(false)
+        }
+    }
+
+    @Test
     fun passwordEditorSwitchesImeToSensitiveMode() = withFluidIme {
         ActivityScenario.launch(KeyboardActivity::class.java).use {
             val password = device.findObject(By.desc("Sensitive password input test field"))
