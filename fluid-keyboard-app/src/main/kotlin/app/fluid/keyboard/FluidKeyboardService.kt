@@ -322,11 +322,11 @@ class FluidKeyboardService : InputMethodService() {
     }
 
     private fun finishTrackedComposition() {
-        val connection = currentInputConnection
-        if (composing.isNotEmpty()) {
-            connection?.finishComposingText()
-            composing.clear()
-        }
+        // The editor can retain a composing span even if the local tracker was invalidated by
+        // an asynchronous selection update. Always finalize the platform span before inserting
+        // a different kind of text.
+        currentInputConnection?.finishComposingText()
+        composing.clear()
     }
 
     private fun moveCursor(keyCode: Int) {
