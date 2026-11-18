@@ -187,9 +187,16 @@ class KeyboardImeInstrumentedTest {
             val editor = device.findObject(By.desc("Standard text input test field"))
             assertTrue("Standard test editor was not shown", editor != null)
             editor.click()
+            listOf("F", "l", "u", "i", "d").forEach { key ->
+                val letter = device.wait(Until.findObject(By.text(key)), 5_000)
+                assertTrue("Letter key $key was not shown", letter != null)
+                letter.click()
+            }
+            val space = device.wait(Until.findObject(By.desc("Space")), 5_000)
+            assertTrue("Space key was not shown", space != null)
+            space.click()
 
-            // Set clipboard after the IME is foreground; Android gates clipboard reads on
-            // foreground ownership and the currently active input method.
+            // Set clipboard after a real typing interaction with the active IME.
             clipboard.setPrimaryClip(ClipData.newPlainText("test", "Pinned from keyboard"))
 
             val toolbarBeforePin = device.wait(
@@ -232,7 +239,7 @@ class KeyboardImeInstrumentedTest {
             snippet.click()
 
             val insertedText = device.findObject(By.desc("Standard text input test field")).text
-            assertEquals("Pinned snippet was not inserted into the active editor.", "Pinned from keyboard", insertedText)
+            assertEquals("Pinned snippet was not inserted into the active editor.", "Fluid Pinned from keyboard", insertedText)
         }
 
         store.list().forEach { store.remove(it.id) }
