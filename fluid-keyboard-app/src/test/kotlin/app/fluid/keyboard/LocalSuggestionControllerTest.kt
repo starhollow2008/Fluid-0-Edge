@@ -1,13 +1,12 @@
 package app.fluid.keyboard
 
-import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -35,13 +34,13 @@ class LocalSuggestionControllerTest {
     }
 
     private class QueuedExecutor : Executor {
-        private val queue = ConcurrentLinkedQueue<Runnable>()
-        val queued = CountDownLatch(1)
+        private val queue = LinkedBlockingQueue<Runnable>()
 
         override fun execute(command: Runnable) {
-            queue.add(command)
-            queued.countDown()
+            queue.put(command)
         }
+
+        fun poll(): Runnable? = queue.poll(3, TimeUnit.SECONDS)
 
         fun runQueued() {
             while (true) (queue.poll() ?: return).run()
@@ -122,8 +121,10 @@ class LocalSuggestionControllerTest {
                 callbackCount.incrementAndGet()
             }
 
-            assertTrue("Worker did not enqueue the callback", callbacks.queued.await(3, TimeUnit.SECONDS))
+            val queued = callbacks.poll()
+            assertTrue("Worker did not enqueue the callback", queued != null)
             controller.cancel()
+            queued?.run()
             callbacks.runQueued()
             assertEquals("A cancelled prediction must not update the strip", 0, callbackCount.get())
         }
@@ -145,7 +146,8 @@ class LocalSuggestionControllerTest {
                 localeTag = "en-US",
                 sensitiveEditor = false,
             ) { values += it.firstOrNull()?.text.orEmpty() }
-            assertTrue("First callback was not queued", callbacks.queued.await(3, TimeUnit.SECONDS))
+            val first = callbacks.poll()
+            assertTrue("First callback was not queued", first != null)
 
             controller.request(
                 composing = "goo",
@@ -153,12 +155,10 @@ class LocalSuggestionControllerTest {
                 localeTag = "en-US",
                 sensitiveEditor = false,
             ) { values += it.firstOrNull()?.text.orEmpty() }
-            // Let the second request's callback join the same queue.
-            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3)
-            while (System.nanoTime() < deadline && callbacks.queued.count > 0L) {
-                Thread.sleep(10)
-            }
-            Thread.sleep(50)
+            val second = callbacks.poll()
+            assertTrue("Second callback was not queued", second != null)
+            first?.run()
+            second?.run()
             callbacks.runQueued()
             assertEquals(listOf("good"), values)
         }
