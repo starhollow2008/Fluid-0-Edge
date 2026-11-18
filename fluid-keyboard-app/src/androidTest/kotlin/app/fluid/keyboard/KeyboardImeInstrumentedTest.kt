@@ -182,29 +182,41 @@ class KeyboardImeInstrumentedTest {
         val store = SharedPreferencesPinnedSnippetStore(context)
         store.list().forEach { store.remove(it.id) }
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        clipboard.setPrimaryClip(ClipData.newPlainText("test", "Pinned from keyboard"))
 
         ActivityScenario.launch(KeyboardActivity::class.java).use {
             val editor = device.findObject(By.desc("Standard text input test field"))
             assertTrue("Standard test editor was not shown", editor != null)
             editor.click()
 
-            val toolbar = device.wait(
+            // Set clipboard after the IME is foreground; Android gates clipboard reads on
+            // foreground ownership and the currently active input method.
+            clipboard.setPrimaryClip(ClipData.newPlainText("test", "Pinned from keyboard"))
+
+            val toolbarBeforePin = device.wait(
                 Until.findObject(By.desc("Open clipboard and pinned snippets")),
                 5_000,
             )
-            assertTrue("Clipboard toolbar control was unavailable", toolbar != null)
-            toolbar.click()
+            assertTrue("Clipboard toolbar control was unavailable", toolbarBeforePin != null)
+            toolbarBeforePin.click()
             val pinAction = device.wait(Until.findObject(By.text("Pin current clipboard")), 5_000)
             assertTrue("Explicit pin action was not available", pinAction != null)
             pinAction.click()
+            assertTrue(
+                "The explicit pin action did not report success",
+                device.wait(Until.hasObject(By.text("Snippet pinned.")), 5_000),
+            )
 
             assertTrue(
                 "Clipboard content was not pinned after the explicit action",
-                store.list().singleOrNull()?.text == "Pinned from keyboard",
+                SharedPreferencesPinnedSnippetStore(context).list().singleOrNull()?.text == "Pinned from keyboard",
             )
 
-            toolbar.click()
+            val toolbarAfterPin = device.wait(
+                Until.findObject(By.desc("Open clipboard and pinned snippets")),
+                5_000,
+            )
+            assertTrue("Clipboard toolbar disappeared after pinning", toolbarAfterPin != null)
+            toolbarAfterPin.click()
             val insertAction = device.wait(
                 Until.findObject(By.text("Insert pinned snippet (1)")),
                 5_000,
