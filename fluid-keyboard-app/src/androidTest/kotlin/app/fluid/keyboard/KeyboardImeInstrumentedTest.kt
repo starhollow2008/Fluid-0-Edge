@@ -61,7 +61,7 @@ class KeyboardImeInstrumentedTest {
                 ),
             )
 
-            assertTrue("Clipboard toolbar control was missing", device.findObject(By.desc("Open clipboard")) != null)
+            assertTrue("Clipboard toolbar control was missing", device.findObject(By.desc("Open clipboard and pinned snippets")) != null)
             assertTrue("Dictation toolbar control was missing", device.findObject(By.desc("Start dictation")) != null)
             assertTrue("Language toolbar control was missing", device.findObject(By.desc("Select input language")) != null)
             assertTrue("Suggestion strip was missing", device.findObject(By.desc("Typing suggestions")) != null)
@@ -159,9 +159,12 @@ class KeyboardImeInstrumentedTest {
             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             clipboard.setPrimaryClip(ClipData.newPlainText("test", " pasted sample"))
 
-            val paste = device.wait(Until.findObject(By.desc("Open clipboard")), 5_000)
+            val paste = device.wait(Until.findObject(By.desc("Open clipboard and pinned snippets")), 5_000)
             assertTrue("Clipboard toolbar control was not available", paste != null)
             paste.click()
+            val pasteAction = device.wait(Until.findObject(By.text("Paste current clipboard")), 5_000)
+            assertTrue("Explicit clipboard paste action was not available", pasteAction != null)
+            pasteAction.click()
 
             val pastedText = device.findObject(By.desc("Standard text input test field")).text
             assertEquals(
@@ -170,6 +173,57 @@ class KeyboardImeInstrumentedTest {
                 pastedText,
             )
         }
+    }
+
+
+    @Test
+    fun clipboardMenuPinsOnlyAfterExplicitActionAndInsertsPinnedText() = withFluidIme {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val store = SharedPreferencesPinnedSnippetStore(context)
+        store.list().forEach { store.remove(it.id) }
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(ClipData.newPlainText("test", "Pinned from keyboard"))
+
+        ActivityScenario.launch(KeyboardActivity::class.java).use {
+            val editor = device.findObject(By.desc("Standard text input test field"))
+            assertTrue("Standard test editor was not shown", editor != null)
+            editor.click()
+
+            val toolbar = device.wait(
+                Until.findObject(By.desc("Open clipboard and pinned snippets")),
+                5_000,
+            )
+            assertTrue("Clipboard toolbar control was unavailable", toolbar != null)
+            toolbar.click()
+            val pinAction = device.wait(Until.findObject(By.text("Pin current clipboard")), 5_000)
+            assertTrue("Explicit pin action was not available", pinAction != null)
+            pinAction.click()
+
+            assertTrue(
+                "Clipboard content was not pinned after the explicit action",
+                store.list().singleOrNull()?.text == "Pinned from keyboard",
+            )
+
+            toolbar.click()
+            val insertAction = device.wait(
+                Until.findObject(By.text("Insert pinned snippet (1)")),
+                5_000,
+            )
+            assertTrue("Pinned snippet insert action was not available", insertAction != null)
+            insertAction.click()
+
+            val snippet = device.wait(
+                Until.findObject(By.textContains("Pinned from keyboard")),
+                5_000,
+            )
+            assertTrue("Saved snippet was not shown in insert picker", snippet != null)
+            snippet.click()
+
+            val insertedText = device.findObject(By.desc("Standard text input test field")).text
+            assertEquals("Pinned snippet was not inserted into the active editor.", "Pinned from keyboard", insertedText)
+        }
+
+        store.list().forEach { store.remove(it.id) }
     }
 
     @Test
@@ -233,7 +287,7 @@ class KeyboardImeInstrumentedTest {
             )
             assertTrue(
                 "Clipboard control must be hidden in sensitive editors",
-                device.findObject(By.desc("Open clipboard")) == null,
+                device.findObject(By.desc("Open clipboard and pinned snippets")) == null,
             )
             val dictation = device.findObject(By.desc("Start dictation"))
             assertTrue("Dictation control must be present but disabled in sensitive editors", dictation != null && !dictation.isEnabled)
