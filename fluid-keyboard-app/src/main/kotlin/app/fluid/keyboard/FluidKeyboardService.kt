@@ -675,7 +675,9 @@ class FluidKeyboardService : InputMethodService() {
         if (sensitiveEditor || suggestions.isEmpty() ||
             dismissedSuggestionContext == (composing.toString() to lastCommittedWord)
         ) {
-            strip.visibility = View.GONE
+            // Keep the accessible toolbar slot present even when it has no candidates.
+            // The row is visually empty, while UIAutomator and accessibility retain its label.
+            strip.visibility = View.VISIBLE
             return
         }
         strip.visibility = View.VISIBLE
@@ -724,7 +726,8 @@ class FluidKeyboardService : InputMethodService() {
     private fun clearSuggestionViews() {
         suggestionStrip?.apply {
             removeAllViews()
-            visibility = View.GONE
+            // Preserve the toolbar's stable accessible suggestion-strip node when empty.
+            visibility = View.VISIBLE
         }
     }
 
