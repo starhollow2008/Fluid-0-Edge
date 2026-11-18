@@ -88,7 +88,6 @@ class FluidKeyboardService : InputMethodService() {
 
     override fun onCurrentInputMethodSubtypeChanged(newSubtype: InputMethodSubtype) {
         super.onCurrentInputMethodSubtypeChanged(newSubtype)
-        dismissedSuggestionContext = null
         requestSuggestions()
     }
 
@@ -673,7 +672,9 @@ class FluidKeyboardService : InputMethodService() {
         // A result may already have been posted to the main executor when the user dismisses
         // the row. Re-check the current UI policy at render time so that a queued callback
         // cannot resurrect candidates after the dismissal action.
-        if (sensitiveEditor || suggestions.isEmpty()) {
+        if (sensitiveEditor || suggestions.isEmpty() ||
+            dismissedSuggestionContext == (composing.toString() to lastCommittedWord)
+        ) {
             strip.visibility = View.GONE
             return
         }
