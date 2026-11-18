@@ -231,7 +231,7 @@ bool process_batch(
 std::string model_metadata_value(const llama_model * model, const char * key) {
     std::vector<char> buffer(4096, '\0');
     const int32_t length = llama_model_meta_val_str(model, key, buffer.data(), buffer.size());
-    if (length < 0) return {};
+    if (length < 0 || static_cast<size_t>(length) >= buffer.size()) return {};
     return std::string(buffer.data(), static_cast<size_t>(length));
 }
 
@@ -602,6 +602,11 @@ Java_app_fluid_ai_llama_LlamaNativeBridge_nativeGenerate(
         }
 
         const llama_token token = llama_sampler_sample(sampler, loaded->context, -1);
+        if (token == LLAMA_TOKEN_NULL) {
+            cleanup();
+            throw_java(env, "java/lang/IllegalStateException", "llama.cpp sampler returned an invalid token.");
+            return nullptr;
+        }
         if (llama_vocab_is_eog(loaded->vocab, token)) {
             finish_code = 0;
             break;
@@ -665,6 +670,7 @@ Java_app_fluid_ai_llama_LlamaNativeBridge_nativeGenerate(
         }
 
         if (generated + 1 < max_output_tokens) {
+            llama_batch_ext_clear(batch);
             const int32_t index = llama_batch_ext_add_token(batch, 0, token);
             const llama_pos position = static_cast<llama_pos>(prompt_tokens.size() + generated);
             if (index < 0 || !llama_batch_ext_set_pos(batch, index, &position) ||
