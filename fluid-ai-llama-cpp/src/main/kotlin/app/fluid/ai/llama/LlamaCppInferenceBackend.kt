@@ -590,6 +590,7 @@ internal class LlamaCppInferenceBackendImpl(
         contextTokens: Int,
         threadCount: Int,
     ): Long = suspendCancellableCoroutine { continuation ->
+        native.beginLoad(loadId)
         val future = executor.submit {
             try {
                 val handle = native.loadModel(path, loadId, contextTokens, threadCount)
