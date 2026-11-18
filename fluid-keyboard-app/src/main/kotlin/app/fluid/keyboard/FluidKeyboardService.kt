@@ -112,11 +112,18 @@ class FluidKeyboardService : InputMethodService() {
             candidatesStart,
             candidatesEnd,
         )
-        if (composing.isNotEmpty()) {
+        if (composing.isNotEmpty() &&
+            candidatesStart >= 0 &&
+            candidatesEnd >= candidatesStart
+        ) {
+            // Some editors report -1/-1 for the candidate range during intermediate
+            // selection callbacks even while setComposingText() is still active. Treat
+            // that as "unknown", not as proof that composition ended: clearing our tracker
+            // here loses the word before Space can commit/learn it and can invalidate the
+            // suggestion-dismissal context. Explicit cursor actions finalize composition
+            // themselves; a valid range outside the selection is the reliable signal here.
             val selectionStillInsideComposition =
-                candidatesStart >= 0 &&
-                    candidatesEnd >= candidatesStart &&
-                    newSelStart in candidatesStart..candidatesEnd &&
+                newSelStart in candidatesStart..candidatesEnd &&
                     newSelEnd in candidatesStart..candidatesEnd
             if (!selectionStillInsideComposition) {
                 composing.clear()
