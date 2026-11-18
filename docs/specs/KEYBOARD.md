@@ -21,17 +21,22 @@ A major product requirement is faithful transcription: the speech pipeline must 
 
 The first installable keyboard package is `app.fluid.keyboard`. Its manifest declares an exported `InputMethodService` protected by `android.permission.BIND_INPUT_METHOD` and a standard `android.view.im` metadata resource with English (US) and Spanish subtypes. A normal app activity links to Android's keyboard settings and picker and provides local test editors.
 
-The initial service supplies a small QWERTY surface and an editor connection for composing/committing characters, deleting the current composing text or previous Unicode code point, moving the cursor, selecting all text and invoking editor actions such as Search/Done/Next. The editor's IME action determines the action-key label. The IME uses no Core or AI dependency for typing and does not read surrounding text, access the clipboard, persist text, log keystrokes or collect vocabulary.
+The current native surface has a dedicated 1–0 row, QWERTY letter rows, shift/delete, cursor-back and cursor-forward controls, a Space key and an editor-action key. Space first finishes the active composing region and then commits a separator so the typed word is not replaced. The cursor-back key remains the primary tap action; its long-press menu exposes emoji, language switching and keyboard settings. The cursor-forward key remains the primary tap action; its long-press menu exposes comma and period. The top toolbar provides an explicit clipboard-paste action, a dictation affordance, an input-language control and a reserved suggestion strip. The microphone and suggestion strip are integration points for the separately tracked streaming-ASR and local-prediction work.
 
-Password, visible-password, web-password and numeric-password input types are detected from `EditorInfo.inputType`. The `IME_FLAG_NO_PERSONALIZED_LEARNING` flag is also honored. The service shows a private-input state and does not perform any learning or contextual extraction. This is a privacy gate in the shell, not yet a complete personalization/AI subsystem.
+The clipboard is read only after the user taps its toolbar control. It is not continuously polled or used to build automatic history. User-managed pinned snippets are tracked separately in [issue #124](https://github.com/starhollow2008/Fluid/issues/124). The IME uses no Core or AI dependency for baseline typing, does not read surrounding editor text, persist ordinary typed text, log keystrokes or collect vocabulary.
 
-This is only the service and editor-contract foundation. It does not claim a complete keyboard UX, physical-device default-IME certification, multilingual layout engine, prediction/correction, personal lexicon, dictation or AI writing toolbar. These remain separate implementation deliverables and release gates.
+Password, visible-password, web-password and numeric-password input types are detected from `EditorInfo.inputType`. The `IME_FLAG_NO_PERSONALIZED_LEARNING` flag is also honored. The toolbar shows a compact privacy indicator; clipboard access is hidden and microphone/suggestion actions are suppressed in sensitive fields. This is a privacy gate in the shell, not yet a complete personalization/AI subsystem.
+
+The current implementation is still an early keyboard slice. It does not claim physical-device default-IME certification, completed local prediction/correction, a personal lexicon, streaming dictation or AI writing tools. Those remain separate implementation deliverables and release gates.
 
 ## 3. Typing behavior
 
 - Render key feedback immediately on touch-down.
 - Support long-press alternate symbols and configurable key repeat where appropriate.
-- Provide cursor movement, selection, clipboard, undo/redo where supported, and editor action labels.
+- Keep cursor-back and cursor-forward as the primary tap actions; offer emoji/language/settings on cursor-back long-press and comma/period on cursor-forward long-press.
+- Provide a dedicated number row, cursor movement, selection, explicit clipboard paste, undo/redo where supported, and editor action labels.
+- Keep clipboard access user-triggered only; pinned snippets are explicit user-managed items, not a background clipboard history.
+- Reserve the toolbar's candidate strip for local suggestions and expose dictation through an explicit microphone control.
 - Respect editor-provided input type, capitalization, autocorrect and completion hints.
 - Avoid layout shifts while the user is typing.
 - Make predictions dismissible and reversible; never silently replace text in a way that loses the original.
@@ -74,7 +79,8 @@ The AI toolbar is contextual and user-invoked: rewrite, adjust tone, translate, 
 - Never log raw typed text.
 - Never send typed text to a remote provider for prediction by default.
 - Microphone activation is explicit and visibly indicated.
-- Clipboard access follows Android restrictions and user action.
+- Clipboard access follows Android restrictions and an explicit user action. Never poll or scrape the clipboard in the background.
+- Hide clipboard access in password/sensitive editors; never log clipboard content. Pinned snippets require explicit user action and remain app-private.
 - User can clear learned data and dictation history.
 
 ## 8. Motion and accessibility
