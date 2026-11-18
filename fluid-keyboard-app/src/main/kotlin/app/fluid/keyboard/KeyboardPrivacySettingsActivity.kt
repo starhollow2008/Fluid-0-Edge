@@ -139,7 +139,7 @@ class KeyboardPrivacySettingsActivity : ComponentActivity() {
     }
 
     private fun confirmClear() {
-        AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this)
             .setTitle("Clear learned words?")
             .setMessage("This permanently removes the local word list.")
             .setNegativeButton("Cancel", null)
@@ -147,7 +147,12 @@ class KeyboardPrivacySettingsActivity : ComponentActivity() {
                 store.clear()
                 renderWords()
             }
-            .show()
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).contentDescription =
+                "Confirm clear learned words"
+        }
+        dialog.show()
     }
 
     private fun dp(value: Int): Int =
