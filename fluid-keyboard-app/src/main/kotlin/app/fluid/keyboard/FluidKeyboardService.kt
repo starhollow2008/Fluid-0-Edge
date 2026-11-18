@@ -33,6 +33,9 @@ class FluidKeyboardService : InputMethodService() {
     }
 
     private val composing = StringBuilder()
+    private val pinnedSnippetStore: PinnedSnippetStore by lazy {
+        SharedPreferencesPinnedSnippetStore(applicationContext)
+    }
 
     private var rootView: LinearLayout? = null
     private var privacyStatus: TextView? = null
@@ -150,7 +153,9 @@ class FluidKeyboardService : InputMethodService() {
             privacyStatus,
             LinearLayout.LayoutParams(dp(24), dp(38)),
         )
-        clipboardKey = toolbarButton("▤", "Open clipboard") { pasteFromClipboard() }
+        clipboardKey = toolbarButton("▤", "Open clipboard and pinned snippets") {
+            clipboardKey?.let(::showClipboardMenu)
+        }
         toolbar.addView(clipboardKey, LinearLayout.LayoutParams(dp(42), dp(38)))
         microphoneKey = toolbarButton("🎙", "Start dictation") {
             Toast.makeText(this, "Dictation is not available yet.", Toast.LENGTH_SHORT).show()
@@ -387,20 +392,101 @@ class FluidKeyboardService : InputMethodService() {
         setOnClickListener { onClick() }
     }
 
-    private fun pasteFromClipboard() {
+    private fun showClipboardMenu(anchor: View) {
         if (sensitiveEditor) return
-        // Clipboard access happens only after the user's explicit toolbar tap.
+        val pinCount = pinnedSnippetStore.list().size
+        PopupMenu(this, anchor).apply {
+            menu.add("Paste current clipboard")
+            menu.add("Pin current clipboard")
+            menu.add("Insert pinned snippet (" + pinCount + ")").isEnabled = pinCount > 0
+            menu.add("Manage pinned snippets")
+            setOnMenuItemClickListener { item ->
+                when (item.title.toString()) {
+                    "Paste current clipboard" -> pasteFromClipboard()
+                    "Pin current clipboard" -> pinClipboardText()
+                    "Insert pinned snippet (" + pinCount + ")" -> showPinnedSnippets()
+                    "Manage pinned snippets" -> openPinnedSnippetManager()
+                }
+                true
+            }
+            show()
+        }
+    }
+
+    private fun readClipboardText(): String? {
+        // No clipboard reads happen before the user chooses Paste or Pin in the menu.
         val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         val item = clipboard?.primaryClip
             ?.takeIf { it.itemCount > 0 }
             ?.getItemAt(0)
         val text = item?.text?.toString()
-        when {
-            text.isNullOrEmpty() ->
+        return when {
+            text.isNullOrEmpty() -> {
                 Toast.makeText(this, "No plain-text clipboard item.", Toast.LENGTH_SHORT).show()
-            text.length > MAX_CLIPBOARD_CHARACTERS ->
-                Toast.makeText(this, "Clipboard text is too large to paste here.", Toast.LENGTH_SHORT).show()
-            else -> commitInsertedText(text)
+                null
+            }
+            text.length > MAX_CLIPBOARD_CHARACTERS -> {
+                Toast.makeText(this, "Clipboard text is too large.", Toast.LENGTH_SHORT).show()
+                null
+            }
+            else -> text
+        }
+    }
+
+    private fun pasteFromClipboard() {
+        if (sensitiveEditor) return
+        readClipboardText()?.let(::commitInsertedText)
+    }
+
+    private fun pinClipboardText() {
+        if (sensitiveEditor) return
+        val text = readClipboardText() ?: return
+        val title = text.lineSequence().firstOrNull()
+            ?.replace(Regex("\\s+"), " ")
+            ?.trim()
+            ?.take(48)
+            ?.ifBlank { null }
+            ?: "Pinned text"
+        val saved = pinnedSnippetStore.add(title, text)
+        if (saved == null) {
+            Toast.makeText(this, "Could not pin this item. The pin limit may be reached.", Toast.LENGTH_SHORT).show()
+        } else {
+            Toast.makeText(this, "Snippet pinned.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun showPinnedSnippets() {
+        if (sensitiveEditor) return
+        val snippets = pinnedSnippetStore.list()
+        if (snippets.isEmpty()) {
+            android.app.AlertDialog.Builder(this)
+                .setTitle("Pinned snippets")
+                .setMessage("No pinned snippets yet.")
+                .setPositiveButton("Manage pins") { _, _ -> openPinnedSnippetManager() }
+                .setNegativeButton("Close", null)
+                .show()
+            return
+        }
+        val labels = snippets.map { snippet ->
+            val preview = snippet.text.replace(Regex("\\s+"), " ").take(52)
+            snippet.title + ": " + preview
+        }.toTypedArray()
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Insert pinned snippet")
+            .setItems(labels) { _, index -> commitInsertedText(snippets[index].text) }
+            .setPositiveButton("Manage pins") { _, _ -> openPinnedSnippetManager() }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
+    private fun openPinnedSnippetManager() {
+        runCatching {
+            startActivity(
+                Intent(this, PinnedSnippetsActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }.onFailure {
+            Toast.makeText(this, "Pinned snippets could not be opened.", Toast.LENGTH_SHORT).show()
         }
     }
 
