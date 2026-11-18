@@ -91,6 +91,7 @@ fluid-ai-backend-api/ Backend-neutral inference contract and coroutine streaming
 fluid-ai-memory-manager/ Memory estimation, admission budgets and reservations
 fluid-launcher-app/  Independent HOME app with local index, favorites and search
 fluid-keyboard-app/ Native InputMethodService and editor integration shell
+fluid-capture-app/  CameraX preview and runtime camera capability discovery
 sample-provider/      Sample provider package (two harmless capabilities)
 sample-client/        Sample client package (discovery + invocation demo)
 docs/specs/           Product and technical specifications
@@ -114,7 +115,7 @@ download `fluid-apks-<full-commit-sha>` from the **Artifacts** section at the bo
 summary.
 
 The ZIP contains debug and unsigned release APKs for each application module that produces an APK
-(for example, `fluid-core-app`, `fluid-launcher-app`, `fluid-keyboard-app`, `sample-provider`, and `sample-client`). Release APKs are CI
+(for example, `fluid-core-app`, `fluid-launcher-app`, `fluid-keyboard-app`, `fluid-capture-app`, `sample-provider`, and `sample-client`). Release APKs are CI
 validation artifacts, not signed distribution packages. Test XML reports are uploaded separately
 as `fluid-test-results-<full-commit-sha>`. Both artifact types are retained for 14 days.
 
@@ -150,11 +151,7 @@ See [roadmap.md](roadmap.md). The first implementation issue is [Issue #1 — Bu
 
 **Fluid Core implemented (Milestone 1).** The shared platform modules, sample provider and sample
 client build and pass unit tests in CI; the vertical slice demonstrates discovery, invocation,
-permission denial and recovery from Core process death. Launcher has its HOME setup shell and the
-app-index/favorites/search implementation is in review; the AI catalog has versioned metadata and
-verified artifact intake. Keyboard has an initial native InputMethodService and editor-contract
-slice under review; physical-device IME qualification remains open. Full launcher customization,
-Capture hardware qualification and the remaining app features are still in progress. Requirements marked *initial target* are proposed
+permission denial and recovery from Core process death. Launcher has its HOME setup shell, app index, favorites/search, Spaces, app actions and gesture customization merged; the AI catalog has versioned metadata and verified artifact intake. Keyboard has an initial native InputMethodService and editor-contract slice merged; physical-device IME qualification remains open. Capture has an initial CameraX preview and runtime capability-discovery slice in review; physical-device camera qualification is still required before merge. The remaining app features are still in progress. Requirements marked *initial target* are proposed
 acceptance thresholds that must be validated on real devices.
 
 > [!IMPORTANT]

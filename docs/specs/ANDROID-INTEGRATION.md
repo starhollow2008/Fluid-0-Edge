@@ -12,7 +12,7 @@ Canonical first-party application IDs, pre-publication status, API support polic
 - `app.fluid.launcher` — reserved.
 - `app.fluid.ai` — reserved installable AI control/runtime host; inference may initially be Core-managed.
 - `app.fluid.keyboard` — initial native InputMethodService shell and editor test surface implemented; default-IME physical-device validation remains open.
-- `app.fluid.capture` — reserved.
+- `app.fluid.capture` — initial CameraX preview/capability-discovery host implemented; physical-device preview and capability verification remain required before merge.
 - `app.fluid.connect` — reserved.
 - `app.fluid.files` — reserved.
 
