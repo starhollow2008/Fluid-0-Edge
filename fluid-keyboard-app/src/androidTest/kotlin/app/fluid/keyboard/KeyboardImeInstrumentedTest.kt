@@ -58,6 +58,11 @@ class KeyboardImeInstrumentedTest {
                 ),
             )
 
+            assertTrue("Clipboard toolbar control was missing", device.findObject(By.desc("Open clipboard")) != null)
+            assertTrue("Dictation toolbar control was missing", device.findObject(By.desc("Start dictation")) != null)
+            assertTrue("Language toolbar control was missing", device.findObject(By.desc("Select input language")) != null)
+            assertTrue("Suggestion strip was missing", device.findObject(By.desc("Typing suggestions")) != null)
+
             listOf("F", "l", "u", "i", "d").forEach { key ->
                 val keyButton = device.wait(Until.findObject(By.text(key)), 5_000)
                 assertTrue("IME key $key was not available", keyButton != null)
@@ -101,7 +106,7 @@ class KeyboardImeInstrumentedTest {
         }
     }
 
- 
+
     @Test
     fun spaceCommitsComposingWordAndNumberRowInsertsDigits() = withFluidIme {
         ActivityScenario.launch(KeyboardActivity::class.java).use {
@@ -128,7 +133,11 @@ class KeyboardImeInstrumentedTest {
             space.click()
 
             val typedText = device.findObject(By.desc(editorDescription)).text.orEmpty()
-            assertEquals("Space must preserve the composing word and append one separator each time.", "Fluid 7  ", typedText)
+            assertEquals(
+                "Space must preserve the composing word and append one separator each time.",
+                "Fluid 7  ",
+                typedText,
+            )
         }
     }
 
@@ -184,6 +193,10 @@ class KeyboardImeInstrumentedTest {
                     Until.hasObject(By.desc("Fluid Keyboard input privacy: sensitive")),
                     10_000,
                 ),
+            )
+            assertTrue(
+                "Clipboard control must be hidden in sensitive editors",
+                device.findObject(By.desc("Open clipboard")) == null,
             )
         }
     }
