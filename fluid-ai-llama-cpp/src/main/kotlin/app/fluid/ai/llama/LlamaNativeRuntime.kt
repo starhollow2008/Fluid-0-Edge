@@ -2,6 +2,7 @@ package app.fluid.ai.llama
 
 internal data class NativeGenerationResult(
     val finishCode: Int,
+    val promptTokens: Int,
     val generatedTokens: Int,
 )
 
@@ -61,8 +62,7 @@ internal class JniLlamaNativeRuntime(
         seed: Long,
         onToken: (String) -> Boolean,
     ): NativeGenerationResult {
-        var count = 0
-        val finish = bridge.nativeGenerate(
+        val finishValues = bridge.nativeGenerate(
             handleId = handleId,
             requestId = requestId,
             prompt = prompt,
@@ -75,7 +75,14 @@ internal class JniLlamaNativeRuntime(
                 onToken(piece)
             },
         )
-        return NativeGenerationResult(finish, count)
+        if (finishValues.size < 3) {
+            throw IllegalStateException("Native generation returned incomplete token counters.")
+        }
+        return NativeGenerationResult(
+            finishCode = finishValues[0],
+            promptTokens = finishValues[1],
+            generatedTokens = finishValues[2],
+        )
     }
 
     override fun cancelRequest(requestId: String) = bridge.nativeCancelRequest(requestId)
