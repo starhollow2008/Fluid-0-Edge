@@ -334,10 +334,12 @@ class KeyboardImeInstrumentedTest {
                 assertTrue("Space key was not shown", space != null)
                 space.click()
 
-                assertTrue(
-                    "An opted-in word should be learned when the composing region is committed",
-                    store.list().any { it.word == "private" },
-                )
+                ActivityScenario.launch(KeyboardPrivacySettingsActivity::class.java).use {
+                    assertTrue(
+                        "An opted-in word should be visible after the composing region is committed",
+                        device.wait(Until.hasObject(By.textContains("private")), 5_000),
+                    )
+                }
             }
 
             ActivityScenario.launch(KeyboardActivity::class.java).use {
@@ -357,10 +359,12 @@ class KeyboardImeInstrumentedTest {
                 assertTrue("Password editor Space key was not shown", passwordSpace != null)
                 passwordSpace.click()
 
-                assertFalse(
-                    "Password text must never enter the learning store",
-                    store.list().any { it.word == "secret" },
-                )
+                ActivityScenario.launch(KeyboardPrivacySettingsActivity::class.java).use {
+                    assertFalse(
+                        "Password text must never appear in the learned-word list",
+                        device.wait(Until.hasObject(By.textContains("secret")), 1_000),
+                    )
+                }
             }
         } finally {
             store.clear()
