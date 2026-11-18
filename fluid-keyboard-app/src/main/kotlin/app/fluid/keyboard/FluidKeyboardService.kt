@@ -1,34 +1,45 @@
 package app.fluid.keyboard
 
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
 import android.inputmethodservice.InputMethodService
-import android.util.Log
+import android.provider.Settings
 import android.text.InputType
+import android.util.Log
 import android.view.KeyEvent
 import android.view.View
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.PopupMenu
 import android.widget.TextView
+import android.widget.Toast
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 
 /**
  * First native Fluid IME shell.
  *
  * This service deliberately does not inspect surrounding text, collect typed content, log
- * keystrokes, learn vocabulary, access the clipboard, or call Fluid Core/AI. It provides the
- * editor-facing mechanics needed for ordinary text entry while later prediction/layout slices
- * remain independent.
+ * keystrokes or learn vocabulary. Clipboard text is read only after an explicit user tap, and
+ * ordinary typing remains independent of Fluid Core/AI.
  */
 class FluidKeyboardService : InputMethodService() {
     private companion object {
         const val TAG = "FluidKeyboard"
+        const val MAX_CLIPBOARD_CHARACTERS = 8_192
     }
 
     private val composing = StringBuilder()
 
     private var rootView: LinearLayout? = null
     private var privacyStatus: TextView? = null
+    private var clipboardKey: Button? = null
+    private var microphoneKey: Button? = null
+    private var suggestionStrip: TextView? = null
+    private var languageKey: Button? = null
     private var actionKey: Button? = null
     private var shifted = true
     private var sensitiveEditor = false
@@ -124,19 +135,52 @@ class FluidKeyboardService : InputMethodService() {
             insets
         }
 
-        privacyStatus = TextView(this).apply {
-            textSize = 12f
-            setPadding(dp(8), dp(2), dp(8), dp(6))
-            contentDescription = "Fluid Keyboard input privacy status"
+        val toolbar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            setPadding(0, dp(1), 0, dp(3))
         }
-        root.addView(
+        privacyStatus = TextView(this).apply {
+            text = "◈"
+            textSize = 15f
+            gravity = android.view.Gravity.CENTER
+            contentDescription = "Fluid Keyboard input privacy: normal"
+        }
+        toolbar.addView(
             privacyStatus,
+            LinearLayout.LayoutParams(dp(24), dp(38)),
+        )
+        clipboardKey = toolbarButton("▤", "Open clipboard") { pasteFromClipboard() }
+        toolbar.addView(clipboardKey, LinearLayout.LayoutParams(dp(42), dp(38)))
+        microphoneKey = toolbarButton("🎙", "Start dictation") {
+            Toast.makeText(this, "Dictation is not available yet.", Toast.LENGTH_SHORT).show()
+        }
+        toolbar.addView(microphoneKey, LinearLayout.LayoutParams(dp(42), dp(38)))
+        suggestionStrip = TextView(this).apply {
+            text = ""
+            textSize = 13f
+            gravity = android.view.Gravity.CENTER
+            minHeight = dp(38)
+            contentDescription = "Typing suggestions"
+            isFocusable = false
+        }
+        toolbar.addView(
+            suggestionStrip,
+            LinearLayout.LayoutParams(0, dp(38), 1f),
+        )
+        languageKey = toolbarButton("🌐", "Select input language") {
+            selectInputLanguage()
+        }
+        toolbar.addView(languageKey, LinearLayout.LayoutParams(dp(44), dp(38)))
+        root.addView(
+            toolbar,
             LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
             ),
         )
 
+        root.addView(keyRow(arrayOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0")))
         root.addView(keyRow("qwertyuiop".map(Char::toString).toTypedArray()))
         root.addView(keyRow("asdfghjkl".map(Char::toString).toTypedArray()))
         root.addView(
@@ -145,7 +189,7 @@ class FluidKeyboardService : InputMethodService() {
             ),
         )
 
-        val bottom = keyRow(arrayOf("Select", "←", "Space", "→", "Enter"))
+        val bottom = keyRow(arrayOf("←", "Select", "Space", "→", "Enter"))
         root.addView(bottom)
         actionKey = bottom.getChildAt(bottom.childCount - 1) as? Button
 
@@ -184,11 +228,17 @@ class FluidKeyboardService : InputMethodService() {
                     else -> label
                 }
                 setOnClickListener {
-                    if (label == "Enter") {
-                        Log.d(TAG, "action key click listener invoked")
-                        privacyStatus?.text = "Fluid Keyboard · action key pressed"
-                    }
                     handleKey(label)
+                }
+                when (label) {
+                    "←" -> setOnLongClickListener {
+                        showLeftContextMenu(this)
+                        true
+                    }
+                    "→" -> setOnLongClickListener {
+                        showRightContextMenu(this)
+                        true
+                    }
                 }
             }
             val weight = when (label) {
@@ -244,7 +294,10 @@ class FluidKeyboardService : InputMethodService() {
 
     private fun commitSeparator(value: String) {
         val connection = currentInputConnection ?: return
-        // commitText commits and replaces the current composing region as one editor operation.
+        // commitText replaces an active composing region. Finish it first so Space/punctuation
+        // is appended after the word instead of replacing the word with the separator. Call the
+        // platform even when our local tracker is empty: the editor may still own a composing span.
+        connection.finishComposingText()
         composing.clear()
         connection.commitText(value, 1)
         shifted = true
@@ -269,11 +322,11 @@ class FluidKeyboardService : InputMethodService() {
     }
 
     private fun finishTrackedComposition() {
-        val connection = currentInputConnection
-        if (composing.isNotEmpty()) {
-            connection?.finishComposingText()
-            composing.clear()
-        }
+        // The editor can retain a composing span even if the local tracker was invalidated by
+        // an asynchronous selection update. Always finalize the platform span before inserting
+        // a different kind of text.
+        currentInputConnection?.finishComposingText()
+        composing.clear()
     }
 
     private fun moveCursor(keyCode: Int) {
@@ -285,10 +338,7 @@ class FluidKeyboardService : InputMethodService() {
 
     private fun performEditorAction() {
         val connection = currentInputConnection
-        if (connection == null) {
-            privacyStatus?.text = "Fluid Keyboard · editor connection unavailable"
-            return
-        }
+        if (connection == null) return
         finishTrackedComposition()
         val action = when (currentAction) {
             EditorInfo.IME_ACTION_GO,
@@ -314,14 +364,114 @@ class FluidKeyboardService : InputMethodService() {
         val performed = directPerformed ||
             (action != EditorInfo.IME_ACTION_UNSPECIFIED && sendDefaultEditorAction(false))
         Log.d(TAG, "editor action direct=$directPerformed final=$performed")
-        privacyStatus?.text = if (performed) {
-            "Fluid Keyboard · dispatched ${actionLabel()}"
-        } else {
-            "Fluid Keyboard · no editor action; sending Enter"
-        }
         if (!performed) {
             // Preserve a usable fallback for editors that expose no supported action.
             sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
+        }
+    }
+
+    private fun toolbarButton(
+        label: String,
+        description: String,
+        onClick: () -> Unit,
+    ): Button = Button(this).apply {
+        text = label
+        textSize = 15f
+        isAllCaps = false
+        minWidth = 0
+        minimumWidth = 0
+        minHeight = dp(36)
+        minimumHeight = dp(36)
+        setPadding(dp(2), 0, dp(2), 0)
+        contentDescription = description
+        setOnClickListener { onClick() }
+    }
+
+    private fun pasteFromClipboard() {
+        if (sensitiveEditor) return
+        // Clipboard access happens only after the user's explicit toolbar tap.
+        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        val item = clipboard?.primaryClip
+            ?.takeIf { it.itemCount > 0 }
+            ?.getItemAt(0)
+        val text = item?.text?.toString()
+        when {
+            text.isNullOrEmpty() ->
+                Toast.makeText(this, "No plain-text clipboard item.", Toast.LENGTH_SHORT).show()
+            text.length > MAX_CLIPBOARD_CHARACTERS ->
+                Toast.makeText(this, "Clipboard text is too large to paste here.", Toast.LENGTH_SHORT).show()
+            else -> commitInsertedText(text)
+        }
+    }
+
+    private fun commitInsertedText(value: String) {
+        finishTrackedComposition()
+        currentInputConnection?.commitText(value, 1)
+        shifted = true
+        refreshInputState()
+    }
+
+    private fun selectInputLanguage() {
+        // Cycle only through this IME's enabled subtypes. If the platform cannot switch,
+        // fall back to the system picker so another enabled keyboard can still be selected.
+        val switched = runCatching { switchToNextInputMethod(true) }.getOrDefault(false)
+        if (!switched) {
+            (getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)
+                ?.showInputMethodPicker()
+        }
+    }
+
+    private fun showLeftContextMenu(anchor: View) {
+        PopupMenu(this, anchor).apply {
+            menu.add("Emoji")
+            menu.add("Languages")
+            menu.add("Keyboard settings")
+            setOnMenuItemClickListener { item ->
+                when (item.title.toString()) {
+                    "Emoji" -> showEmojiMenu(anchor)
+                    "Languages" -> selectInputLanguage()
+                    "Keyboard settings" -> openKeyboardSettings()
+                }
+                true
+            }
+            show()
+        }
+    }
+
+    private fun showEmojiMenu(anchor: View) {
+        PopupMenu(this, anchor).apply {
+            listOf("😀", "😂", "🥲", "❤️", "👍", "🔥").forEach { emoji ->
+                menu.add(emoji)
+            }
+            setOnMenuItemClickListener { item ->
+                commitInsertedText(item.title.toString())
+                true
+            }
+            show()
+        }
+    }
+
+    private fun showRightContextMenu(anchor: View) {
+        PopupMenu(this, anchor).apply {
+            menu.add("Comma ,")
+            menu.add("Period .")
+            setOnMenuItemClickListener { item ->
+                val punctuation = if (item.title.toString().startsWith("Comma")) "," else "."
+                commitSeparator(punctuation)
+                true
+            }
+            show()
+        }
+    }
+
+    private fun openKeyboardSettings() {
+        runCatching {
+            startActivity(
+                Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }.onFailure {
+            Toast.makeText(this, "Keyboard settings could not be opened.", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -345,11 +495,18 @@ class FluidKeyboardService : InputMethodService() {
     }
 
     private fun refreshInputState() {
-        privacyStatus?.text = if (sensitiveEditor) {
-            "Sensitive field · learning and context disabled"
-        } else {
-            "Fluid Keyboard · local text entry"
+        privacyStatus?.apply {
+            text = if (sensitiveEditor) "🔒" else "◈"
+            contentDescription = if (sensitiveEditor) {
+                "Fluid Keyboard input privacy: sensitive"
+            } else {
+                "Fluid Keyboard input privacy: normal"
+            }
         }
+        clipboardKey?.visibility = if (sensitiveEditor) View.GONE else View.VISIBLE
+        microphoneKey?.isEnabled = !sensitiveEditor
+        suggestionStrip?.visibility = if (sensitiveEditor) View.INVISIBLE else View.VISIBLE
+        languageKey?.isEnabled = true
         actionKey?.apply {
             text = actionLabel()
             contentDescription = "Editor action ${actionLabel()}"
@@ -369,6 +526,7 @@ class FluidKeyboardService : InputMethodService() {
 
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
+
 }
 
 /** Pure editor metadata policy; no text or surrounding-content inspection is required. */
