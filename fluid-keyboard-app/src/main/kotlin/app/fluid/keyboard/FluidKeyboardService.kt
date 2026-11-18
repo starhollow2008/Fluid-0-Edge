@@ -9,6 +9,7 @@ import android.text.InputType
 import android.util.Log
 import android.view.KeyEvent
 import android.view.View
+import android.view.accessibility.AccessibilityEvent
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodSubtype
 import android.view.inputmethod.InputMethodManager
@@ -742,6 +743,8 @@ class FluidKeyboardService : InputMethodService() {
                 }
             }
             removeAllViews()
+            // Force the IME accessibility tree to discard detached candidate nodes immediately.
+            sendAccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
             // Preserve the toolbar's stable accessible suggestion-strip node when empty.
             visibility = View.VISIBLE
         }
