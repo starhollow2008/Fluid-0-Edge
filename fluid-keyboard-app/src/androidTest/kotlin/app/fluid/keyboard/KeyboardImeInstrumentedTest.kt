@@ -181,6 +181,12 @@ class KeyboardImeInstrumentedTest {
 
             val left = device.wait(Until.findObject(By.desc("Move cursor left")), 5_000)
             assertTrue("Cursor-back key was not available", left != null)
+            val select = device.wait(Until.findObject(By.desc("Select all text")), 5_000)
+            assertTrue("Select-all action was not available", select != null)
+            assertTrue(
+                "Cursor-back must be the primary left-most bottom-row control",
+                left.visibleBounds.centerX() < select.visibleBounds.centerX(),
+            )
             left.longClick()
             assertTrue(
                 "Cursor-back long press did not expose emoji action",
