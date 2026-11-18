@@ -118,6 +118,7 @@ class FluidKeyboardService : InputMethodService() {
                     newSelEnd in candidatesStart..candidatesEnd
             if (!selectionStillInsideComposition) {
                 composing.clear()
+                lastCommittedWord = null
                 suggestionController?.cancel()
                 clearSuggestionViews()
             }
