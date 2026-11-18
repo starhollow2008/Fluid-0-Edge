@@ -59,6 +59,7 @@ class PinnedSnippetsInstrumentedTest {
 
             val title = device.wait(Until.findObject(By.hint("Snippet title")), 5_000)
             assertTrue("Snippet title editor was not shown", title != null)
+            title.click()
             title.setText("Renamed pin")
             // Dismiss the editor IME so the AlertDialog action row is visible to UIAutomator.
             device.pressBack()
