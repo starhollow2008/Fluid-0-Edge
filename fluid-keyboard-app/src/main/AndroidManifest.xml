@@ -17,6 +17,11 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".PinnedSnippetsActivity"
+            android:exported="false"
+            android:label="Pinned snippets" />
+
         <service
             android:name=".FluidKeyboardService"
             android:label="Fluid Keyboard"
