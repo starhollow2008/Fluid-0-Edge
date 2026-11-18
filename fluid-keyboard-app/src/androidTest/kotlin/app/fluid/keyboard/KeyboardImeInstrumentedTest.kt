@@ -317,6 +317,45 @@ class KeyboardImeInstrumentedTest {
     }
 
     @Test
+    fun predictionDismissalIsContextScopedAndNewTypingRefreshesCandidates() = withFluidIme {
+        ActivityScenario.launch(KeyboardActivity::class.java).use {
+            val editor = device.findObject(By.desc("Standard text input test field"))
+            assertTrue("Standard test editor was not shown", editor != null)
+            editor.click()
+
+            listOf("H", "e", "l").forEach { key ->
+                val button = device.wait(Until.findObject(By.text(key)), 5_000)
+                assertTrue("Keyboard key $key was not available", button != null)
+                button.click()
+            }
+
+            assertTrue(
+                "The local completion was not shown before dismissal",
+                device.wait(Until.hasObject(By.desc("Suggestion hello")), 5_000),
+            )
+            val dismiss = device.wait(Until.findObject(By.desc("Dismiss suggestions")), 5_000)
+            assertTrue("Suggestion dismissal control was missing", dismiss != null)
+            dismiss.click()
+
+            assertTrue(
+                "Dismissed candidates should disappear for the current composing context",
+                device.wait(
+                    Until.gone(By.desc("Suggestion hello")),
+                    3_000,
+                ),
+            )
+
+            val finalLetter = device.wait(Until.findObject(By.text("l")), 5_000)
+            assertTrue("The next letter key was not available", finalLetter != null)
+            finalLetter.click()
+            assertTrue(
+                "Typing a new character should refresh suggestions",
+                device.wait(Until.hasObject(By.desc("Suggestion hello")), 5_000),
+            )
+        }
+    }
+
+    @Test
     fun sensitiveEditorsNeverShowPredictionCandidates() = withFluidIme {
         ActivityScenario.launch(KeyboardActivity::class.java).use {
             val password = device.findObject(By.desc("Sensitive password input test field"))
