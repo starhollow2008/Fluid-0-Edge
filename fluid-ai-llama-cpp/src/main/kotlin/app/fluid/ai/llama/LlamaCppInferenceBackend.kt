@@ -6,7 +6,6 @@ import app.fluid.ai.backend.BackendClosedException
 import app.fluid.ai.backend.BackendException
 import app.fluid.ai.backend.BackendInferenceException
 import app.fluid.ai.backend.BackendLoadException
-import app.fluid.ai.backend.BackendMemoryEstimate
 import app.fluid.ai.backend.BackendPhase
 import app.fluid.ai.backend.BackendShutdownResult
 import app.fluid.ai.backend.BackendState
@@ -41,7 +40,6 @@ import app.fluid.ai.backend.UnsupportedTaskException
 import app.fluid.ai.backend.MemoryBudgetExceededException
 import app.fluid.ai.catalog.ArtifactKind
 import app.fluid.ai.catalog.ModelManifest
-import app.fluid.ai.catalog.ModelTask
 import app.fluid.ai.catalog.ModelManifestValidator
 import java.io.File
 import java.io.FileInputStream
@@ -52,14 +50,12 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.ThreadLocalRandom
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.awaitClose
-import kotlinx.coroutines.channels.trySendBlocking
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -83,8 +79,12 @@ import kotlin.coroutines.resumeWithException
  * storage or downloads a model itself.
  */
 class LlamaCppInferenceBackend(
-    private val artifactResolver: ModelArtifactResolver,
-) : InferenceBackend by LlamaCppInferenceBackend.create(artifactResolver)
+    artifactResolver: ModelArtifactResolver,
+) : InferenceBackend by LlamaCppInferenceBackendImpl(
+    artifactResolver = artifactResolver,
+    native = JniLlamaNativeRuntime(),
+    device = LlamaDeviceProfile.current(),
+)
 
 internal class LlamaCppInferenceBackendImpl(
     private val artifactResolver: ModelArtifactResolver,
@@ -528,6 +528,7 @@ internal class LlamaCppInferenceBackendImpl(
                 artifact = verified,
             )
         } catch (error: Throwable) {
+            if (error is kotlinx.coroutines.CancellationException) throw error
             val failed = LlamaCppCompatibility.inspect(
                 manifest = manifest,
                 isArm64 = device.isArm64,
@@ -693,9 +694,3 @@ private object NativeFinishCode {
     const val STOP_SEQUENCE = 2
 }
 
-private fun LlamaCppInferenceBackend.create(artifactResolver: ModelArtifactResolver): InferenceBackend =
-    LlamaCppInferenceBackendImpl(
-        artifactResolver = artifactResolver,
-        native = JniLlamaNativeRuntime(),
-        device = LlamaDeviceProfile.current(),
-    )
