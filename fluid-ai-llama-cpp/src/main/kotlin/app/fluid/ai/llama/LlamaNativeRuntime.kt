@@ -27,9 +27,11 @@ internal interface LlamaNativeRuntime {
     fun unloadModel(handleId: Long)
 }
 
-internal class JniLlamaNativeRuntime(
-    private val bridge: LlamaNativeBridge = LlamaNativeBridge(),
-) : LlamaNativeRuntime {
+internal class JniLlamaNativeRuntime : LlamaNativeRuntime {
+    // Load the arm64 .so only after compatibility checks have accepted this device.
+    private val bridge: LlamaNativeBridge by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        LlamaNativeBridge()
+    }
     override fun version(): String = bridge.nativeVersion()
 
     override fun inspectModel(path: String): LlamaGgufMetadata {
