@@ -669,7 +669,10 @@ class FluidKeyboardService : InputMethodService() {
     private fun renderSuggestions(suggestions: List<KeyboardSuggestion>) {
         val strip = suggestionStrip ?: return
         strip.removeAllViews()
-        if (sensitiveEditor || suggestions.isEmpty()) return
+        // A result may already have been posted to the main executor when the user dismisses
+        // the row. Re-check the current UI policy at render time so that a queued callback
+        // cannot resurrect candidates after the dismissal action.
+        if (sensitiveEditor || suggestionsDismissedForCurrentInput || suggestions.isEmpty()) return
 
         suggestions.take(3).forEach { suggestion ->
             val button = Button(this).apply {
