@@ -22,13 +22,13 @@ import androidx.core.view.WindowInsetsCompat
  * First native Fluid IME shell.
  *
  * This service deliberately does not inspect surrounding text, collect typed content, log
- * keystrokes, learn vocabulary, access the clipboard, or call Fluid Core/AI. It provides the
- * editor-facing mechanics needed for ordinary text entry while later prediction/layout slices
- * remain independent.
+ * keystrokes or learn vocabulary. Clipboard text is read only after an explicit user tap, and
+ * ordinary typing remains independent of Fluid Core/AI.
  */
 class FluidKeyboardService : InputMethodService() {
     private companion object {
         const val TAG = "FluidKeyboard"
+        const val MAX_CLIPBOARD_CHARACTERS = 8_192
     }
 
     private val composing = StringBuilder()
@@ -519,9 +519,6 @@ class FluidKeyboardService : InputMethodService() {
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
 
-    private companion object Constants {
-        const val MAX_CLIPBOARD_CHARACTERS = 8_192
-    }
 }
 
 /** Pure editor metadata policy; no text or surrounding-content inspection is required. */
