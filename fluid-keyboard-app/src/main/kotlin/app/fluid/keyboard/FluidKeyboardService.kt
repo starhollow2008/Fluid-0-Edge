@@ -307,6 +307,7 @@ class FluidKeyboardService : InputMethodService() {
             "→" -> moveCursor(KeyEvent.KEYCODE_DPAD_RIGHT)
             "Select" -> {
                 finishTrackedComposition()
+                lastCommittedWord = null
                 currentInputConnection?.performContextMenuAction(android.R.id.selectAll)
             }
             else -> {
@@ -358,6 +359,7 @@ class FluidKeyboardService : InputMethodService() {
 
         // Code-point deletion avoids splitting surrogate pairs in editors that contain emoji.
         connection.deleteSurroundingTextInCodePoints(1, 0)
+        lastCommittedWord = null
         dismissedSuggestionContext = null
         requestSuggestions()
     }
@@ -389,6 +391,8 @@ class FluidKeyboardService : InputMethodService() {
 
     private fun moveCursor(keyCode: Int) {
         finishTrackedComposition()
+        // The previous word is no longer a reliable phrase context once the caret moves.
+        lastCommittedWord = null
         val connection = currentInputConnection ?: return
         connection.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
         connection.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
