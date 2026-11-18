@@ -47,7 +47,7 @@ class FluidKeyboardService : InputMethodService() {
     private var suggestionStrip: LinearLayout? = null
     private var suggestionController: LocalSuggestionController? = null
     private var lastCommittedWord: String? = null
-    private var dismissedSuggestionContext: String? = null
+    private var suggestionsDismissedForCurrentInput = false
     private var languageKey: Button? = null
     private var actionKey: Button? = null
     private var shifted = true
@@ -64,7 +64,7 @@ class FluidKeyboardService : InputMethodService() {
         suggestionController?.cancel()
         finishTrackedComposition()
         lastCommittedWord = null
-        dismissedSuggestionContext = null
+        suggestionsDismissedForCurrentInput = false
         super.onStartInput(attribute, restarting)
         shifted = true
         sensitiveEditor = EditorPrivacyPolicy.isSensitive(attribute)
@@ -85,7 +85,7 @@ class FluidKeyboardService : InputMethodService() {
 
     override fun onCurrentInputMethodSubtypeChanged(newSubtype: InputMethodSubtype) {
         super.onCurrentInputMethodSubtypeChanged(newSubtype)
-        dismissedSuggestionContext = null
+        suggestionsDismissedForCurrentInput = false
         requestSuggestions()
     }
 
@@ -129,7 +129,7 @@ class FluidKeyboardService : InputMethodService() {
         suggestionController?.cancel()
         finishTrackedComposition()
         lastCommittedWord = null
-        dismissedSuggestionContext = null
+        suggestionsDismissedForCurrentInput = false
         clearSuggestionViews()
         sensitiveEditor = false
         currentAction = EditorInfo.IME_ACTION_UNSPECIFIED
@@ -325,7 +325,7 @@ class FluidKeyboardService : InputMethodService() {
         val connection = currentInputConnection ?: return
         composing.append(value)
         connection.setComposingText(composing.toString(), 1)
-        dismissedSuggestionContext = null
+        suggestionsDismissedForCurrentInput = false
         requestSuggestions()
     }
 
@@ -337,7 +337,7 @@ class FluidKeyboardService : InputMethodService() {
         finishTrackedComposition()
         connection.commitText(value, 1)
         shifted = true
-        dismissedSuggestionContext = null
+        suggestionsDismissedForCurrentInput = false
         refreshInputState()
         requestSuggestions()
     }
@@ -352,7 +352,7 @@ class FluidKeyboardService : InputMethodService() {
                 connection.setComposingText("", 1)
                 connection.finishComposingText()
             }
-            dismissedSuggestionContext = null
+            suggestionsDismissedForCurrentInput = false
             requestSuggestions()
             return
         }
@@ -360,7 +360,7 @@ class FluidKeyboardService : InputMethodService() {
         // Code-point deletion avoids splitting surrogate pairs in editors that contain emoji.
         connection.deleteSurroundingTextInCodePoints(1, 0)
         lastCommittedWord = null
-        dismissedSuggestionContext = null
+        suggestionsDismissedForCurrentInput = false
         requestSuggestions()
     }
 
@@ -471,7 +471,7 @@ class FluidKeyboardService : InputMethodService() {
         currentInputConnection?.commitText(value, 1)
         lastCommittedWord = null
         shifted = true
-        dismissedSuggestionContext = null
+        suggestionsDismissedForCurrentInput = false
         refreshInputState()
         requestSuggestions()
     }
@@ -556,10 +556,9 @@ class FluidKeyboardService : InputMethodService() {
             ?.get(0)
             ?.toLanguageTag()
         val localeTag = subtypeLocale ?: editorLocale ?: Locale.getDefault().toLanguageTag()
-        val contextKey = "$localeTag|$lastCommittedWord|$composing"
         // Do not leave a previous candidate tappable while a newer async result is pending.
         clearSuggestionViews()
-        if (dismissedSuggestionContext == contextKey) {
+        if (suggestionsDismissedForCurrentInput) {
             suggestionController?.cancel()
             clearSuggestionViews()
             return
@@ -619,26 +618,13 @@ class FluidKeyboardService : InputMethodService() {
                 setPadding(0, 0, 0, 0)
                 contentDescription = "Dismiss suggestions"
                 setOnClickListener {
-                    val localeTag = currentSuggestionLocaleTag()
-                    dismissedSuggestionContext = "$localeTag|$lastCommittedWord|$composing"
+                    suggestionsDismissedForCurrentInput = true
                     suggestionController?.cancel()
                     clearSuggestionViews()
                 }
             },
             LinearLayout.LayoutParams(dp(28), dp(34)),
         )
-    }
-
-    private fun currentSuggestionLocaleTag(): String {
-        val subtypeLocale = (getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)
-            ?.currentInputMethodSubtype
-            ?.locale
-            ?.takeIf(String::isNotBlank)
-        val editorLocale = currentInputEditorInfo?.hintLocales
-            ?.takeIf { !it.isEmpty }
-            ?.get(0)
-            ?.toLanguageTag()
-        return subtypeLocale ?: editorLocale ?: Locale.getDefault().toLanguageTag()
     }
 
     private fun clearSuggestionViews() {
@@ -655,7 +641,7 @@ class FluidKeyboardService : InputMethodService() {
                 composing.clear()
                 composing.append(suggestion.text)
                 connection.setComposingText(composing.toString(), 1)
-                dismissedSuggestionContext = null
+                suggestionsDismissedForCurrentInput = false
                 requestSuggestions()
             }
             SuggestionKind.NEXT_WORD -> {
@@ -663,7 +649,7 @@ class FluidKeyboardService : InputMethodService() {
                 connection.commitText(suggestion.text + " ", 1)
                 lastCommittedWord = suggestion.text
                 shifted = true
-                dismissedSuggestionContext = null
+                suggestionsDismissedForCurrentInput = false
                 refreshInputState()
                 requestSuggestions()
             }
