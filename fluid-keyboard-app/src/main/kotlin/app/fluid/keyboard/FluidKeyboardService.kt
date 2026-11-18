@@ -294,8 +294,10 @@ class FluidKeyboardService : InputMethodService() {
     private fun commitSeparator(value: String) {
         val connection = currentInputConnection ?: return
         // commitText replaces an active composing region. Finish it first so Space/punctuation
-        // is appended after the word instead of replacing the word with the separator.
-        finishTrackedComposition()
+        // is appended after the word instead of replacing the word with the separator. Call the
+        // platform even when our local tracker is empty: the editor may still own a composing span.
+        connection.finishComposingText()
+        composing.clear()
         connection.commitText(value, 1)
         shifted = true
         refreshInputState()
