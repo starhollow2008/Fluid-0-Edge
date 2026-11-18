@@ -10,6 +10,7 @@ import android.util.Log
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.PopupMenu
@@ -411,8 +412,17 @@ class FluidKeyboardService : InputMethodService() {
     }
 
     private fun selectInputLanguage() {
-        val switched = runCatching { switchToNextInputMethod(true) }.getOrDefault(false)
-        if (!switched) showInputMethodPicker()
+        // InputMethodService's subtype-switch API was added in API 28. The system picker
+        // remains the compatible fallback and is also useful when no Fluid subtype is enabled.
+        val switched = if (android.os.Build.VERSION.SDK_INT >= 28) {
+            runCatching { switchToNextInputMethod(true) }.getOrDefault(false)
+        } else {
+            false
+        }
+        if (!switched) {
+            (getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)
+                ?.showInputMethodPicker()
+        }
     }
 
     private fun showLeftContextMenu(anchor: View) {
