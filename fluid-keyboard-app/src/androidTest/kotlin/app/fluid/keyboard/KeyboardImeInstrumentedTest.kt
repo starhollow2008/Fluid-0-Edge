@@ -1,5 +1,8 @@
 package app.fluid.keyboard
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -98,6 +101,7 @@ class KeyboardImeInstrumentedTest {
             scenario.onActivity { activity ->
                 statusValue = activity.status.text.toString()
             }
+            assertTrue("Search editor action callback was not observed", targetReceived)
             assertEquals(
                 "Search editor action should reach the focused EditText.",
                 "Search editor action received (id=${android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH}).",
@@ -138,6 +142,26 @@ class KeyboardImeInstrumentedTest {
                 "Fluid 7  ",
                 typedText,
             )
+        }
+    }
+
+    @Test
+    fun clipboardToolbarPastesOnlyAfterExplicitTap() = withFluidIme {
+        ActivityScenario.launch(KeyboardActivity::class.java).use {
+            val editor = device.findObject(By.desc("Standard text input test field"))
+            assertTrue("Standard test editor was not shown", editor != null)
+            editor.click()
+
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            clipboard.setPrimaryClip(ClipData.newPlainText("test", "pasted sample"))
+
+            val paste = device.wait(Until.findObject(By.desc("Open clipboard")), 5_000)
+            assertTrue("Clipboard toolbar control was not available", paste != null)
+            paste.click()
+
+            val pastedText = device.findObject(By.desc("Standard text input test field")).text
+            assertEquals("Clipboard text should be inserted only after tapping the toolbar action.", "pasted sample", pastedText)
         }
     }
 
@@ -198,6 +222,8 @@ class KeyboardImeInstrumentedTest {
                 "Clipboard control must be hidden in sensitive editors",
                 device.findObject(By.desc("Open clipboard")) == null,
             )
+            val dictation = device.findObject(By.desc("Start dictation"))
+            assertTrue("Dictation control must be present but disabled in sensitive editors", dictation != null && !dictation.isEnabled)
         }
     }
 }
