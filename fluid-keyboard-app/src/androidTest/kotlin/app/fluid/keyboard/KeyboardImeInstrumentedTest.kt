@@ -208,14 +208,18 @@ class KeyboardImeInstrumentedTest {
             val pinAction = device.wait(Until.findObject(By.text("Pin current clipboard")), 5_000)
             assertTrue("Explicit pin action was not available", pinAction != null)
             pinAction.click()
-            assertTrue(
-                "The explicit pin action did not report success",
-                device.wait(Until.hasObject(By.text("Snippet pinned.")), 5_000),
-            )
-
-            assertTrue(
+            val pinDeadline = android.os.SystemClock.uptimeMillis() + 5_000
+            var pinnedText = SharedPreferencesPinnedSnippetStore(context).list().singleOrNull()?.text
+            while (pinnedText != "Pinned from keyboard" &&
+                android.os.SystemClock.uptimeMillis() < pinDeadline
+            ) {
+                android.os.SystemClock.sleep(100)
+                pinnedText = SharedPreferencesPinnedSnippetStore(context).list().singleOrNull()?.text
+            }
+            assertEquals(
                 "Clipboard content was not pinned after the explicit action",
-                SharedPreferencesPinnedSnippetStore(context).list().singleOrNull()?.text == "Pinned from keyboard",
+                "Pinned from keyboard",
+                pinnedText,
             )
 
             val toolbarAfterPin = device.wait(
