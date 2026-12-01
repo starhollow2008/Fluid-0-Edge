@@ -1,4 +1,4 @@
-package app.fluid.keyboard
+﻿package app.fluid.keyboard
 
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -25,6 +25,9 @@ class KeyboardImeInstrumentedTest {
         val previousIme = device.executeShellCommand(
             "settings get secure default_input_method",
         ).trim()
+        val wasEnabled = device.executeShellCommand("ime list -s")
+            .lineSequence()
+            .any { it.trim() == component }
         try {
             device.executeShellCommand("ime enable $component")
             device.executeShellCommand("ime set $component")
@@ -38,12 +41,14 @@ class KeyboardImeInstrumentedTest {
             )
             block()
         } finally {
-            if (previousIme.isNotBlank() && previousIme != "null" && previousIme != component) {
+            if (previousIme.isNotBlank() && previousIme != "null") {
                 device.executeShellCommand("ime set $previousIme")
             } else {
                 device.executeShellCommand("ime reset")
             }
-            device.executeShellCommand("ime disable $component")
+            if (!wasEnabled && previousIme != component) {
+                device.executeShellCommand("ime disable $component")
+            }
         }
     }
 
@@ -62,13 +67,16 @@ class KeyboardImeInstrumentedTest {
                 ),
             )
 
-            assertTrue("Clipboard toolbar control was missing", device.findObject(By.desc("Open clipboard and pinned snippets")) != null)
+            assertTrue("Clipboard toolbar control was missing", device.findObject(By.desc("Open clipboard")) != null)
             assertTrue("Dictation toolbar control was missing", device.findObject(By.desc("Start dictation")) != null)
-            assertTrue("Language toolbar control was missing", device.findObject(By.desc("Select input language")) != null)
+            assertTrue(
+                "Context key was missing",
+                device.findObject(By.desc("Hold and slide to choose Emojis, Settings, or Language; release to open")) != null,
+            )
             assertTrue("Suggestion strip was missing", device.findObject(By.desc("Typing suggestions")) != null)
 
             listOf("F", "l", "u", "i", "d").forEach { key ->
-                val keyButton = device.wait(Until.findObject(By.text(key)), 5_000)
+                val keyButton = device.wait(Until.findObject(By.desc(key.lowercase())), 5_000)
                 assertTrue("IME key $key was not available", keyButton != null)
                 keyButton.click()
             }
@@ -120,21 +128,36 @@ class KeyboardImeInstrumentedTest {
             )
             assertTrue("Standard test editor was not shown", editor != null)
             editor.click()
+            assertTrue(
+                "Fluid Keyboard did not appear before the backspace test",
+                device.wait(Until.hasObject(By.desc("Fluid Keyboard input privacy: normal")), 10_000),
+            )
 
             listOf("F", "l", "u", "i", "d").forEach { key ->
-                device.wait(Until.findObject(By.text(key)), 5_000).click()
+                device.wait(Until.findObject(By.desc(key.lowercase())), 5_000).click()
             }
-            device.findObject(By.desc("Select all text")).click()
+            device.findObject(
+                By.desc("Select word; double-tap to select from start; hold to select all"),
+            ).click()
+            // The single-tap selection gesture intentionally waits out the platform
+            // double-tap window before confirming the word selection.
+            android.os.SystemClock.sleep(android.view.ViewConfiguration.getDoubleTapTimeout().toLong() + 50L)
             val delete = device.wait(Until.findObject(By.desc("Delete previous character")), 5_000)
             assertTrue("Backspace key was not available", delete != null)
             delete.click()
-            assertEquals("Backspace did not delete the active editor selection", "", editor.text)
+            assertTrue(
+                "Backspace did not delete the active editor selection: ${editor.text}",
+                editor.text.isNullOrEmpty() || editor.text == "Type here to try Fluid Keyboard",
+            )
 
-            listOf("T", "e", "s", "t").forEach { key ->
-                device.wait(Until.findObject(By.text(key)), 5_000).click()
+            listOf("t", "e", "s", "t").forEach { key ->
+                device.wait(Until.findObject(By.desc(key.lowercase())), 5_000).click()
             }
             delete.longClick()
-            assertEquals("Holding Backspace did not repeat deletion", "", editor.text)
+            assertTrue(
+                "Holding Backspace did not repeat deletion: ${editor.text}",
+                editor.text.isNullOrEmpty() || editor.text == "Type here to try Fluid Keyboard",
+            )
         }
     }
 
@@ -146,9 +169,13 @@ class KeyboardImeInstrumentedTest {
             val editor = device.findObject(By.desc(editorDescription))
             assertTrue("Standard test editor was not shown", editor != null)
             editor.click()
+            assertTrue(
+                "Fluid Keyboard did not appear before the space test",
+                device.wait(Until.hasObject(By.desc("Fluid Keyboard input privacy: normal")), 10_000),
+            )
 
             listOf("F", "l", "u", "i", "d").forEach { key ->
-                val keyButton = device.wait(Until.findObject(By.text(key)), 5_000)
+                val keyButton = device.wait(Until.findObject(By.desc(key.lowercase())), 5_000)
                 assertTrue("IME key $key was not available", keyButton != null)
                 keyButton.click()
             }
@@ -174,25 +201,130 @@ class KeyboardImeInstrumentedTest {
     }
 
     @Test
+    fun contextKeyHoldSlideReleaseOpensEmojiPicker() = withFluidIme {
+        ActivityScenario.launch(KeyboardActivity::class.java).use {
+            val editor = device.wait(
+                Until.findObject(By.desc("Standard text input test field")),
+                5_000,
+            )
+            assertTrue("Standard test editor was not shown", editor != null)
+            editor.click()
+
+            val space = device.wait(Until.findObject(By.desc("Space")), 5_000)
+            val context = device.wait(
+                Until.findObject(By.desc("Hold and slide to choose Emojis, Settings, or Language; release to open")),
+                5_000,
+            )
+            assertTrue("Space key was missing", space != null)
+            assertTrue("Context key was missing", context != null)
+            assertTrue(
+                "Space key should be substantially wider than a navigation key",
+                space.visibleBounds.width() > device.findObject(By.desc("Move cursor right")).visibleBounds.width() * 2,
+            )
+            assertTrue("Space key should not display a text label", space.text.isNullOrEmpty())
+            val select = device.findObject(By.desc("Select word; double-tap to select from start; hold to select all"))
+            assertTrue("Selection/copy control was missing", select != null)
+            assertTrue(
+                "Clipboard control should follow the selection/copy control",
+                device.findObject(By.desc("Open clipboard")).visibleBounds.centerX() > select.visibleBounds.centerX(),
+            )
+
+            val contextBounds = context.visibleBounds
+            device.swipe(
+                contextBounds.centerX(), contextBounds.centerY(),
+                contextBounds.centerX() - 140, contextBounds.centerY(), 140,
+            )
+            assertTrue("Emoji panel did not show its search field", device.wait(Until.hasObject(By.desc("Search emoji")), 3_000))
+            assertTrue("Smileys category SVG control was missing", device.wait(Until.hasObject(By.desc("Smileys emoji")), 3_000))
+            assertTrue("People category SVG control was missing", device.findObject(By.desc("People emoji")) != null)
+            assertTrue("Emoji recents category was missing", device.findObject(By.desc("Recently used emoji")) != null)
+            val categoryBar = device.findObject(By.desc("Emoji categories"))
+            assertTrue("Emoji category bar was missing", categoryBar != null)
+            val categoryBounds = categoryBar.visibleBounds
+            device.swipe(categoryBounds.right - 12, categoryBounds.centerY(), categoryBounds.left + 12, categoryBounds.centerY(), 18)
+            assertTrue("Travel category SVG control was missing after scrolling", device.wait(Until.hasObject(By.desc("Travel emoji")), 3_000))
+            val scrolledBounds = categoryBar.visibleBounds
+            device.swipe(scrolledBounds.right - 12, scrolledBounds.centerY(), scrolledBounds.left + 12, scrolledBounds.centerY(), 18)
+            assertTrue("Flags category SVG control was missing after scrolling", device.wait(Until.hasObject(By.desc("Flags emoji")), 3_000))
+            val emoji = device.wait(Until.findObject(By.desc("Insert emoji")), 3_000)
+            assertTrue("Emoji grid did not offer emoji insertion", emoji != null)
+            assertTrue(
+                "Emoji inventory did not load the complete Unicode 18.0 dataset",
+                device.findObject(By.desc("Emoji grid containing 3963 emoji options")) != null,
+            )
+            val emojiBounds = emoji.visibleBounds
+            assertTrue("Emoji cell had no visible tap bounds", !emojiBounds.isEmpty)
+            device.click(emojiBounds.centerX(), emojiBounds.centerY())
+            assertTrue(
+                "Selecting an emoji did not return to the keyboard",
+                device.wait(Until.hasObject(By.desc("Space")), 3_000),
+            )
+
+            val symbols = device.findObject(By.desc("Switch to numbers and symbols; hold and slide to choose comma or period"))
+            assertTrue("Numbers/symbols toggle was missing", symbols != null)
+            symbols.click()
+            assertTrue("Symbol page did not expose @", device.wait(Until.hasObject(By.text("@")), 3_000))
+            assertTrue("Symbol page did not expose ABC return key", device.findObject(By.text("ABC")) != null)
+            assertTrue("Comma should not be a permanently visible symbol key", device.findObject(By.text(",")) == null)
+            assertTrue("Period should not be a permanently visible symbol key", device.findObject(By.text(".")) == null)
+            device.findObject(By.text("ABC")).click()
+            assertTrue("ABC did not restore the letter layout", device.wait(Until.hasObject(By.text("Q")), 3_000))
+            val punctuationKey = device.findObject(By.desc("Switch to numbers and symbols; hold and slide to choose comma or period"))
+            val punctuationBounds = punctuationKey.visibleBounds
+            device.swipe(
+                punctuationBounds.centerX(), punctuationBounds.centerY(),
+                punctuationBounds.centerX() + 100, punctuationBounds.centerY(), 140,
+            )
+            assertTrue(
+                "Sliding right while holding ?123 should select period",
+                editor.text.orEmpty().endsWith("."),
+            )
+
+            // Reacquire the context key after the emoji/symbol panels rebuild the keyboard view.
+            val restoredContext = device.wait(
+                Until.findObject(By.desc("Hold and slide to choose Emojis, Settings, or Language; release to open")),
+                3_000,
+            )
+            assertTrue("Context key was not restored after closing its panel", restoredContext != null)
+            // Slide to the leftmost SVG option (Emojis) and release to activate it.
+            val restoredContextBounds = restoredContext.visibleBounds
+            device.swipe(
+                restoredContextBounds.centerX(), restoredContextBounds.centerY(),
+                restoredContextBounds.centerX() - 140, restoredContextBounds.centerY(), 140,
+            )
+            assertTrue(
+                "Sliding to Emojis and releasing should reopen the emoji panel",
+                device.wait(Until.hasObject(By.desc("Search emoji")), 3_000),
+            )
+        }
+    }
+
+    @Test
     fun clipboardToolbarPastesOnlyAfterExplicitTap() = withFluidIme {
         ActivityScenario.launch(KeyboardActivity::class.java).use {
             val editor = device.findObject(By.desc("Standard text input test field"))
             assertTrue("Standard test editor was not shown", editor != null)
             editor.click()
+            assertTrue(
+                "Fluid Keyboard did not appear before the clipboard pin test",
+                device.wait(Until.hasObject(By.desc("Fluid Keyboard input privacy: normal")), 10_000),
+            )
             listOf("F", "l", "u", "i", "d").forEach { key ->
-                device.wait(Until.findObject(By.text(key)), 5_000).click()
+                device.wait(Until.findObject(By.desc(key.lowercase())), 5_000).click()
             }
 
             val context = InstrumentationRegistry.getInstrumentation().targetContext
             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             clipboard.setPrimaryClip(ClipData.newPlainText("test", " pasted sample"))
 
-            val paste = device.wait(Until.findObject(By.desc("Open clipboard and pinned snippets")), 5_000)
+            val paste = device.wait(Until.findObject(By.desc("Open clipboard")), 5_000)
             assertTrue("Clipboard toolbar control was not available", paste != null)
+            val microphone = device.findObject(By.desc("Start dictation"))
+            assertTrue("Clipboard control should be at the toolbar's right edge", paste.visibleBounds.centerX() > microphone.visibleBounds.centerX())
             paste.click()
-            val pasteAction = device.wait(Until.findObject(By.text("Paste current clipboard")), 5_000)
-            assertTrue("Explicit clipboard paste action was not available", pasteAction != null)
-            pasteAction.click()
+            val pasteCard = device.wait(Until.findObject(By.textContains("pasted sample")), 5_000)
+            assertTrue("Clipboard panel did not show the current clip as a card", pasteCard != null)
+            pasteCard.click()
 
             val pastedText = device.findObject(By.desc("Standard text input test field")).text
             assertEquals(
@@ -216,7 +348,7 @@ class KeyboardImeInstrumentedTest {
             assertTrue("Standard test editor was not shown", editor != null)
             editor.click()
             listOf("F", "l", "u", "i", "d").forEach { key ->
-                val letter = device.wait(Until.findObject(By.text(key)), 5_000)
+                val letter = device.wait(Until.findObject(By.desc(key.lowercase())), 5_000)
                 assertTrue("Letter key $key was not shown", letter != null)
                 letter.click()
             }
@@ -228,12 +360,12 @@ class KeyboardImeInstrumentedTest {
             clipboard.setPrimaryClip(ClipData.newPlainText("test", "Pinned from keyboard"))
 
             val toolbarBeforePin = device.wait(
-                Until.findObject(By.desc("Open clipboard and pinned snippets")),
+                Until.findObject(By.desc("Open clipboard")),
                 5_000,
             )
             assertTrue("Clipboard toolbar control was unavailable", toolbarBeforePin != null)
             toolbarBeforePin.click()
-            val pinAction = device.wait(Until.findObject(By.text("Pin current clipboard")), 5_000)
+            val pinAction = device.wait(Until.findObject(By.desc("Pin current clipboard")), 5_000)
             assertTrue("Explicit pin action was not available", pinAction != null)
             pinAction.click()
             val pinDeadline = android.os.SystemClock.uptimeMillis() + 5_000
@@ -250,24 +382,11 @@ class KeyboardImeInstrumentedTest {
                 pinnedText,
             )
 
-            val toolbarAfterPin = device.wait(
-                Until.findObject(By.desc("Open clipboard and pinned snippets")),
-                5_000,
-            )
-            assertTrue("Clipboard toolbar disappeared after pinning", toolbarAfterPin != null)
-            toolbarAfterPin.click()
-            val insertAction = device.wait(
-                Until.findObject(By.text("Insert pinned snippet (1)")),
-                5_000,
-            )
-            assertTrue("Pinned snippet insert action was not available", insertAction != null)
-            insertAction.click()
-
             val snippet = device.wait(
-                Until.findObject(By.textContains("Pinned from keyboard")),
+                Until.findObject(By.desc("Paste Pinned from keyboard")),
                 5_000,
             )
-            assertTrue("Saved snippet was not shown in insert picker", snippet != null)
+            assertTrue("Saved snippet was not shown as a clipboard card", snippet != null)
             snippet.click()
 
             val insertedText = device.findObject(By.desc("Standard text input test field")).text
@@ -278,7 +397,7 @@ class KeyboardImeInstrumentedTest {
     }
 
     @Test
-    fun cursorKeysKeepTapActionsAndExposeLongPressMenus() = withFluidIme {
+    fun cursorKeysStayTapOnlyAndNumbersKeyOwnsPunctuationPicker() = withFluidIme {
         ActivityScenario.launch(KeyboardActivity::class.java).use {
             val editor = device.findObject(By.desc("Standard text input test field"))
             assertTrue("Standard test editor was not shown", editor != null)
@@ -286,39 +405,40 @@ class KeyboardImeInstrumentedTest {
 
             val left = device.wait(Until.findObject(By.desc("Move cursor left")), 5_000)
             assertTrue("Cursor-back key was not available", left != null)
-            val select = device.wait(Until.findObject(By.desc("Select all text")), 5_000)
-            assertTrue("Select-all action was not available", select != null)
-            assertTrue(
-                "Cursor-back must be the primary left-most bottom-row control",
-                left.visibleBounds.centerX() < select.visibleBounds.centerX(),
+            val select = device.wait(
+                Until.findObject(By.desc("Select word; double-tap to select from start; hold to select all")),
+                5_000,
             )
+            assertTrue("Selection key was not available", select != null)
+            val clipboard = device.findObject(By.desc("Open clipboard"))
+            assertTrue(
+                "Clipboard control must follow the selection control",
+                clipboard != null && clipboard.visibleBounds.centerX() > select.visibleBounds.centerX(),
+            )
+            assertTrue("Numbers toggle must move to the bottom row", device.findObject(By.text("?123")) != null)
             left.longClick()
             assertTrue(
-                "Cursor-back long press unexpectedly exposed an emoji action",
-                !device.wait(Until.hasObject(By.text("Emoji")), 1_000),
+                "Cursor-back long press should not open the settings/context menu",
+                !device.wait(Until.hasObject(By.text("Settings")), 1_000),
             )
-            assertTrue(
-                "Cursor-back long press did not expose language action",
-                device.wait(Until.hasObject(By.text("Languages")), 3_000),
-            )
-            assertTrue(
-                "Cursor-back long press did not expose settings action",
-                device.wait(Until.hasObject(By.text("Keyboard settings")), 3_000),
-            )
-            device.pressBack()
-
             val right = device.wait(Until.findObject(By.desc("Move cursor right")), 5_000)
             assertTrue("Cursor-forward key was not available", right != null)
             right.longClick()
             assertTrue(
-                "Cursor-forward long press did not expose comma choice",
-                device.wait(Until.hasObject(By.text("Comma ,")), 3_000),
+                "Cursor-forward long press should not open a punctuation menu",
+                !device.wait(Until.hasObject(By.text("Comma ,")), 1_000),
+            )
+            val punctuation = device.findObject(By.desc("Switch to numbers and symbols; hold and slide to choose comma or period"))
+            assertTrue("Numbers key was not available for punctuation selection", punctuation != null)
+            val punctuationBounds = punctuation.visibleBounds
+            device.swipe(
+                punctuationBounds.centerX(), punctuationBounds.centerY(),
+                punctuationBounds.centerX() + 100, punctuationBounds.centerY(), 140,
             )
             assertTrue(
-                "Cursor-forward long press did not expose period choice",
-                device.wait(Until.hasObject(By.text("Period .")), 3_000),
+                "Sliding right while holding ?123 should select and insert period",
+                device.findObject(By.desc("Standard text input test field")).text.orEmpty().endsWith("."),
             )
-            device.pressBack()
         }
     }
 
@@ -336,9 +456,13 @@ class KeyboardImeInstrumentedTest {
                 )
                 assertTrue("Standard text editor was not shown", editor != null)
                 editor.click()
+                assertTrue(
+                    "Fluid Keyboard did not appear before the learning test",
+                    device.wait(Until.hasObject(By.desc("Fluid Keyboard input privacy: normal")), 10_000),
+                )
 
                 listOf("P", "r", "i", "v", "a", "t", "e").forEach { key ->
-                    val button = device.wait(Until.findObject(By.text(key)), 5_000)
+                    val button = device.wait(Until.findObject(By.desc(key.lowercase())), 5_000)
                     assertTrue("Letter key $key was not shown", button != null)
                     button.click()
                 }
@@ -361,7 +485,7 @@ class KeyboardImeInstrumentedTest {
                 password.click()
 
                 listOf("S", "e", "c", "r", "e", "t").forEach { key ->
-                    val button = device.wait(Until.findObject(By.text(key)), 5_000)
+                    val button = device.wait(Until.findObject(By.desc(key.lowercase())), 5_000)
                     assertTrue("Password entry key $key was not shown", button != null)
                     button.click()
                 }
@@ -396,7 +520,7 @@ class KeyboardImeInstrumentedTest {
             )
             assertTrue(
                 "Clipboard control must be hidden in sensitive editors",
-                device.findObject(By.desc("Open clipboard and pinned snippets")) == null,
+                device.findObject(By.desc("Open clipboard")) == null,
             )
             val dictation = device.findObject(By.desc("Start dictation"))
             assertTrue("Dictation control must be present but disabled in sensitive editors", dictation != null && !dictation.isEnabled)
