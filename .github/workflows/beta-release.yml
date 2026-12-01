@@ -182,7 +182,7 @@ jobs:
           mkdir -p dist
 
           # Prefix every APK with its owning module to avoid basename collisions.
-          for module in fluid-core-app sample-provider sample-client; do
+          for module in fluid-core-app sample-provider sample-client fluid-keyboard-app; do
             while IFS= read -r -d '' apk; do
               case "$apk" in
                 */debug/*.apk) variant="debug" ;;
@@ -195,7 +195,7 @@ jobs:
             test "$(find dist -maxdepth 1 -name "$module-*.apk" | wc -l)" -eq 2
           done
 
-          test "$(find dist -maxdepth 1 -name '*.apk' | wc -l)" -eq 6
+          test "$(find dist -maxdepth 1 -name '*.apk' | wc -l)" -eq 8
           test -s artifacts/ui-gallery/index.html
           test -s artifacts/ui-gallery/gallery.json
           test -s artifacts/ui-gallery/test-results.json

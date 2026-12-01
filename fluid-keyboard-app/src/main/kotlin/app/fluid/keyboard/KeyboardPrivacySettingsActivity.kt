@@ -16,8 +16,16 @@ class KeyboardPrivacySettingsActivity : ComponentActivity() {
     private val store: KeyboardLearningStore by lazy {
         SharedPreferencesKeyboardLearningStore(applicationContext)
     }
+    private val clipboardHistoryStore: ClipboardHistoryStore by lazy {
+        SharedPreferencesClipboardHistoryStore(applicationContext)
+    }
+    private val emojiRecentsStore: EmojiRecentsStore by lazy {
+        SharedPreferencesEmojiRecentsStore(applicationContext)
+    }
 
     private lateinit var learningSwitch: Switch
+    private lateinit var clipboardHistorySwitch: Switch
+    private lateinit var emojiRecentsSwitch: Switch
     private lateinit var wordsSummary: TextView
     private lateinit var wordsContainer: LinearLayout
 
@@ -62,6 +70,84 @@ class KeyboardPrivacySettingsActivity : ComponentActivity() {
         }
         content.addView(learningSwitch)
 
+        content.addView(
+            TextView(this).apply {
+                text = "Clipboard history"
+                textSize = 19f
+                setPadding(0, dp(24), 0, dp(6))
+            },
+        )
+        content.addView(
+            TextView(this).apply {
+                text = "Off by default. When enabled, Fluid saves up to 20 copied text items locally while the Fluid keyboard is open. It does not collect in other apps or in password/sensitive fields. Turning this off clears the saved history."
+                textSize = 14f
+                setPadding(0, 0, 0, dp(10))
+            },
+        )
+        clipboardHistorySwitch = Switch(this).apply {
+            text = "Save clipboard history"
+            contentDescription = "Enable clipboard history"
+            isChecked = clipboardHistoryStore.isEnabled()
+            setOnClickListener {
+                val enabled = isChecked
+                clipboardHistoryStore.setEnabled(enabled)
+                Toast.makeText(
+                    this@KeyboardPrivacySettingsActivity,
+                    if (enabled) "Clipboard history enabled." else "Clipboard history disabled and cleared.",
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
+        }
+        content.addView(clipboardHistorySwitch)
+
+        content.addView(
+            TextView(this).apply {
+                text = "Emoji recents"
+                textSize = 19f
+                setPadding(0, dp(24), 0, dp(6))
+            },
+        )
+        content.addView(
+            TextView(this).apply {
+                text = "Off by default. When enabled, Fluid keeps up to 30 recently used emoji locally. Turning this off clears the saved recents."
+                textSize = 14f
+                setPadding(0, 0, 0, dp(10))
+            },
+        )
+        emojiRecentsSwitch = Switch(this).apply {
+            text = "Save recently used emoji"
+            contentDescription = "Enable emoji recents"
+            isChecked = emojiRecentsStore.isEnabled()
+            setOnClickListener {
+                val enabled = isChecked
+                emojiRecentsStore.setEnabled(enabled)
+                Toast.makeText(
+                    this@KeyboardPrivacySettingsActivity,
+                    if (enabled) "Emoji recents enabled." else "Emoji recents disabled and cleared.",
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
+        }
+        content.addView(emojiRecentsSwitch)
+
+        content.addView(
+            Button(this).apply {
+                text = "Clear clipboard history"
+                contentDescription = "Clear clipboard history"
+                setOnClickListener {
+                    AlertDialog.Builder(this@KeyboardPrivacySettingsActivity)
+                        .setTitle("Clear clipboard history?")
+                        .setMessage("This permanently removes the locally saved clipboard items.")
+                        .setNegativeButton("Cancel", null)
+                        .setPositiveButton("Clear") { _, _ ->
+                            clipboardHistoryStore.clear()
+                            Toast.makeText(this@KeyboardPrivacySettingsActivity, "Clipboard history cleared.", Toast.LENGTH_SHORT).show()
+                        }
+                        .show()
+                }
+            },
+        )
+
         wordsSummary = TextView(this).apply {
             textSize = 17f
             setPadding(0, dp(20), 0, dp(8))
@@ -92,6 +178,8 @@ class KeyboardPrivacySettingsActivity : ComponentActivity() {
             // Refresh state after returning from a child screen without replacing the
             // explicit click listener that writes user changes.
             learningSwitch.isChecked = store.isEnabled()
+            clipboardHistorySwitch.isChecked = clipboardHistoryStore.isEnabled()
+            emojiRecentsSwitch.isChecked = emojiRecentsStore.isEnabled()
             renderWords()
         }
     }
