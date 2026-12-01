@@ -7,6 +7,9 @@ import android.inputmethodservice.InputMethodService
 import android.provider.Settings
 import android.text.InputType
 import android.util.Log
+import android.os.Handler
+import android.os.Looper
+import android.view.MotionEvent
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
@@ -30,6 +33,8 @@ class FluidKeyboardService : InputMethodService() {
     private companion object {
         const val TAG = "FluidKeyboard"
         const val MAX_CLIPBOARD_CHARACTERS = 8_192
+        const val DELETE_REPEAT_INITIAL_DELAY_MS = 420L
+        const val DELETE_REPEAT_INTERVAL_MS = 55L
     }
 
     private val composing = StringBuilder()
@@ -47,6 +52,17 @@ class FluidKeyboardService : InputMethodService() {
     private var suggestionStrip: TextView? = null
     private var languageKey: Button? = null
     private var actionKey: Button? = null
+    private var selectionStart = -1
+    private var selectionEnd = -1
+    private val repeatHandler = Handler(Looper.getMainLooper())
+    private var repeatingDelete = false
+    private val deleteRepeat = object : Runnable {
+        override fun run() {
+            if (!repeatingDelete) return
+            deleteBackward()
+            repeatHandler.postDelayed(this, DELETE_REPEAT_INTERVAL_MS)
+        }
+    }
     private var shifted = true
     private var sensitiveEditor = false
     private var currentAction = EditorInfo.IME_ACTION_UNSPECIFIED
@@ -61,6 +77,9 @@ class FluidKeyboardService : InputMethodService() {
         finishTrackedComposition()
         super.onStartInput(attribute, restarting)
         shifted = true
+        selectionStart = -1
+        selectionEnd = -1
+        stopDeleteRepeat()
         sensitiveEditor = EditorPrivacyPolicy.isSensitive(attribute)
         currentAction = attribute.imeOptions and EditorInfo.IME_MASK_ACTION
         Log.d(TAG, "onStartInput action=$currentAction connection=${currentInputConnection != null}")
@@ -76,6 +95,7 @@ class FluidKeyboardService : InputMethodService() {
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        stopDeleteRepeat()
         finishTrackedComposition()
         super.onFinishInputView(finishingInput)
     }
@@ -96,6 +116,8 @@ class FluidKeyboardService : InputMethodService() {
             candidatesStart,
             candidatesEnd,
         )
+        selectionStart = newSelStart
+        selectionEnd = newSelEnd
         if (composing.isNotEmpty()) {
             val selectionStillInsideComposition =
                 candidatesStart >= 0 &&
@@ -107,6 +129,7 @@ class FluidKeyboardService : InputMethodService() {
     }
 
     override fun onFinishInput() {
+        stopDeleteRepeat()
         finishTrackedComposition()
         sensitiveEditor = false
         currentAction = EditorInfo.IME_ACTION_UNSPECIFIED
@@ -156,11 +179,11 @@ class FluidKeyboardService : InputMethodService() {
             privacyStatus,
             LinearLayout.LayoutParams(dp(24), dp(38)),
         )
-        clipboardKey = toolbarButton("▤", "Open clipboard and pinned snippets") {
+        clipboardKey = toolbarIconButton(R.drawable.ic_clipboard, "Open clipboard and pinned snippets") {
             clipboardKey?.let(::showClipboardMenu)
         }
         toolbar.addView(clipboardKey, LinearLayout.LayoutParams(dp(42), dp(38)))
-        microphoneKey = toolbarButton("🎙", "Start dictation") {
+        microphoneKey = toolbarIconButton(R.drawable.ic_microphone, "Start dictation") {
             Toast.makeText(this, "Dictation is not available yet.", Toast.LENGTH_SHORT).show()
         }
         toolbar.addView(microphoneKey, LinearLayout.LayoutParams(dp(42), dp(38)))
@@ -176,7 +199,7 @@ class FluidKeyboardService : InputMethodService() {
             suggestionStrip,
             LinearLayout.LayoutParams(0, dp(38), 1f),
         )
-        languageKey = toolbarButton("🌐", "Select input language") {
+        languageKey = toolbarIconButton(R.drawable.ic_language, "Select input language") {
             selectInputLanguage()
         }
         toolbar.addView(languageKey, LinearLayout.LayoutParams(dp(44), dp(38)))
@@ -238,6 +261,34 @@ class FluidKeyboardService : InputMethodService() {
                 setOnClickListener {
                     handleKey(label)
                 }
+                if (label == "Delete") {
+                    setOnTouchListener { view, event ->
+                        when (event.actionMasked) {
+                            MotionEvent.ACTION_DOWN -> {
+                                view.isPressed = true
+                                deleteBackward()
+                                repeatingDelete = true
+                                repeatHandler.postDelayed(deleteRepeat, DELETE_REPEAT_INITIAL_DELAY_MS)
+                                true
+                            }
+                            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                                view.isPressed = false
+                                stopDeleteRepeat()
+                                true
+                            }
+                            MotionEvent.ACTION_MOVE -> {
+                                val inside = event.x >= 0 && event.x < view.width &&
+                                    event.y >= 0 && event.y < view.height
+                                if (!inside) {
+                                    view.isPressed = false
+                                    stopDeleteRepeat()
+                                }
+                                true
+                            }
+                            else -> true
+                        }
+                    }
+                }
                 when (label) {
                     "←" -> setOnLongClickListener {
                         showLeftContextMenu(this)
@@ -247,6 +298,9 @@ class FluidKeyboardService : InputMethodService() {
                         showRightContextMenu(this)
                         true
                     }
+                }
+                if (label == "Delete") {
+                    setCompoundDrawablesWithIntrinsicBounds(null, getDrawable(R.drawable.ic_backspace), null, null)
                 }
             }
             val weight = when (label) {
@@ -315,6 +369,12 @@ class FluidKeyboardService : InputMethodService() {
 
     private fun deleteBackward() {
         val connection = currentInputConnection ?: return
+        if (EditorSelection.hasSelection(selectionStart, selectionEnd)) {
+            // Let the editor handle deletion of its active selection. This avoids reading
+            // selected text into the IME and preserves editor-specific selection semantics.
+            sendDeleteKey(connection)
+            return
+        }
         if (composing.isNotEmpty()) {
             composing.deleteCharAt(composing.length - 1)
             if (composing.isNotEmpty()) {
@@ -328,6 +388,16 @@ class FluidKeyboardService : InputMethodService() {
 
         // Code-point deletion avoids splitting surrogate pairs in editors that contain emoji.
         connection.deleteSurroundingTextInCodePoints(1, 0)
+    }
+
+    private fun sendDeleteKey(connection: android.view.inputmethod.InputConnection) {
+        connection.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL))
+        connection.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DEL))
+    }
+
+    private fun stopDeleteRepeat() {
+        repeatingDelete = false
+        repeatHandler.removeCallbacks(deleteRepeat)
     }
 
     private fun finishTrackedComposition() {
@@ -375,7 +445,7 @@ class FluidKeyboardService : InputMethodService() {
         // Dispatch the action advertised by the focused EditorInfo directly through the
         // current InputConnection. This targets the editor that owns the connection and
         // avoids relying on InputMethodService's default-action fallback heuristics.
-        Log.d(TAG, "performEditorAction requested=$action connection=${connection != null}")
+        Log.d(TAG, "performEditorAction requested=$action")
         val directPerformed = action != EditorInfo.IME_ACTION_UNSPECIFIED &&
             connection.performEditorAction(action)
         // InputMethodService provides the platform's default dispatch path when the
@@ -404,6 +474,14 @@ class FluidKeyboardService : InputMethodService() {
         setPadding(dp(2), 0, dp(2), 0)
         contentDescription = description
         setOnClickListener { onClick() }
+    }
+
+    private fun toolbarIconButton(
+        icon: Int,
+        description: String,
+        onClick: () -> Unit,
+    ): Button = toolbarButton("", description, onClick).apply {
+        setCompoundDrawablesWithIntrinsicBounds(null, getDrawable(icon), null, null)
     }
 
     private fun showClipboardMenu(anchor: View) {
@@ -522,28 +600,13 @@ class FluidKeyboardService : InputMethodService() {
 
     private fun showLeftContextMenu(anchor: View) {
         PopupMenu(this, anchor).apply {
-            menu.add("Emoji")
             menu.add("Languages")
             menu.add("Keyboard settings")
             setOnMenuItemClickListener { item ->
                 when (item.title.toString()) {
-                    "Emoji" -> anchor.post { showEmojiMenu(anchor) }
                     "Languages" -> selectInputLanguage()
                     "Keyboard settings" -> openKeyboardSettings()
                 }
-                true
-            }
-            show()
-        }
-    }
-
-    private fun showEmojiMenu(anchor: View) {
-        PopupMenu(this, anchor).apply {
-            listOf("😀", "😂", "🥲", "❤️", "👍", "🔥").forEach { emoji ->
-                menu.add(emoji)
-            }
-            setOnMenuItemClickListener { item ->
-                commitInsertedText(item.title.toString())
                 true
             }
             show()
@@ -586,7 +649,7 @@ class FluidKeyboardService : InputMethodService() {
 
     private fun displayLabel(label: String): String = when (label) {
         "Space" -> "space"
-        "Delete" -> "⌫"
+        "Delete" -> ""
         "Select" -> "SEL"
         "Enter" -> actionLabel()
         "Shift" -> if (shifted) "⇧" else "⬆"
@@ -595,7 +658,13 @@ class FluidKeyboardService : InputMethodService() {
 
     private fun refreshInputState() {
         privacyStatus?.apply {
-            text = if (sensitiveEditor) "🔒" else "◈"
+            text = ""
+            setCompoundDrawablesWithIntrinsicBounds(
+                null,
+                getDrawable(if (sensitiveEditor) R.drawable.ic_privacy_sensitive else R.drawable.ic_privacy_normal),
+                null,
+                null,
+            )
             contentDescription = if (sensitiveEditor) {
                 "Fluid Keyboard input privacy: sensitive"
             } else {
@@ -626,6 +695,11 @@ class FluidKeyboardService : InputMethodService() {
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
 
+}
+
+internal object EditorSelection {
+    fun hasSelection(selectionStart: Int, selectionEnd: Int): Boolean =
+        selectionStart >= 0 && selectionEnd >= 0 && selectionStart != selectionEnd
 }
 
 /** Pure editor metadata policy; no text or surrounding-content inspection is required. */

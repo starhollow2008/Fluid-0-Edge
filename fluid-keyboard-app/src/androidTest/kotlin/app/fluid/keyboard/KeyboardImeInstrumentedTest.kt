@@ -111,6 +111,33 @@ class KeyboardImeInstrumentedTest {
         }
     }
 
+    @Test
+    fun backspaceDeletesSelectedTextAndRepeatsWhileHeld() = withFluidIme {
+        ActivityScenario.launch(KeyboardActivity::class.java).use {
+            val editor = device.wait(
+                Until.findObject(By.desc("Standard text input test field")),
+                5_000,
+            )
+            assertTrue("Standard test editor was not shown", editor != null)
+            editor.click()
+
+            listOf("F", "l", "u", "i", "d").forEach { key ->
+                device.wait(Until.findObject(By.text(key)), 5_000).click()
+            }
+            device.findObject(By.desc("Select all text")).click()
+            val delete = device.wait(Until.findObject(By.desc("Delete previous character")), 5_000)
+            assertTrue("Backspace key was not available", delete != null)
+            delete.click()
+            assertEquals("Backspace did not delete the active editor selection", "", editor.text)
+
+            listOf("T", "e", "s", "t").forEach { key ->
+                device.wait(Until.findObject(By.text(key)), 5_000).click()
+            }
+            delete.longClick()
+            assertEquals("Holding Backspace did not repeat deletion", "", editor.text)
+        }
+    }
+
 
     @Test
     fun spaceCommitsComposingWordAndNumberRowInsertsDigits() = withFluidIme {
@@ -267,8 +294,8 @@ class KeyboardImeInstrumentedTest {
             )
             left.longClick()
             assertTrue(
-                "Cursor-back long press did not expose emoji action",
-                device.wait(Until.hasObject(By.text("Emoji")), 3_000),
+                "Cursor-back long press unexpectedly exposed an emoji action",
+                !device.wait(Until.hasObject(By.text("Emoji")), 1_000),
             )
             assertTrue(
                 "Cursor-back long press did not expose language action",
