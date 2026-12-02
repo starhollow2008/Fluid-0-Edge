@@ -237,7 +237,7 @@ jobs:
           test -s artifacts/ui-gallery/index.html
           test -s artifacts/ui-gallery/gallery.json
           test -s artifacts/ui-gallery/test-results.json
-          test -s artifacts/ui-gallery/crash-buffer.txt
+          test -f artifacts/ui-gallery/crash-buffer.txt # Empty is expected when the emulator reports no crashes
 
           zip -qr "dist/fluid-ui-gallery-$RELEASE_TAG.zip" artifacts/ui-gallery
 

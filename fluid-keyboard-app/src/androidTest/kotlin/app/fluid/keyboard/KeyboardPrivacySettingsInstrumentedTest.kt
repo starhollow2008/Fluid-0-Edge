@@ -58,6 +58,10 @@ class KeyboardPrivacySettingsInstrumentedTest {
                     android.os.SystemClock.sleep(50)
                 }
                 assertFalse("Turning emoji recents off did not persist", emojiRecentsStore.isEnabled())
+                val clearDeadline = System.currentTimeMillis() + 3_000
+                while (emojiRecentsStore.list().isNotEmpty() && System.currentTimeMillis() < clearDeadline) {
+                    android.os.SystemClock.sleep(50)
+                }
                 assertTrue("Turning emoji recents off did not clear saved items", emojiRecentsStore.list().isEmpty())
             }
         } finally {
