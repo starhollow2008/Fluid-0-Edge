@@ -1,0 +1,67 @@
+name: Engineering or maintenance task
+description: Track a bounded technical, CI, repository, or maintenance deliverable.
+title: "[Task]: "
+labels: ["triage"]
+body:
+  - type: markdown
+    attributes:
+      value: "Use this form for actionable work with a clear deliverable. Split unrelated work into separate issues."
+  - type: dropdown
+    id: component
+    attributes:
+      label: Area
+      options:
+        - Fluid Core
+        - Fluid Launcher
+        - Fluid AI
+        - Fluid Keyboard
+        - Fluid Capture
+        - Fluid Connect
+        - Fluid Files
+        - Build / CI
+        - Repository / Governance
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: objective
+    attributes:
+      label: Objective
+      description: What concrete outcome should this task deliver?
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Context and motivation
+      description: Why is this needed? Include relevant issue, ADR, workflow, or specification links.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Use observable, testable outcomes.
+      placeholder: "- [ ] ...\n- [ ] ..."
+    validations:
+      required: true
+  - type: textarea
+    id: validation
+    attributes:
+      label: Validation plan
+      description: List the build, tests, CI evidence, or manual checks needed.
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependencies and risks
+      description: Link blockers and note compatibility, security, privacy, or migration concerns.
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Scope check
+      options:
+        - label: This is one independently reviewable deliverable.
+          required: true
+        - label: I have identified the relevant owner/specification or marked it as unknown.
+          required: true

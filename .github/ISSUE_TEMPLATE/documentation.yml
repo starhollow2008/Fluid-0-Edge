@@ -1,0 +1,50 @@
+name: Documentation improvement
+description: Report unclear, missing, or incorrect Fluid documentation.
+title: "[Docs]: "
+labels: ["triage"]
+body:
+  - type: markdown
+    attributes:
+      value: "Use this form for documentation only. For exploitable security issues, follow SECURITY.md and do not post details publicly."
+  - type: input
+    id: location
+    attributes:
+      label: Documentation location
+      description: File path or URL, if known.
+  - type: dropdown
+    id: issue_type
+    attributes:
+      label: What needs attention?
+      options:
+        - Incorrect or outdated information
+        - Missing documentation
+        - Unclear explanation
+        - Broken link or example
+        - Accessibility or formatting issue
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is unclear or missing?
+      description: Include the relevant audience and task.
+    validations:
+      required: true
+  - type: textarea
+    id: improvement
+    attributes:
+      label: Suggested correction
+      description: A proposed wording or example is helpful, but not required.
+  - type: textarea
+    id: references
+    attributes:
+      label: Supporting references
+      description: Link to the relevant specification, code, issue, or external reference.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I checked whether an existing issue already covers this.
+          required: true
