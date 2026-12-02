@@ -5,6 +5,6 @@
   </defs>
   <rect width="512" height="512" rx="88" fill="#05051F" />
   <path d="M82 196 C82 126 150 104 203 135 C247 160 260 217 295 232 C331 247 370 265 364 315 C358 372 306 409 246 396 C183 383 121 338 96 278 C87 256 82 226 82 196 Z" fill="url(#blob)" />
-  <circle cx="329" cy="211" r="42" fill="url(#sphere)" />
+  <circle cx="361" cy="211" r="42" fill="url(#sphere)" />
   <g fill="none" stroke="#F5F0FF" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" transform="translate(40 -14)"><path d="M211 113 H237 L247 99 H278 L288 113 H304 Q312 113 312 122 V158 Q312 166 304 166 H211 Q203 166 203 158 V122 Q203 113 211 113 Z M257 130 A17 17 0 1 0 257 164 A17 17 0 1 0 257 130 Z" /></g>
 </svg>
