@@ -27,4 +27,4 @@ Welcome to the contributor and project overview for **Fluid** — a modular, loc
 
 The repository's `docs/` directory is the canonical source for specifications, architecture decisions, and implementation workflow. Keep this Wiki concise and link to those files rather than duplicating long technical documents.
 
-*This page is a seed for the separate GitHub Wiki. Enable Wikis under repository Settings → General → Features, then publish this file to the Wiki remote.*
+*The repository Wiki feature is enabled. Create the first page named `Home` and paste this seed into it; the Wiki is separate from the source branch.*
