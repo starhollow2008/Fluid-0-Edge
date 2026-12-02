@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
   <defs>
-    <linearGradient id="blob" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F2C9FF"/><stop offset=".48" stop-color="#7952FF"/><stop offset="1" stop-color="#9CB9FF"/></linearGradient>
-    <linearGradient id="sphere" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F3C8FF"/><stop offset="1" stop-color="#8A4BFF"/></linearGradient>
+    <linearGradient id="blob" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F2C9FF" /><stop offset=".48" stop-color="#7952FF" /><stop offset="1" stop-color="#9CB9FF" /></linearGradient>
+    <linearGradient id="sphere" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F3C8FF" /><stop offset="1" stop-color="#8A4BFF" /></linearGradient>
   </defs>
-  <rect width="512" height="512" rx="88" fill="#05051F"/>
-  <path d="M82 196 C82 126 150 104 203 135 C247 160 260 217 295 232 C331 247 370 265 364 315 C358 372 306 409 246 396 C183 383 121 338 96 278 C87 256 82 226 82 196 Z" fill="url(#blob)"/>
-  <circle cx="329" cy="211" r="42" fill="url(#sphere)"/>
-  <g fill="none" stroke="#F5F0FF" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"><g fill="none" stroke-width="7"><rect x="214" y="105" width="19" height="19" rx="3"/><rect x="239" y="105" width="19" height="19" rx="3"/><rect x="264" y="105" width="19" height="19" rx="3"/><rect x="289" y="105" width="19" height="19" rx="3"/><rect x="214" y="132" width="19" height="19" rx="3"/><rect x="239" y="132" width="19" height="19" rx="3"/><rect x="264" y="132" width="19" height="19" rx="3"/><rect x="289" y="132" width="19" height="19" rx="3"/><path d="M219 164 H303"/></g></g>
+  <rect width="512" height="512" rx="88" fill="#05051F" />
+  <path d="M82 196 C82 126 150 104 203 135 C247 160 260 217 295 232 C331 247 370 265 364 315 C358 372 306 409 246 396 C183 383 121 338 96 278 C87 256 82 226 82 196 Z" fill="url(#blob)" />
+  <circle cx="329" cy="211" r="42" fill="url(#sphere)" />
+  <g fill="none" stroke="#F5F0FF" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" transform="translate(40 -14)"><g fill="none" stroke-width="7"><rect x="214" y="105" width="19" height="19" rx="3" /><rect x="239" y="105" width="19" height="19" rx="3" /><rect x="264" y="105" width="19" height="19" rx="3" /><rect x="289" y="105" width="19" height="19" rx="3" /><rect x="214" y="132" width="19" height="19" rx="3" /><rect x="239" y="132" width="19" height="19" rx="3" /><rect x="264" y="132" width="19" height="19" rx="3" /><rect x="289" y="132" width="19" height="19" rx="3" /><path d="M219 164 H303" /></g></g>
 </svg>
