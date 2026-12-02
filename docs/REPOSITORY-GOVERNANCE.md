@@ -15,7 +15,7 @@ The existing pull-request template and `.github/workflows/pull-request-policy.ym
 
 ## Main branch ruleset
 
-<badge>Active</badge> The **Protect main** ruleset is active and targets only `refs/heads/main`. Its importable source is [`.github/rulesets/main-branch.json`](../.github/rulesets/main-branch.json).
+**Status: Active** The **Protect main** ruleset is active and targets only `refs/heads/main`. Its importable source is [`.github/rulesets/main-branch.json`](../.github/rulesets/main-branch.json).
 
 The ruleset:
 
@@ -38,25 +38,25 @@ If recreating the ruleset, import the JSON from **Repository Settings → Rules 
 
 ## Legacy branch protection
 
-<badge>Active</badge> Legacy branch protection is also configured on `main` with the same requirements: the same two status checks, loose status checks, required PRs, conversation resolution, zero required approvals, admin enforcement, and no force pushes or deletions.
+**Status: Active** Legacy branch protection is also configured on `main` with the same requirements: the same two status checks, loose status checks, required PRs, conversation resolution, zero required approvals, admin enforcement, and no force pushes or deletions.
 
 GitHub combines rulesets and branch protection that target the same branch. Keep these two configurations aligned if either is changed; otherwise the most restrictive overlapping requirement applies. The ruleset is the canonical configuration source.
 
 ## Wiki
 
-<badge>Enabled</badge> The repository's Wiki feature is enabled under **Settings → General → Features**.
+**Status: Enabled** The repository's Wiki feature is enabled under **Settings → General → Features**.
 
 A starter home page is kept in [`wiki-seed/Home.md`](../wiki-seed/Home.md). The separate Wiki repository has not yet been initialized with a page, so the seed still needs to be published as the first Wiki page. Open the repository's **Wiki** tab, create the first page named `Home`, and paste the seed content. Keep detailed technical specifications in `docs/` as the canonical, version-controlled source; the Wiki should be a navigational and contributor-friendly layer, not a second copy that can drift.
 
 ## Social preview
 
-<badge color="warning">Upload pending</badge> Set the repository's social preview under **Settings → General → Social preview → Edit**.
+**Upload pending** Set the repository's social preview under **Settings → General → Social preview → Edit**.
 
 A 1280 × 640 PNG is prepared for this repository. Upload the attached `fluid-0-edge-social-preview.png` image from the setup conversation. GitHub recommends PNG, JPG, or GIF under 1 MB, with 1280 × 640 pixels for best display. GitHub does not expose a supported public API for setting this image, so the upload must be performed in the web UI.
 
 ## GitHub Pages
 
-<badge>Configured</badge> GitHub Pages is configured to deploy from the `Pages` branch at `/(root)` using the legacy branch publisher, with HTTPS enforcement enabled. The branch contains only the static website, not the Android project source tree.
+**Status: Configured** GitHub Pages is configured to deploy from the `Pages` branch at `/(root)` using the legacy branch publisher, with HTTPS enforcement enabled. The branch contains only the static website, not the Android project source tree.
 
 Expected project-site URL:
 
