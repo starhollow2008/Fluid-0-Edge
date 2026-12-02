@@ -1,8 +1,8 @@
 blank_issues_enabled: true
 contact_links:
-  - name: Fluid specifications
-    url: https://github.com/starhollow2008/Fluid/tree/main/docs/specs
+  - name: Fluid-0-Edge specifications
+    url: https://github.com/starhollow2008/Fluid-0-Edge/tree/main/docs/specs
     about: Read the component specifications before proposing implementation changes.
   - name: Security vulnerability reporting
-    url: https://github.com/starhollow2008/Fluid/blob/main/SECURITY.md
+    url: https://github.com/starhollow2008/Fluid-0-Edge/blob/main/SECURITY.md
     about: Do not disclose exploitable vulnerabilities in public issues.
