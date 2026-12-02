@@ -36,12 +36,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      actions: read
       contents: read
       issues: read
     outputs:
       tag: ${{ steps.version.outputs.tag }}
       version: ${{ steps.version.outputs.version }}
       skip_publish: ${{ steps.version.outputs.skip_publish }}
+      ci_run_id: ${{ steps.ci-artifacts.outputs.run_id }}
     steps:
       - name: Check out source history
         uses: actions/checkout@v7
@@ -125,6 +127,42 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           echo "Validated $tag from main-reachable commit $GITHUB_SHA (skip_publish=$skip_publish)."
 
+      - name: Find successful main CI artifacts for this exact commit
+        id: ci-artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          echo "run_id=" >> "$GITHUB_OUTPUT"
+          api="repos/$GITHUB_REPOSITORY/actions/workflows/android-apk.yml/runs?head_sha=$GITHUB_SHA&per_page=20"
+
+          # A manual release may start alongside the main push build. Wait for that
+          # exact SHA rather than launching a second Gradle + emulator pipeline.
+          for attempt in $(seq 1 180); do
+            run="$(gh api "$api" --jq '.workflow_runs | map(select(.head_sha == env.GITHUB_SHA and .event == "push" and .head_branch == "main")) | sort_by(.created_at) | last // empty')"
+            if [[ -n "$run" ]]; then
+              status="$(jq -r '.status' <<< "$run")"
+              conclusion="$(jq -r '.conclusion // empty' <<< "$run")"
+              run_id="$(jq -r '.id' <<< "$run")"
+              if [[ "$status" == "completed" ]]; then
+                if [[ "$conclusion" == "success" ]]; then
+                  echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
+                  echo "Reusing verified artifacts from successful main CI run $run_id."
+                else
+                  echo "Matching main CI run $run_id concluded $conclusion; using release fallback."
+                fi
+                exit 0
+              fi
+              echo "Main CI run $run_id is $status; waiting for its result ($attempt/180)."
+            else
+              echo "No main CI run found yet for $GITHUB_SHA ($attempt/180)."
+            fi
+            sleep 10
+          done
+          echo "Timed out waiting for matching main CI; using release fallback."
+
   beta-release:
     name: Build, verify and publish beta
     needs: resolve
@@ -139,31 +177,68 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Download verified APKs
+        if: needs.resolve.outputs.ci_run_id != ''
+        uses: actions/download-artifact@v7
+        with:
+          name: fluid-apks-${{ github.sha }}
+          path: downloaded/apks
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: ${{ needs.resolve.outputs.ci_run_id }}
+
+      - name: Download verified UI gallery
+        if: needs.resolve.outputs.ci_run_id != ''
+        uses: actions/download-artifact@v7
+        with:
+          name: fluid-ui-gallery-${{ github.sha }}
+          path: artifacts/ui-gallery
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: ${{ needs.resolve.outputs.ci_run_id }}
+
+      - name: Download verified test results
+        if: needs.resolve.outputs.ci_run_id != ''
+        uses: actions/download-artifact@v7
+        with:
+          name: fluid-test-results-${{ github.sha }}
+          path: downloaded/test-results
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: ${{ needs.resolve.outputs.ci_run_id }}
+
       - name: Set up JDK
+        if: needs.resolve.outputs.ci_run_id == ''
         uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
 
       - name: Set up Gradle
+        if: needs.resolve.outputs.ci_run_id == ''
         uses: gradle/actions/setup-gradle@v6
 
       - name: Make Gradle wrapper executable
+        if: needs.resolve.outputs.ci_run_id == ''
         run: chmod +x ./gradlew
 
       - name: Build debug and release variants
+        if: needs.resolve.outputs.ci_run_id == ''
         run: ./gradlew --no-daemon --stacktrace assembleDebug assembleRelease
 
       - name: Run debug and release unit tests
+        if: needs.resolve.outputs.ci_run_id == ''
         run: ./gradlew --no-daemon --stacktrace testDebugUnitTest testReleaseUnitTest
 
       - name: Enable KVM
+        if: needs.resolve.outputs.ci_run_id == ''
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
       - name: Emulator UI smoke tests and screenshot gallery
+        if: needs.resolve.outputs.ci_run_id == ''
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -182,6 +257,12 @@ jobs:
           mkdir -p dist
 
           # Prefix every APK with its owning module to avoid basename collisions.
+          if [[ -n "${{ needs.resolve.outputs.ci_run_id }}" ]]; then
+            apk_root="downloaded/apks"
+          else
+            apk_root="."
+          fi
+
           for module in fluid-core-app sample-provider sample-client fluid-keyboard-app; do
             while IFS= read -r -d '' apk; do
               case "$apk" in
@@ -190,7 +271,7 @@ jobs:
                 *) echo "Unexpected APK output path: $apk" >&2; exit 1 ;;
               esac
               cp "$apk" "dist/$module-$variant.apk"
-            done < <(find "$module/build/outputs/apk" -type f -name '*.apk' -print0 | sort -z)
+            done < <(find "$apk_root/$module/build/outputs/apk" -type f -name '*.apk' -print0 | sort -z)
 
             test "$(find dist -maxdepth 1 -name "$module-*.apk" | wc -l)" -eq 2
           done
@@ -204,7 +285,11 @@ jobs:
           zip -qr "dist/fluid-ui-gallery-$RELEASE_TAG.zip" artifacts/ui-gallery
 
           mkdir -p dist/test-results
-          find . -path '*/build/test-results/**/*.xml' -type f -exec cp --parents '{}' dist/test-results/ \;
+          if [[ -n "${{ needs.resolve.outputs.ci_run_id }}" ]]; then
+            cp -a downloaded/test-results/. dist/test-results/
+          else
+            find . -path '*/build/test-results/**/*.xml' -type f -exec cp --parents '{}' dist/test-results/ \\;
+          fi
           test "$(find dist/test-results -name '*.xml' | wc -l)" -gt 0
           zip -qr "dist/fluid-test-results-$RELEASE_TAG.zip" dist/test-results
 
