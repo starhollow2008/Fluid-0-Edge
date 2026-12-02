@@ -16,6 +16,7 @@ import android.view.MotionEvent
 import android.view.KeyEvent
 import android.view.GestureDetector
 import android.view.View
+import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.Typeface
 import android.view.inputmethod.EditorInfo
@@ -129,8 +130,9 @@ class FluidKeyboardService : InputMethodService() {
             repeatHandler.postDelayed(this, DELETE_REPEAT_INTERVAL_MS)
         }
     }
-    private var shifted = true
+    private var shifted = false
     private var shiftLocked = false
+    private var capitalizationFlags = 0
     private var symbolsMode = false
     private var sensitiveEditor = false
     private var currentAction = EditorInfo.IME_ACTION_UNSPECIFIED
@@ -144,8 +146,9 @@ class FluidKeyboardService : InputMethodService() {
         // currentInputConnection to the new editor.
         finishTrackedComposition()
         super.onStartInput(attribute, restarting)
-        shifted = true
+        shifted = false
         shiftLocked = false
+        capitalizationFlags = EditorCapitalization.flags(attribute.inputType)
         symbolsMode = false
         selectionStart = -1
         selectionEnd = -1
@@ -153,6 +156,7 @@ class FluidKeyboardService : InputMethodService() {
         sensitiveEditor = EditorPrivacyPolicy.isSensitive(attribute)
         currentAction = attribute.imeOptions and EditorInfo.IME_MASK_ACTION
         rebuildKeyboardRows()
+        updateShiftFromCursor()
         Log.d(TAG, "onStartInput action=$currentAction connection=${currentInputConnection != null}")
         refreshInputState()
     }
@@ -161,6 +165,8 @@ class FluidKeyboardService : InputMethodService() {
         super.onStartInputView(info, restarting)
         sensitiveEditor = EditorPrivacyPolicy.isSensitive(info)
         currentAction = info.imeOptions and EditorInfo.IME_MASK_ACTION
+        capitalizationFlags = EditorCapitalization.flags(info.inputType)
+        updateShiftFromCursor()
         Log.d(TAG, "onStartInputView action=$currentAction connection=${currentInputConnection != null}")
         clipboardPreferences.registerOnSharedPreferenceChangeListener(clipboardPreferencesListener)
         syncClipboardHistoryListener()
@@ -201,6 +207,11 @@ class FluidKeyboardService : InputMethodService() {
                     newSelEnd in candidatesStart..candidatesEnd
             if (!selectionStillInsideComposition) composing.clear()
         }
+        // Selection updates arrive after asynchronous editor changes such as Enter delivery.
+        // Re-query here so sentence capitalization follows the new cursor without reading text.
+        val previousShifted = shifted
+        updateShiftFromCursor()
+        if (shifted != previousShifted) refreshInputState()
     }
 
     override fun onFinishInput() {
@@ -208,6 +219,7 @@ class FluidKeyboardService : InputMethodService() {
         finishTrackedComposition()
         sensitiveEditor = false
         currentAction = EditorInfo.IME_ACTION_UNSPECIFIED
+        capitalizationFlags = 0
         super.onFinishInput()
     }
 
@@ -262,6 +274,7 @@ class FluidKeyboardService : InputMethodService() {
             textSize = 13f
             gravity = android.view.Gravity.CENTER
             minHeight = dp(38)
+            setTextColor(Color.WHITE)
             contentDescription = "Typing suggestions"
             isFocusable = false
         }
@@ -309,8 +322,8 @@ class FluidKeyboardService : InputMethodService() {
             rows.addView(keyRow(arrayOf("@", "#", "$", "_", "&", "-", "+", "(", ")", "/")))
             rows.addView(keyRow(arrayOf("=", "\\", "<", "*", "\"", "'", ":", ";", "!", "?")))
             rows.addView(keyRow(
-                arrayOf("ABC", "Space", "Context", "Delete", "Enter"),
-                floatArrayOf(1f, 2.8f, 1f, 1f, 1f),
+                arrayOf("ABC", "Context", "Space", "Delete", "Enter"),
+                floatArrayOf(1f, 1f, 2.8f, 1f, 1f),
             ))
         } else {
             rows.addView(keyRow(arrayOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0")))
@@ -340,6 +353,7 @@ class FluidKeyboardService : InputMethodService() {
                     else -> 15f
                 }
                 isAllCaps = false
+                setTextColor(Color.WHITE)
                 minWidth = 0
                 minimumWidth = 0
                 minHeight = dp(42)
@@ -556,11 +570,7 @@ class FluidKeyboardService : InputMethodService() {
                     val iconView = ImageView(this@FluidKeyboardService).apply {
                         setImageResource(icon)
                         scaleType = ImageView.ScaleType.FIT_CENTER
-                        if (label == "Context") {
-                            imageTintList = android.content.res.ColorStateList.valueOf(
-                                android.graphics.Color.WHITE,
-                            )
-                        }
+                        imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
                         isClickable = false
                         isFocusable = false
                         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -592,6 +602,7 @@ class FluidKeyboardService : InputMethodService() {
         addView(ImageView(this@FluidKeyboardService).apply {
             setImageResource(R.drawable.ic_select)
             scaleType = ImageView.ScaleType.FIT_CENTER
+            imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
             isClickable = false
             isFocusable = false
         }, FrameLayout.LayoutParams(dp(22), dp(22), android.view.Gravity.CENTER))
@@ -647,11 +658,25 @@ class FluidKeyboardService : InputMethodService() {
                 if (label.length == 1) {
                     val character = if (shifted) label.uppercase() else label.lowercase()
                     appendComposing(character)
-                    if (!shiftLocked) shifted = false
+                    updateShiftFromCursor()
                     refreshInputState()
                 }
             }
         }
+    }
+
+    /** Respect the focused editor's capitalization mode; spaces are not sentence boundaries. */
+    private fun updateShiftFromCursor() {
+        if (shiftLocked) {
+            shifted = true
+            return
+        }
+        val cursorCapsMode = if (capitalizationFlags == 0) {
+            0
+        } else {
+            currentInputConnection?.getCursorCapsMode(capitalizationFlags) ?: 0
+        }
+        shifted = EditorCapitalization.shouldShift(capitalizationFlags, cursorCapsMode)
     }
 
     private fun appendComposing(value: String) {
@@ -669,7 +694,7 @@ class FluidKeyboardService : InputMethodService() {
         connection.finishComposingText()
         composing.clear()
         connection.commitText(value, 1)
-        shifted = !shiftLocked
+        updateShiftFromCursor()
         refreshInputState()
     }
 
@@ -784,6 +809,8 @@ class FluidKeyboardService : InputMethodService() {
         if (!performed) {
             // Preserve a usable fallback for editors that expose no supported action.
             sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
+            updateShiftFromCursor()
+            refreshInputState()
         }
     }
 
@@ -799,6 +826,7 @@ class FluidKeyboardService : InputMethodService() {
         addView(ImageView(this@FluidKeyboardService).apply {
             setImageResource(icon)
             scaleType = ImageView.ScaleType.FIT_CENTER
+            imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
             isClickable = false
             isFocusable = false
         }, FrameLayout.LayoutParams(dp(22), dp(22), android.view.Gravity.CENTER))
@@ -1259,7 +1287,7 @@ class FluidKeyboardService : InputMethodService() {
     private fun commitInsertedText(value: String) {
         finishTrackedComposition()
         currentInputConnection?.commitText(value, 1)
-        shifted = !shiftLocked
+        updateShiftFromCursor()
         refreshInputState()
     }
 
@@ -1455,6 +1483,18 @@ class FluidKeyboardService : InputMethodService() {
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
 
+}
+
+internal object EditorCapitalization {
+    private const val CAPITALIZATION_FLAGS =
+        InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or
+            InputType.TYPE_TEXT_FLAG_CAP_WORDS or
+            InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+
+    fun flags(inputType: Int): Int = inputType and CAPITALIZATION_FLAGS
+
+    fun shouldShift(capitalizationFlags: Int, cursorCapsMode: Int): Boolean =
+        capitalizationFlags != 0 && cursorCapsMode != 0
 }
 
 internal object EditorSelection {

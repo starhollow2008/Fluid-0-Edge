@@ -3,6 +3,9 @@
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.text.InputType
+import android.view.inputmethod.EditorInfo
+import android.widget.EditText
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -120,6 +123,106 @@ class KeyboardImeInstrumentedTest {
     }
 
     @Test
+    fun sentenceCapitalizationDoesNotUppercaseEveryWordAndResumesAfterNewline() = withFluidIme {
+        ActivityScenario.launch(KeyboardActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                activity.setContentView(EditText(activity).apply {
+                    inputType = InputType.TYPE_CLASS_TEXT or
+                        InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or
+                        InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                    setSingleLine(false)
+                    imeOptions = EditorInfo.IME_ACTION_NONE or EditorInfo.IME_FLAG_NO_EXTRACT_UI
+                    minLines = 2
+                    contentDescription = "Multiline capitalization test field"
+                })
+            }
+            val editor = device.wait(Until.findObject(By.desc("Multiline capitalization test field")), 5_000)
+            assertTrue("Multiline test editor was not shown", editor != null)
+            editor.click()
+            assertTrue(
+                "Fluid Keyboard did not appear for the multiline capitalization test",
+                device.wait(Until.hasObject(By.desc("Fluid Keyboard input privacy: normal")), 10_000),
+            )
+
+            listOf("h", "i").forEach { key ->
+                device.wait(Until.findObject(By.desc(key)), 5_000).click()
+            }
+            device.wait(Until.findObject(By.desc("Space")), 5_000).click()
+            device.wait(Until.findObject(By.desc("w")), 5_000).click()
+            val enter = device.wait(Until.findObject(By.desc("Editor action Enter")), 5_000)
+            assertTrue("Multiline editor did not expose its Enter key", enter != null)
+            enter.click()
+            device.wait(Until.findObject(By.desc("n")), 5_000).click()
+
+            assertEquals(
+                "Sentence capitalization should not uppercase words after spaces, but should resume after a newline.",
+                "Hi w\nN",
+                device.findObject(By.desc("Multiline capitalization test field")).text,
+            )
+        }
+    }
+
+    @Test
+    fun wordCapitalizationFollowsTheFocusedEditorsMode() = withFluidIme {
+        ActivityScenario.launch(KeyboardActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                activity.setContentView(EditText(activity).apply {
+                    inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
+                    setSingleLine(false)
+                    imeOptions = EditorInfo.IME_ACTION_NONE or EditorInfo.IME_FLAG_NO_EXTRACT_UI
+                    contentDescription = "Word capitalization test field"
+                })
+            }
+            val editor = device.wait(Until.findObject(By.desc("Word capitalization test field")), 5_000)
+            assertTrue("Word capitalization editor was not shown", editor != null)
+            editor.click()
+            assertTrue(
+                "Fluid Keyboard did not appear for word capitalization testing",
+                device.wait(Until.hasObject(By.desc("Fluid Keyboard input privacy: normal")), 10_000),
+            )
+            device.wait(Until.findObject(By.desc("h")), 5_000).click()
+            device.wait(Until.findObject(By.desc("Space")), 5_000).click()
+            device.wait(Until.findObject(By.desc("w")), 5_000).click()
+            assertEquals("Word capitalization should follow the editor's CAP_WORDS flag.", "H W", editor.text)
+        }
+    }
+
+    @Test
+    fun explicitShiftAndShiftLockWorkWithoutEditorCapitalizationFlags() = withFluidIme {
+        ActivityScenario.launch(KeyboardActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                activity.setContentView(EditText(activity).apply {
+                    inputType = InputType.TYPE_CLASS_TEXT
+                    setSingleLine(true)
+                    imeOptions = EditorInfo.IME_ACTION_NONE or EditorInfo.IME_FLAG_NO_EXTRACT_UI
+                    contentDescription = "Manual shift test field"
+                })
+            }
+            val editor = device.wait(Until.findObject(By.desc("Manual shift test field")), 5_000)
+            assertTrue("Manual Shift editor was not shown", editor != null)
+            editor.click()
+            assertTrue(
+                "Fluid Keyboard did not appear for manual Shift testing",
+                device.wait(Until.hasObject(By.desc("Fluid Keyboard input privacy: normal")), 10_000),
+            )
+            val shift = device.wait(Until.findObject(By.desc("Toggle uppercase")), 5_000)
+            assertTrue("Shift key was missing", shift != null)
+            shift.click()
+            device.wait(Until.findObject(By.desc("a")), 5_000).click()
+            device.wait(Until.findObject(By.desc("b")), 5_000).click()
+            assertEquals("One-shot Shift should affect only the next character.", "Ab", editor.text)
+
+            shift.longClick()
+            device.wait(Until.findObject(By.desc("c")), 5_000).click()
+            device.wait(Until.findObject(By.desc("d")), 5_000).click()
+            assertEquals("Shift Lock should keep subsequent characters uppercase.", "AbCD", editor.text)
+            shift.longClick()
+            device.wait(Until.findObject(By.desc("e")), 5_000).click()
+            assertEquals("Unlocking Shift should return to lowercase when the editor has no caps flags.", "AbCDe", editor.text)
+        }
+    }
+
+    @Test
     fun backspaceDeletesSelectedTextAndRepeatsWhileHeld() = withFluidIme {
         ActivityScenario.launch(KeyboardActivity::class.java).use {
             val editor = device.wait(
@@ -218,6 +321,10 @@ class KeyboardImeInstrumentedTest {
             assertTrue("Space key was missing", space != null)
             assertTrue("Context key was missing", context != null)
             assertTrue(
+                "Context key must remain to the left of Space in the letter layout",
+                context.visibleBounds.centerX() < space.visibleBounds.centerX(),
+            )
+            assertTrue(
                 "Space key should be substantially wider than a navigation key",
                 space.visibleBounds.width() > device.findObject(By.desc("Move cursor right")).visibleBounds.width() * 2,
             )
@@ -265,10 +372,19 @@ class KeyboardImeInstrumentedTest {
             symbols.click()
             assertTrue("Symbol page did not expose @", device.wait(Until.hasObject(By.text("@")), 3_000))
             assertTrue("Symbol page did not expose ABC return key", device.findObject(By.text("ABC")) != null)
+            val symbolContext = device.findObject(
+                By.desc("Hold and slide to choose Emojis, Settings, or Language; release to open"),
+            )
+            val symbolSpace = device.findObject(By.desc("Space"))
+            assertTrue("Context key must remain to the left of Space in symbols mode", symbolContext != null && symbolSpace != null && symbolContext.visibleBounds.centerX() < symbolSpace.visibleBounds.centerX())
             assertTrue("Comma should not be a permanently visible symbol key", device.findObject(By.text(",")) == null)
             assertTrue("Period should not be a permanently visible symbol key", device.findObject(By.text(".")) == null)
             device.findObject(By.text("ABC")).click()
-            assertTrue("ABC did not restore the letter layout", device.wait(Until.hasObject(By.text("Q")), 3_000))
+            assertTrue(
+                "ABC did not restore the letter layout",
+                device.wait(Until.hasObject(By.text("Q")), 3_000) ||
+                    device.wait(Until.hasObject(By.text("q")), 3_000),
+            )
             val punctuationKey = device.findObject(By.desc("Switch to numbers and symbols; hold and slide to choose comma or period"))
             val punctuationBounds = punctuationKey.visibleBounds
             device.swipe(
@@ -335,6 +451,56 @@ class KeyboardImeInstrumentedTest {
         }
     }
 
+
+    @Test
+    fun clipboardHistoryShowsMultipleRecentItemsNewestFirstAndPastesOnSelection() = withFluidIme {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val store = SharedPreferencesClipboardHistoryStore(context)
+        store.clear()
+        store.setEnabled(true)
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        try {
+            ActivityScenario.launch(KeyboardActivity::class.java).use {
+                val editor = device.wait(Until.findObject(By.desc("Standard text input test field")), 5_000)
+                assertTrue("Standard test editor was not shown", editor != null)
+                editor.click()
+                assertTrue(
+                    "Fluid Keyboard did not appear before clipboard history testing",
+                    device.wait(Until.hasObject(By.desc("Fluid Keyboard input privacy: normal")), 10_000),
+                )
+
+                clipboard.setPrimaryClip(ClipData.newPlainText("test", "first clipboard item"))
+                val firstDeadline = android.os.SystemClock.uptimeMillis() + 5_000
+                while (store.list().none { it.text == "first clipboard item" } &&
+                    android.os.SystemClock.uptimeMillis() < firstDeadline
+                ) android.os.SystemClock.sleep(100)
+                clipboard.setPrimaryClip(ClipData.newPlainText("test", "second clipboard item"))
+                val secondDeadline = android.os.SystemClock.uptimeMillis() + 5_000
+                while (store.list().firstOrNull()?.text != "second clipboard item" &&
+                    android.os.SystemClock.uptimeMillis() < secondDeadline
+                ) android.os.SystemClock.sleep(100)
+
+                assertEquals(
+                    "Clipboard history should keep both recent copies in newest-first order.",
+                    listOf("second clipboard item", "first clipboard item"),
+                    store.list().take(2).map { it.text },
+                )
+                device.wait(Until.findObject(By.desc("Open clipboard")), 5_000).click()
+                val second = device.wait(Until.findObject(By.textContains("second clipboard item")), 5_000)
+                val first = device.wait(Until.findObject(By.textContains("first clipboard item")), 5_000)
+                assertTrue("Both recent clipboard entries should be displayed", second != null && first != null)
+                assertTrue("Newest clipboard entry should appear first", second.visibleBounds.centerX() < first.visibleBounds.centerX())
+                second.click()
+                assertEquals(
+                    "A history item should paste only after the user selects it.",
+                    "second clipboard item",
+                    device.findObject(By.desc("Standard text input test field")).text,
+                )
+            }
+        } finally {
+            store.setEnabled(false)
+        }
+    }
 
     @Test
     fun clipboardMenuPinsOnlyAfterExplicitActionAndInsertsPinnedText() = withFluidIme {
