@@ -34,7 +34,7 @@ jobs:
          github.event.comment.user.login == github.repository_owner &&
          startsWith(github.event.comment.body, '/publish-beta ')) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 35
     permissions:
       actions: read
       contents: read
@@ -151,7 +151,8 @@ jobs:
                   echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
                   echo "Reusing verified artifacts from successful main CI run $run_id."
                 else
-                  echo "Matching main CI run $run_id concluded $conclusion; using release fallback."
+                  echo "Matching main CI run $run_id concluded $conclusion; refusing to publish without green main CI." >&2
+                  exit 1
                 fi
                 exit 0
               fi
@@ -161,7 +162,8 @@ jobs:
             fi
             sleep 10
           done
-          echo "Timed out waiting for matching main CI; using release fallback."
+          echo "Timed out waiting for successful main CI for $GITHUB_SHA; refusing to publish." >&2
+          exit 1
 
   beta-release:
     name: Build, verify and publish beta
@@ -170,6 +172,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions:
+      actions: read
       contents: write
     steps:
       - name: Check out verified source
@@ -207,48 +210,6 @@ jobs:
           repository: ${{ github.repository }}
           run-id: ${{ needs.resolve.outputs.ci_run_id }}
 
-      - name: Set up JDK
-        if: needs.resolve.outputs.ci_run_id == ''
-        uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: "17"
-
-      - name: Set up Gradle
-        if: needs.resolve.outputs.ci_run_id == ''
-        uses: gradle/actions/setup-gradle@v6
-
-      - name: Make Gradle wrapper executable
-        if: needs.resolve.outputs.ci_run_id == ''
-        run: chmod +x ./gradlew
-
-      - name: Build debug and release variants
-        if: needs.resolve.outputs.ci_run_id == ''
-        run: ./gradlew --no-daemon --stacktrace assembleDebug assembleRelease
-
-      - name: Run debug and release unit tests
-        if: needs.resolve.outputs.ci_run_id == ''
-        run: ./gradlew --no-daemon --stacktrace testDebugUnitTest testReleaseUnitTest
-
-      - name: Enable KVM
-        if: needs.resolve.outputs.ci_run_id == ''
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-
-      - name: Emulator UI smoke tests and screenshot gallery
-        if: needs.resolve.outputs.ci_run_id == ''
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          target: default
-          arch: x86_64
-          profile: pixel_7
-          disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: python3 scripts/ci/capture_ui_gallery.py
-
       - name: Prepare beta release assets
         env:
           RELEASE_TAG: ${{ needs.resolve.outputs.tag }}
@@ -257,11 +218,7 @@ jobs:
           mkdir -p dist
 
           # Prefix every APK with its owning module to avoid basename collisions.
-          if [[ -n "${{ needs.resolve.outputs.ci_run_id }}" ]]; then
-            apk_root="downloaded/apks"
-          else
-            apk_root="."
-          fi
+          apk_root="downloaded/apks"
 
           for module in fluid-core-app sample-provider sample-client fluid-keyboard-app; do
             while IFS= read -r -d '' apk; do
@@ -285,11 +242,7 @@ jobs:
           zip -qr "dist/fluid-ui-gallery-$RELEASE_TAG.zip" artifacts/ui-gallery
 
           mkdir -p dist/test-results
-          if [[ -n "${{ needs.resolve.outputs.ci_run_id }}" ]]; then
-            cp -a downloaded/test-results/. dist/test-results/
-          else
-            find . -path '*/build/test-results/**/*.xml' -type f -exec cp --parents '{}' dist/test-results/ \\;
-          fi
+          cp -a downloaded/test-results/. dist/test-results/
           test "$(find dist/test-results -name '*.xml' | wc -l)" -gt 0
           zip -qr "dist/fluid-test-results-$RELEASE_TAG.zip" dist/test-results
 
