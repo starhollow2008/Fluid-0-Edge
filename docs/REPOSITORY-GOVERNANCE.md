@@ -1,6 +1,6 @@
 # GitHub repository setup and governance
 
-This document records the intended GitHub configuration for **Fluid-0-Edge**. Repository files and the Pages branch can be prepared in Git; GitHub account/repository settings that are not exposed through the connected GitHub integration are explicitly marked as pending.
+This document records the intended GitHub configuration for **Fluid-0-Edge**, including which settings have been applied and what still needs a manual upload.
 
 ## Issue forms
 
@@ -15,85 +15,69 @@ The existing pull-request template and `.github/workflows/pull-request-policy.ym
 
 ## Main branch ruleset
 
-Import [`.github/rulesets/main-branch.json`](../.github/rulesets/main-branch.json) from:
+<badge>Active</badge> The **Protect main** ruleset is active and targets only `refs/heads/main`. Its importable source is [`.github/rulesets/main-branch.json`](../.github/rulesets/main-branch.json).
 
-**Repository Settings → Rules → Rulesets → New ruleset → Import a ruleset**
+The ruleset:
 
-Review the imported values before creating the ruleset. It targets only `refs/heads/main` and is designed to:
+- requires changes to arrive through a pull request;
+- requires the Android build/test job and the issue-branch policy job;
+- requires review conversations to be resolved;
+- prevents branch deletion and force pushes;
+- allows the repository's existing merge methods;
+- requires zero approving reviews, so a single-maintainer repository does not deadlock on self-approval;
+- uses loose status checks (the branch need not be rebased onto the latest `main` just to merge).
 
-- require changes to arrive through a pull request;
-- require the Android build/test job and the issue-branch policy job;
-- require review conversations to be resolved;
-- prevent branch deletion and force pushes;
-- allow the repository's existing merge methods;
-- require zero approving reviews, so a single-maintainer repository does not deadlock on self-approval;
-- use loose status checks (the branch need not be rebased onto the latest `main` just to merge).
-
-The required status-check names are the GitHub Actions job names in the existing workflows:
+The active required status-check names are:
 
 | Check | Workflow |
 |---|---|
 | `Build and test Android modules` | `Android APK builds` |
 | `Validate issue branch and closing reference` | `Pull request policy` |
 
-If GitHub does not recognize a check during import, create the ruleset after both workflows have reported at least one check run, then select the exact check names shown in the ruleset UI.
+If recreating the ruleset, import the JSON from **Repository Settings → Rules → Rulesets → New ruleset → Import a ruleset**, review the values, and create it. The JSON file is a configuration source; the live ruleset is managed by GitHub.
 
-### Legacy branch protection equivalent
+## Legacy branch protection
 
-If using **Settings → Branches → Add branch protection rule** instead of the ruleset, target `main` and enable:
+<badge>Active</badge> Legacy branch protection is also configured on `main` with the same requirements: the same two status checks, loose status checks, required PRs, conversation resolution, zero required approvals, admin enforcement, and no force pushes or deletions.
 
-- Require a pull request before merging.
-- Require the two status checks listed above.
-- Require conversation resolution.
-- Do not require approvals (the repository currently has a single maintainer).
-- Do not require branches to be up to date before merging.
-- Do not allow force pushes or branch deletion.
-
-Prefer one canonical protection mechanism. If both a ruleset and a legacy protection rule target `main`, GitHub combines them and the more restrictive requirements apply; avoid accidentally introducing an approval or up-to-date requirement that blocks the intended workflow.
+GitHub combines rulesets and branch protection that target the same branch. Keep these two configurations aligned if either is changed; otherwise the most restrictive overlapping requirement applies. The ruleset is the canonical configuration source.
 
 ## Wiki
 
-GitHub Wikis are separate from the repository's `main` branch. Enable **Wiki** under:
+<badge>Enabled</badge> The repository's Wiki feature is enabled under **Settings → General → Features**.
 
-**Settings → General → Features → Wikis**
-
-A starter home page is kept in [`wiki-seed/Home.md`](../wiki-seed/Home.md). Once the Wiki feature is enabled, create/push that page to the repository's Wiki (the separate `<repository>.wiki.git` remote). Keep detailed technical specifications in `docs/` as the canonical, version-controlled source; the Wiki should be a navigational and contributor-friendly layer, not a second copy that can drift.
+A starter home page is kept in [`wiki-seed/Home.md`](../wiki-seed/Home.md). The separate Wiki repository has not yet been initialized with a page, so the seed still needs to be published as the first Wiki page. Open the repository's **Wiki** tab, create the first page named `Home`, and paste the seed content. Keep detailed technical specifications in `docs/` as the canonical, version-controlled source; the Wiki should be a navigational and contributor-friendly layer, not a second copy that can drift.
 
 ## Social preview
 
-Set the repository's social preview under:
+<badge color="warning">Upload pending</badge> Set the repository's social preview under **Settings → General → Social preview → Edit**.
 
-**Settings → General → Social preview → Edit**
-
-Use a 1280 × 640 PNG or JPEG with the Fluid name, a concise project description, and adequate contrast around the center where cards may be cropped. This connection cannot upload or assign the repository's social-preview image, so that final upload remains a GitHub UI action.
+A 1280 × 640 PNG is prepared for this repository. Upload the attached `fluid-0-edge-social-preview.png` image from the setup conversation. GitHub recommends PNG, JPG, or GIF under 1 MB, with 1280 × 640 pixels for best display. GitHub does not expose a supported public API for setting this image, so the upload must be performed in the web UI.
 
 ## GitHub Pages
 
-A standalone static site is prepared on the `Pages` branch. The branch contains only the website, not the Android project source tree.
+<badge>Configured</badge> GitHub Pages is configured to deploy from the `Pages` branch at `/(root)` using the legacy branch publisher, with HTTPS enforcement enabled. The branch contains only the static website, not the Android project source tree.
 
-Enable publishing under:
-
-**Settings → Pages → Build and deployment**
-
-Select **Deploy from a branch**, branch **`Pages`**, folder **`/(root)`**, then save. The expected project-site URL is:
+Expected project-site URL:
 
 https://starhollow2008.github.io/Fluid-0-Edge/
 
-The site may take a few minutes to appear after publishing is enabled. Its source is the root `index.html` on the `Pages` branch.
+The initial Pages build was reported as `building` immediately after configuration. Verify that the deployment finishes successfully and the site loads at the URL above.
 
-## Settings checklist
+## Verified settings checklist
 
-- [ ] Enable Wiki in repository Features.
-- [ ] Import and activate `main-branch.json` in Rulesets.
-- [ ] Confirm the two required check names are recognized.
-- [ ] Confirm the equivalent main protection settings, without adding stricter duplicate requirements.
+- [x] Wiki feature enabled.
+- [x] Active `Protect main` ruleset targeting `main`.
+- [x] Required checks recognized: Android build/test and PR policy.
+- [x] Legacy branch protection configured on `main`.
+- [x] Pages source set to `Pages` / `/(root)`, HTTPS enforced.
+- [ ] Publish `wiki-seed/Home.md` as the first Wiki page.
 - [ ] Upload the social-preview image in General → Social preview.
-- [ ] Set Pages source to `Pages` / `/(root)`.
-- [ ] Verify the published site and Wiki after enabling them.
+- [ ] Verify the first Pages deployment and public site.
 
 ## Maintenance notes
 
 - Keep the branch count manageable; delete short-lived issue branches after their PRs merge.
 - Keep CI check requirements aligned with actual workflow job names when workflows are renamed.
 - Review the ruleset whenever merge methods, issue-branch naming, or CI workflows change.
-- Repository settings are not represented by files alone: a checked-in JSON ruleset is an importable configuration, not an active ruleset until imported and created in GitHub.
+- Repository settings are live GitHub configuration, not files alone; keep the JSON source and these notes aligned with the actual settings.
