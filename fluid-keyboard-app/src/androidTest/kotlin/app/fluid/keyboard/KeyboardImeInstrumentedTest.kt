@@ -23,6 +23,15 @@ class KeyboardImeInstrumentedTest {
     private val device: UiDevice
         get() = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
 
+    private fun waitUntil(timeoutMs: Long, condition: () -> Boolean): Boolean {
+        val deadline = android.os.SystemClock.uptimeMillis() + timeoutMs
+        while (android.os.SystemClock.uptimeMillis() < deadline) {
+            if (condition()) return true
+            android.os.SystemClock.sleep(50)
+        }
+        return condition()
+    }
+
     private fun clickFresh(description: String) {
         repeat(5) {
             val target = device.wait(Until.findObject(By.desc(description)), 1_000)
@@ -716,8 +725,8 @@ class KeyboardImeInstrumentedTest {
 
             ActivityScenario.launch(KeyboardPrivacySettingsActivity::class.java).use {
                 assertTrue(
-                    "A word committed twice should become visible in the opt-in lexicon",
-                    device.wait(Until.hasObject(By.textContains("private")), 5_000),
+                    "A dictionary-confirmed word committed twice should become visible in the opt-in lexicon",
+                    waitUntil(5_000) { store.list().any { it.word == "private" } },
                 )
             }
 

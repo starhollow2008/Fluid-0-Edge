@@ -11,6 +11,7 @@ android {
         applicationId = "app.fluid.core"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionCode = 1
         versionName = "0.1.0"
     }
@@ -47,4 +48,9 @@ dependencies {
     implementation(project(":fluid-core-events"))
     implementation(project(":fluid-core-settings"))
     implementation(libs.androidx.core.ktx)
+
+    androidTestImplementation(libs.androidx.junit)
+    androidTestImplementation(libs.androidx.test.core)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.uiautomator)
 }

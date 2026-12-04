@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <uses-permission android:name="app.fluid.keyboard.permission.OPEN_SETTINGS" />
+
     <queries>
         <package android:name="app.fluid.sample.provider" />
+        <package android:name="app.fluid.keyboard" />
     </queries>
 
     <application

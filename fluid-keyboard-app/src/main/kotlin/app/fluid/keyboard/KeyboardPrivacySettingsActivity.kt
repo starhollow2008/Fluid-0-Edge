@@ -45,7 +45,7 @@ class KeyboardPrivacySettingsActivity : ComponentActivity() {
         )
         content.addView(
             TextView(this).apply {
-                text = "Personalization is off by default. When enabled, Fluid may remember individual words, never full messages or surrounding text. Password and sensitive fields are always excluded."
+                text = "Personalization is off by default. When enabled, Fluid learns only words confirmed by Android's active spell-checker dictionary. Add names, slang and specialist terms to Android's personal dictionary if they should be retained. Fluid never stores full messages or surrounding text; password and sensitive fields are always excluded."
                 textSize = 14f
                 setPadding(0, 0, 0, dp(16))
             },

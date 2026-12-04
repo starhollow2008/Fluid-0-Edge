@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <permission
+        android:name="app.fluid.keyboard.permission.OPEN_SETTINGS"
+        android:protectionLevel="signature" />
+
     <application
         android:allowBackup="false"
         android:label="Fluid Keyboard"
@@ -9,18 +13,38 @@
 
         <activity
             android:name=".KeyboardActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity-alias
+            android:name=".KeyboardLauncher"
+            android:targetActivity=".KeyboardActivity"
+            android:enabled="true"
             android:exported="true"
-            android:windowSoftInputMode="adjustResize">
+            android:label="Fluid Keyboard"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher_round">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
+        </activity-alias>
 
         <activity
             android:name=".KeyboardPrivacySettingsActivity"
             android:exported="false"
             android:label="Personalization &amp; privacy" />
+
+        <activity
+            android:name=".KeyboardSettingsActivity"
+            android:exported="false"
+            android:label="Keyboard settings" />
+
+        <activity
+            android:name=".KeyboardSettingsBridgeActivity"
+            android:exported="true"
+            android:permission="app.fluid.keyboard.permission.OPEN_SETTINGS"
+            android:label="Keyboard settings bridge" />
 
         <activity
             android:name=".PinnedSnippetsActivity"

@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.inputmethodservice.InputMethodService
-import android.provider.Settings
 import android.text.InputType
 import android.text.Editable
 import android.text.TextWatcher
@@ -26,6 +25,11 @@ import android.graphics.drawable.StateListDrawable
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodSubtype
 import android.view.inputmethod.InputMethodManager
+import android.view.textservice.SentenceSuggestionsInfo
+import android.view.textservice.SpellCheckerSession
+import android.view.textservice.SuggestionsInfo
+import android.view.textservice.TextInfo
+import android.view.textservice.TextServicesManager
 import android.widget.Button
 import android.widget.AbsListView
 import android.widget.BaseAdapter
@@ -44,14 +48,15 @@ import android.widget.Toast
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import java.util.Locale
 
 /**
  * First native Fluid IME shell.
  *
  * This service deliberately does not inspect surrounding text, collect typed content or log
- * keystrokes. The opt-in personal lexicon learns only explicitly committed individual words.
- * Clipboard text is read only after an explicit user tap, and ordinary typing remains
- * independent of Fluid Core/AI.
+ * keystrokes. Optional word learning submits only explicitly committed composing tokens to
+ * Android's active spell-checker dictionary after opt-in. Clipboard text is read only after an
+ * explicit user tap, and ordinary typing remains independent of Fluid Core/AI.
  */
 class FluidKeyboardService : InputMethodService() {
     private companion object {
@@ -68,6 +73,24 @@ class FluidKeyboardService : InputMethodService() {
     }
     private val keyboardLearningStore: KeyboardLearningStore by lazy {
         SharedPreferencesKeyboardLearningStore(applicationContext)
+    }
+    private val pendingDictionaryWords = mutableMapOf<Int, String>()
+    private var dictionarySequence = 0
+    private var dictionaryLocaleTag: String? = null
+    private var dictionarySession: SpellCheckerSession? = null
+    private val dictionaryListener = object : SpellCheckerSession.SpellCheckerSessionListener {
+        override fun onGetSuggestions(results: Array<out SuggestionsInfo>?) {
+            results.orEmpty().forEach { result ->
+                val word = synchronized(pendingDictionaryWords) {
+                    pendingDictionaryWords.remove(result.sequence)
+                } ?: return@forEach
+                if (DictionaryLearningPolicy.isInDictionary(result.suggestionsAttributes)) {
+                    keyboardLearningStore.remember(word, sensitiveEditor = false)
+                }
+            }
+        }
+
+        override fun onGetSentenceSuggestions(results: Array<out SentenceSuggestionsInfo>?) = Unit
     }
     private val clipboardHistoryStore: ClipboardHistoryStore by lazy {
         SharedPreferencesClipboardHistoryStore(applicationContext)
@@ -163,6 +186,7 @@ class FluidKeyboardService : InputMethodService() {
         selectionEnd = -1
         stopDeleteRepeat()
         sensitiveEditor = EditorPrivacyPolicy.isSensitive(attribute)
+        refreshDictionarySession()
         currentAction = attribute.imeOptions and EditorInfo.IME_MASK_ACTION
         rebuildKeyboardRows()
         updateShiftFromCursor()
@@ -251,6 +275,9 @@ class FluidKeyboardService : InputMethodService() {
     }
 
     override fun onDestroy() {
+        dictionarySession?.close()
+        dictionarySession = null
+        synchronized(pendingDictionaryWords) { pendingDictionaryWords.clear() }
         suggestionController?.close()
         suggestionController = null
         super.onDestroy()
@@ -822,10 +849,39 @@ class FluidKeyboardService : InputMethodService() {
     /** Learn only one normalized candidate word when the user opted in. */
     private fun rememberComposingWord() {
         if (composing.isEmpty()) return
-        keyboardLearningStore.remember(
-            word = composing.toString(),
-            sensitiveEditor = sensitiveEditor,
-        )
+        if (sensitiveEditor || !keyboardLearningStore.isEnabled()) return
+        if (dictionarySession == null) refreshDictionarySession()
+        val word = composing.toString()
+        val session = dictionarySession ?: return
+        val sequence = synchronized(pendingDictionaryWords) {
+            if (pendingDictionaryWords.size >= 64) {
+                pendingDictionaryWords.keys.firstOrNull()?.let(pendingDictionaryWords::remove)
+            }
+            (++dictionarySequence).also { pendingDictionaryWords[it] = word }
+        }
+        runCatching { session.getSuggestions(arrayOf(TextInfo(word, 0, sequence)), 1, false) }
+            .onFailure {
+                synchronized(pendingDictionaryWords) { pendingDictionaryWords.remove(sequence) }
+            }
+    }
+
+    /** Use the active Android spell-checker dictionary; never learn an unchecked token. */
+    private fun refreshDictionarySession() {
+        if (sensitiveEditor || !keyboardLearningStore.isEnabled()) return
+        val subtypeLocale = (getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)
+            ?.currentInputMethodSubtype?.locale.orEmpty()
+        val localeTag = subtypeLocale.ifBlank { Locale.getDefault().toLanguageTag() }
+        if (dictionarySession != null && dictionaryLocaleTag == localeTag) return
+        dictionarySession?.close()
+        dictionarySession = null
+        synchronized(pendingDictionaryWords) { pendingDictionaryWords.clear() }
+        dictionaryLocaleTag = localeTag
+        val locale = Locale.forLanguageTag(localeTag.replace('_', '-'))
+        val manager = getSystemService(Context.TEXT_SERVICES_MANAGER_SERVICE) as? TextServicesManager
+            ?: return
+        dictionarySession = runCatching {
+            manager.newSpellCheckerSession(null, locale, dictionaryListener, true)
+        }.getOrNull()
     }
 
     private fun moveCursor(keyCode: Int) {
@@ -1505,7 +1561,7 @@ class FluidKeyboardService : InputMethodService() {
     private fun openKeyboardSettings() {
         runCatching {
             startActivity(
-                Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)
+                Intent(this, KeyboardSettingsActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             )
         }.onFailure {

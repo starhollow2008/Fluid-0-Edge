@@ -179,6 +179,8 @@ internal class SharedPreferencesStringStore(
     override fun get(key: String): String? = sharedPreferences.getString(key, null)
 
     override fun put(key: String, value: String) {
-        sharedPreferences.edit().putString(key, value).apply()
+        check(sharedPreferences.edit().putString(key, value).commit()) {
+            "Could not persist pinned snippets"
+        }
     }
 }
