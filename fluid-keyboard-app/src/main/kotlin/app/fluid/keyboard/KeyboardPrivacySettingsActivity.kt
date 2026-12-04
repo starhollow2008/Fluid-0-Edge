@@ -18,6 +18,7 @@ class KeyboardPrivacySettingsActivity : ComponentActivity() {
     }
 
     private lateinit var learningSwitch: Switch
+    private var refreshingLearningSwitch = false
     private lateinit var wordsSummary: TextView
     private lateinit var wordsContainer: LinearLayout
 
@@ -48,6 +49,8 @@ class KeyboardPrivacySettingsActivity : ComponentActivity() {
             contentDescription = "Enable personal word learning"
             isChecked = store.isEnabled()
             setOnCheckedChangeListener { _, enabled ->
+                // Ignore programmatic refreshes from onResume; only persist actual state changes.
+                if (refreshingLearningSwitch) return@setOnCheckedChangeListener
                 // CompoundButton owns checked-state transitions. Persist the state
                 // supplied by the widget instead of sampling isChecked during click dispatch.
                 store.setEnabled(enabled)
@@ -90,7 +93,9 @@ class KeyboardPrivacySettingsActivity : ComponentActivity() {
         if (::learningSwitch.isInitialized) {
             // Refresh state after returning from a child screen without replacing the
             // explicit click listener that writes user changes.
+            refreshingLearningSwitch = true
             learningSwitch.isChecked = store.isEnabled()
+            refreshingLearningSwitch = false
             renderWords()
         }
     }
