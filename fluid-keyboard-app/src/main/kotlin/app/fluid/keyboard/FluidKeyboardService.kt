@@ -865,56 +865,76 @@ class FluidKeyboardService : InputMethodService() {
             openPinnedSnippetManager()
         }, LinearLayout.LayoutParams(dp(56), dp(44)))
         panel.addView(header)
-        panel.addView(panelSectionTitle(if (clipboardHistoryStore.isEnabled()) "Clipboard history" else "Current clipboard"))
 
-        val grid = GridLayout(this).apply { columnCount = 2 }
         val history = if (clipboardHistoryStore.isEnabled()) clipboardHistoryStore.list() else emptyList()
         val current = readClipboardText()
         val entries = buildList {
             history.forEach { add(it.text) }
             if (current != null && history.none { it.text == current }) add(current)
         }
-        entries.forEachIndexed { index, text ->
-            grid.addView(clipboardCard(if (index == 0) "Latest" else "Copied text", text) {
-                commitInsertedText(text)
-                closeKeyboardPanel()
-            },
-                GridLayout.LayoutParams().apply {
+        val snippets = pinnedSnippetStore.list()
+
+        val sections = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        sections.addView(panelSectionTitle("Recent"))
+        if (entries.isEmpty()) {
+            sections.addView(clipboardSectionEmptyState(
+                if (clipboardHistoryStore.isEnabled()) {
+                    "No recent clipboard items yet. Copy text while Fluid Keyboard is open to save it here."
+                } else {
+                    "Clipboard history is off. The current clip appears here only when you open this panel."
+                },
+            ))
+        } else {
+            val recentGrid = GridLayout(this).apply { columnCount = 2 }
+            entries.forEachIndexed { index, text ->
+                recentGrid.addView(clipboardCard(if (index == 0) "Latest" else "Copied text", text) {
+                    commitInsertedText(text)
+                    closeKeyboardPanel()
+                }, GridLayout.LayoutParams().apply {
                     width = 0
                     height = dp(88)
                     columnSpec = GridLayout.spec(index % 2, 1f)
                     setMargins(dp(3), dp(3), dp(3), dp(3))
                 })
+            }
+            sections.addView(recentGrid)
         }
-        val snippets = pinnedSnippetStore.list()
-        snippets.forEachIndexed { index, snippet ->
-            grid.addView(clipboardCard(snippet.title, snippet.text) {
-                commitInsertedText(snippet.text)
-                closeKeyboardPanel()
-            }, GridLayout.LayoutParams().apply {
-                width = 0
-                height = dp(88)
-                    columnSpec = GridLayout.spec((index + entries.size) % 2, 1f)
-                setMargins(dp(3), dp(3), dp(3), dp(3))
-            })
-        }
-        if (entries.isEmpty() && snippets.isEmpty()) {
-            panel.addView(TextView(this).apply {
-                text = if (clipboardHistoryStore.isEnabled()) {
-                    "No clipboard items yet. Copy text while Fluid Keyboard is open to save it here."
-                } else {
-                    "Clipboard history is off. You can enable it in Personalization & privacy."
-                }
-                textSize = 14f
-                setTextColor(0xFFBDBDBD.toInt())
-                setPadding(dp(16), dp(12), dp(16), dp(12))
-            })
+
+        sections.addView(panelSectionTitle("Pinned"))
+        if (snippets.isEmpty()) {
+            sections.addView(clipboardSectionEmptyState("No pinned snippets yet. Use Pin to keep text here."))
         } else {
-            val scroll = ScrollView(this).apply { isFillViewport = true }
-            scroll.addView(grid)
-            panel.addView(scroll, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(236)))
+            val pinnedGrid = GridLayout(this).apply { columnCount = 2 }
+            snippets.forEachIndexed { index, snippet ->
+                pinnedGrid.addView(clipboardCard(snippet.title, snippet.text) {
+                    commitInsertedText(snippet.text)
+                    closeKeyboardPanel()
+                }, GridLayout.LayoutParams().apply {
+                    width = 0
+                    height = dp(88)
+                    columnSpec = GridLayout.spec(index % 2, 1f)
+                    setMargins(dp(3), dp(3), dp(3), dp(3))
+                })
+            }
+            sections.addView(pinnedGrid)
         }
+
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            contentDescription = "Clipboard sections"
+        }
+        scroll.addView(sections)
+        panel.addView(scroll, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            dp(236),
+        ))
+    }
+
+    private fun clipboardSectionEmptyState(message: String): TextView = TextView(this).apply {
+        text = message
+        textSize = 13f
+        setTextColor(0xFFBDBDBD.toInt())
+        setPadding(dp(12), dp(8), dp(12), dp(12))
     }
 
     private fun showEmojiPanel() {

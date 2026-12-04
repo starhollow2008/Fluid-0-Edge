@@ -144,27 +144,29 @@ class PinnedSnippetsActivity : ComponentActivity() {
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Save", null)
             .create()
-        dialog.setOnShowListener {
-            val saveButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-            saveButton.contentDescription = "Save pinned snippet"
-            saveButton.setOnClickListener {
+        dialog.show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).apply {
+            contentDescription = "Save pinned snippet"
+            setOnClickListener {
+                title.clearFocus()
+                val normalizedTitle = title.text.toString().trim()
                 val result = if (existing == null) {
-                    store.add(title.text.toString(), text.text.toString()) != null
+                    store.add(normalizedTitle, text.text.toString()) != null
                 } else {
-                    store.rename(existing.id, title.text.toString())
+                    store.rename(existing.id, normalizedTitle) &&
+                        store.list().any { it.id == existing.id && it.title == normalizedTitle }
                 }
                 if (result) {
                     dialog.dismiss()
                     renderSnippets()
                 } else {
                     showMessage(
-                        if (title.text.isNullOrBlank()) "Enter a title."
+                        if (normalizedTitle.isBlank()) "Enter a title."
                         else "Could not save. Check the text length and pin limit.",
                     )
                 }
             }
         }
-        dialog.show()
     }
 
     private fun confirmRemove(snippet: PinnedSnippet) {

@@ -10,6 +10,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import org.junit.Assert.assertEquals
@@ -458,6 +459,9 @@ class KeyboardImeInstrumentedTest {
         val store = SharedPreferencesClipboardHistoryStore(context)
         store.clear()
         store.setEnabled(true)
+        val pinnedStore = SharedPreferencesPinnedSnippetStore(context)
+        pinnedStore.list().forEach { pinnedStore.remove(it.id) }
+        pinnedStore.add("Pinned sample", "pinned clipboard item")
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         try {
             ActivityScenario.launch(KeyboardActivity::class.java).use {
@@ -486,6 +490,7 @@ class KeyboardImeInstrumentedTest {
                     store.list().take(2).map { it.text },
                 )
                 device.wait(Until.findObject(By.desc("Open clipboard")), 5_000).click()
+                assertTrue("Clipboard panel should have a distinct Recent section", device.wait(Until.hasObject(By.text("Recent")), 3_000))
                 val second = device.wait(Until.findObject(By.textContains("second clipboard item")), 5_000)
                 val first = device.wait(Until.findObject(By.textContains("first clipboard item")), 5_000)
                 assertTrue("Both recent clipboard entries should be displayed", second != null && first != null)
@@ -496,9 +501,19 @@ class KeyboardImeInstrumentedTest {
                     "second clipboard item",
                     device.findObject(By.desc("Standard text input test field")).text,
                 )
+                device.wait(Until.findObject(By.desc("Open clipboard")), 5_000).click()
+                val sections = device.wait(Until.findObject(By.desc("Clipboard sections")), 5_000)
+                assertTrue("Clipboard panel should expose its scrollable sections", sections != null)
+                sections.swipe(Direction.UP, 0.8f)
+                assertTrue("Pinned section should remain separate from Recent", device.wait(Until.hasObject(By.text("Pinned")), 3_000))
+                assertTrue(
+                    "Pinned snippets should appear in their own section",
+                    device.wait(Until.hasObject(By.textContains("Pinned sample")), 3_000),
+                )
             }
         } finally {
             store.setEnabled(false)
+            pinnedStore.list().forEach { pinnedStore.remove(it.id) }
         }
     }
 
