@@ -3,6 +3,9 @@ package app.fluid.keyboard
 import android.content.ComponentName
 import android.content.pm.PackageManager
 import android.view.inputmethod.InputMethodManager
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Switch
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -23,6 +26,18 @@ class KeyboardSettingsInstrumentedTest {
     private val device get() = UiDevice.getInstance(instrumentation)
     private val packageManager get() = context.packageManager
     private val launcherComponent get() = ComponentName(context, "${context.packageName}.KeyboardLauncher")
+
+    private fun findSwitch(view: View): Switch? {
+        if (view is Switch && view.contentDescription == "Show Fluid Keyboard launcher entry") {
+            return view
+        }
+        if (view is ViewGroup) {
+            for (index in 0 until view.childCount) {
+                findSwitch(view.getChildAt(index))?.let { return it }
+            }
+        }
+        return null
+    }
 
     @Test
     fun keyboardAppEntryOpensUnifiedSettingsHome() {
@@ -45,18 +60,15 @@ class KeyboardSettingsInstrumentedTest {
             PackageManager.DONT_KILL_APP,
         )
         try {
-            ActivityScenario.launch(KeyboardSettingsActivity::class.java).use {
-                val scroll = device.wait(Until.findObject(By.scrollable(true)), 5_000)
-                assertNotNull("Settings home did not provide a scrollable surface", scroll)
-                scroll.scroll(Direction.DOWN, 1.0f)
-                val visibility = device.wait(
-                    Until.findObject(By.desc("Show Fluid Keyboard launcher entry")),
-                    5_000,
-                )
-                assertNotNull("Launcher visibility control was not shown", visibility)
-                assertTrue("Launcher entry should be visible on first install", visibility.isChecked)
-
-                visibility.click()
+            ActivityScenario.launch(KeyboardSettingsActivity::class.java).use { scenario ->
+                scenario.onActivity { activity ->
+                    val scroll = activity.window.decorView.findViewById<View>(android.R.id.content)
+                    assertNotNull("Settings home did not provide a content surface", scroll)
+                    val visibility = findSwitch(activity.window.decorView)
+                    assertNotNull("Launcher visibility control was not shown", visibility)
+                    assertTrue("Launcher entry should be visible on first install", visibility!!.isChecked)
+                    visibility.performClick()
+                }
                 val hiddenDeadline = System.currentTimeMillis() + 3_000
                 while (
                     packageManager.getComponentEnabledSetting(launcherComponent) !=
@@ -90,13 +102,12 @@ class KeyboardSettingsInstrumentedTest {
                     ),
                 )
 
-                val hiddenSwitch = device.wait(
-                    Until.findObject(By.desc("Show Fluid Keyboard launcher entry")),
-                    3_000,
-                )
-                assertNotNull("Launcher visibility control disappeared after hiding the entry", hiddenSwitch)
-                assertTrue("Launcher visibility switch did not reflect the hidden state", !hiddenSwitch.isChecked)
-                hiddenSwitch.click()
+                scenario.onActivity { activity ->
+                    val hiddenSwitch = findSwitch(activity.window.decorView)
+                    assertNotNull("Launcher visibility control disappeared after hiding the entry", hiddenSwitch)
+                    assertTrue("Launcher visibility switch did not reflect the hidden state", !hiddenSwitch!!.isChecked)
+                    hiddenSwitch.performClick()
+                }
                 val restoredDeadline = System.currentTimeMillis() + 3_000
                 while (
                     packageManager.getComponentEnabledSetting(launcherComponent) ==

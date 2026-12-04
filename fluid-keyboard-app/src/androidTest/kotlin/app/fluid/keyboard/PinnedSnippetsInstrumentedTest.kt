@@ -2,7 +2,6 @@ package app.fluid.keyboard
 
 import android.content.ClipData
 import android.content.ClipboardManager
-import android.view.inputmethod.InputMethodManager
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -62,21 +61,21 @@ class PinnedSnippetsInstrumentedTest {
             assertTrue("Snippet title editor was not shown", title != null)
             title.click()
             title.setText("Renamed pin")
-            // Hide the editor IME without risking a second Back press dismissing the dialog.
-            scenario.onActivity { activity ->
-                val inputMethodManager =
-                    activity.getSystemService(InputMethodManager::class.java)
-                activity.currentFocus?.windowToken?.let { token ->
-                    inputMethodManager?.hideSoftInputFromWindow(token, 0)
-                }
-            }
+            // The editor belongs to the dialog window, not the Activity window. A single Back
+            // press dismisses the IME while leaving the rename dialog open on API 35 as well.
+            device.pressBack()
             assertTrue(
                 "Rename dialog was dismissed while hiding the editor IME",
                 device.wait(Until.hasObject(By.text("Rename snippet")), 5_000),
             )
+            assertTrue("Snippet title editor did not retain the entered title", title.text == "Renamed pin")
             val save = device.wait(Until.findObject(By.desc("Save pinned snippet")), 5_000)
             assertTrue("Save action was not available in the rename dialog", save != null)
             save.click()
+            assertTrue(
+                "Rename dialog remained open after saving",
+                device.wait(Until.gone(By.text("Rename snippet")), 5_000),
+            )
 
             val store = SharedPreferencesPinnedSnippetStore(instrumentation.targetContext)
             val renameDeadline = android.os.SystemClock.uptimeMillis() + 5_000
