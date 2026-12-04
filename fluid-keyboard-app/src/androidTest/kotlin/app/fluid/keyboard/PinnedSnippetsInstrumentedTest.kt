@@ -80,7 +80,7 @@ class PinnedSnippetsInstrumentedTest {
 
             assertTrue(
                 "Renamed snippet card was not refreshed",
-                device.wait(Until.hasObject(By.desc("Pinned snippet Renamed pin")), 5_000),
+                device.wait(Until.hasObject(By.text("Renamed pin")), 5_000),
             )
             assertTrue(
                 "Renamed title was not persisted in the app-private store",
