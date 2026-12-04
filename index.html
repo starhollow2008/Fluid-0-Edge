@@ -62,36 +62,24 @@
     .about-copy .section-heading { max-width: none; margin-bottom: 22px; }
     .about-copy .about-grid { grid-template-columns: 1fr; gap: 12px; }
     .about-copy .about-grid p { max-width: 66ch; margin-inline: auto; }
-    .system { border-bottom: 1px solid var(--border); }
-    .system summary { display: grid; grid-template-columns: minmax(140px, .7fr) 1.5fr auto; align-items: center; gap: 24px; padding: 16px 0; cursor: pointer; list-style: none; }
+    .systems { display: grid; gap: 12px; }
+    .system { display: block; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+    .system summary { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 22px 24px; cursor: pointer; list-style: none; }
     .system summary::-webkit-details-marker { display: none; }
-    .system summary::after { content: "+"; color: var(--muted-foreground); font-size: 20px; line-height: 1; }
-    .system[open] summary::after { content: "−"; }
-    .system summary strong { font-size: 14px; font-weight: 650; }
+    .system summary::after { content: "+"; flex: 0 0 auto; color: var(--muted-foreground); font-size: 20px; line-height: 1; }
+    .system[open] > summary::after { content: "−"; }
+    .system summary strong { font-size: 15px; font-weight: 650; }
     .system summary span { color: var(--muted-foreground); font-size: 13px; }
-    .system summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 4px; }
-    .system-panel { padding: 8px 0 24px; color: var(--muted-foreground); font-size: 13px; text-align: center; }
-    .system-panel > p { max-width: 66ch; margin: 0 auto 18px; }
-    .system { display: block; padding: 0; }
-    .system summary { grid-template-columns: minmax(140px, .7fr) 1.5fr auto; }
-    .system summary::after { content: "›"; display: inline-block; transform: rotate(0deg); transition: transform .18s ease; font-size: 22px; }
-    .system[open] > summary::after { content: "›"; transform: rotate(90deg); }
-    .screenshots { max-width: 760px; margin: 0 auto; border: 1px solid var(--border); border-radius: var(--radius); text-align: left; }
-    .screenshots summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 16px; cursor: pointer; list-style: none; color: var(--foreground); font-size: 13px; font-weight: 600; }
-    .screenshots summary::-webkit-details-marker { display: none; }
-    .screenshots summary::after { content: "›"; display: inline-block; transform: rotate(0deg); color: var(--muted-foreground); font-size: 21px; transition: transform .18s ease; }
-    .screenshots[open] > summary::after { transform: rotate(90deg); }
-    .screenshots summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
-    .preview-placeholder { min-height: 170px; display: grid; place-items: center; margin: 0 14px 14px; padding: 24px; border: 1px dashed var(--border); border-radius: var(--radius); background: var(--muted); text-align: center; }
+    .system summary:focus-visible { outline: 2px solid var(--primary); outline-offset: -3px; }
+    .system-panel { padding: 0 24px 24px; color: var(--muted-foreground); font-size: 13px; }
+    .system-panel > p { max-width: 66ch; margin: 0 0 18px; }
+    .preview-placeholder { min-height: 210px; display: grid; place-items: center; padding: 24px; border: 1px dashed var(--border); border-radius: var(--radius); background: var(--muted); text-align: center; }
     .preview-placeholder span { max-width: 42ch; }
+
     h2 { margin: 0 0 10px; font-size: clamp(27px, 4vw, 38px); line-height: 1.18; letter-spacing: -.04em; font-weight: 630; text-wrap: balance; }
     .section-heading p, .body-copy { margin: 0; color: var(--muted-foreground); font-size: 14px; line-height: 1.7; }
     .about-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 44px; }
     .about-grid p { max-width: 52ch; margin: 0; color: var(--muted-foreground); font-size: 14px; }
-    .systems { border-top: 1px solid var(--border); }
-    .system { display: grid; grid-template-columns: minmax(140px, .7fr) 1.5fr; gap: 24px; padding: 16px 0; border-bottom: 1px solid var(--border); }
-    .system strong { font-size: 14px; font-weight: 650; }
-    .system span { color: var(--muted-foreground); font-size: 13px; }
     .status { display: flex; align-items: flex-start; justify-content: space-between; gap: 32px; padding: 22px 24px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
     .status h3 { margin: 0 0 5px; font-size: 15px; font-weight: 650; }
     .status p { max-width: 620px; margin: 0; color: var(--muted-foreground); font-size: 13px; }
@@ -107,11 +95,9 @@
       .hero { padding-block: 76px 72px; }
       .about-grid { grid-template-columns: 1fr; gap: 16px; }
       .section { padding-block: 48px; }
-      .system summary { grid-template-columns: 1fr auto; gap: 2px 12px; }
-      .system summary span { grid-column: 1; }
-      .system summary::after { grid-column: 2; grid-row: 1 / span 2; }
-      .system-panel { padding-top: 12px; }
-      .screenshots { margin-inline: 0; }
+      .system summary { align-items: flex-start; gap: 10px; padding: 18px; flex-wrap: wrap; }
+      .system summary::after { margin-left: auto; }
+      .system-panel { padding: 0 18px 18px; }
       .status { flex-direction: column; gap: 14px; }
     }
     @media (prefers-reduced-motion: reduce) {
@@ -175,49 +161,49 @@
             <summary><strong>Fluid Core</strong><span>Shared services and permissions</span></summary>
             <div class="system-panel">
               <p>The foundation for app discovery, capability access, events, settings and cross-app coordination.</p>
-              <details class="screenshots"><summary>Images</summary><div class="preview-placeholder" aria-label="App screenshots not yet available"><span>No standalone app screenshot is available yet.</span></div></details>
+              <div class="preview-placeholder" aria-label="App screenshot not yet available"><span>No standalone app screenshot is available yet.</span></div>
             </div>
           </details>
           <details class="system">
             <summary><strong>Fluid Launcher</strong><span>Home screen and app search</span></summary>
             <div class="system-panel">
               <p>An information-first home experience with app discovery, search, spaces, widgets and gestures.</p>
-              <details class="screenshots"><summary>Images</summary><div class="preview-placeholder" aria-label="App screenshots not yet available"><span>Launcher screenshots will appear here when available.</span></div></details>
+              <div class="preview-placeholder" aria-label="App screenshot not yet available"><span>Launcher screenshots will appear here when available.</span></div>
             </div>
           </details>
           <details class="system">
             <summary><strong>Fluid AI</strong><span>Local model runtime and tools</span></summary>
             <div class="system-panel">
               <p>A shared runtime for local inference, model routing, sessions, memory and tool execution.</p>
-              <details class="screenshots"><summary>Images</summary><div class="preview-placeholder" aria-label="App screenshots not yet available"><span>AI screenshots will appear here when available.</span></div></details>
+              <div class="preview-placeholder" aria-label="App screenshot not yet available"><span>AI screenshots will appear here when available.</span></div>
             </div>
           </details>
           <details class="system">
             <summary><strong>Fluid Keyboard</strong><span>Keyboard and text tools</span></summary>
             <div class="system-panel">
               <p>A native keyboard with prediction, personal lexicon, dictation and contextual text tools.</p>
-              <details class="screenshots"><summary>Images</summary><div class="preview-placeholder" aria-label="App screenshots not yet available"><span>Keyboard screenshots will appear here when available.</span></div></details>
+              <div class="preview-placeholder" aria-label="App screenshot not yet available"><span>Keyboard screenshots will appear here when available.</span></div>
             </div>
           </details>
           <details class="system">
             <summary><strong>Fluid Capture</strong><span>Camera and document scanning</span></summary>
             <div class="system-panel">
               <p>Camera capture, gallery workflows, QR and barcode scanning, and document scanning.</p>
-              <details class="screenshots"><summary>Images</summary><div class="preview-placeholder" aria-label="App screenshots not yet available"><span>Capture screenshots will appear here when available.</span></div></details>
+              <div class="preview-placeholder" aria-label="App screenshot not yet available"><span>Capture screenshots will appear here when available.</span></div>
             </div>
           </details>
           <details class="system">
             <summary><strong>Fluid Connect</strong><span>Contacts and communication tools</span></summary>
             <div class="system-panel">
               <p>Contacts, dialer, calls, messaging and communication history.</p>
-              <details class="screenshots"><summary>Images</summary><div class="preview-placeholder" aria-label="App screenshots not yet available"><span>Connect screenshots will appear here when available.</span></div></details>
+              <div class="preview-placeholder" aria-label="App screenshot not yet available"><span>Connect screenshots will appear here when available.</span></div>
             </div>
           </details>
           <details class="system">
             <summary><strong>Fluid Files</strong><span>File and document management</span></summary>
             <div class="system-panel">
               <p>File browsing, document viewing, sharing and storage tools.</p>
-              <details class="screenshots"><summary>Images</summary><div class="preview-placeholder" aria-label="App screenshots not yet available"><span>Files screenshots will appear here when available.</span></div></details>
+              <div class="preview-placeholder" aria-label="App screenshot not yet available"><span>Files screenshots will appear here when available.</span></div>
             </div>
           </details>
         </div>
