@@ -22,7 +22,7 @@ class KeyboardSettingsInstrumentedTest {
     private val context get() = instrumentation.targetContext
     private val device get() = UiDevice.getInstance(instrumentation)
     private val packageManager get() = context.packageManager
-    private val launcherComponent get() = ComponentName(context, KeyboardActivity::class.java)
+    private val launcherComponent get() = ComponentName(context, "${context.packageName}.KeyboardLauncher")
 
     @Test
     fun keyboardAppEntryOpensUnifiedSettingsHome() {
@@ -69,6 +69,13 @@ class KeyboardSettingsInstrumentedTest {
                     "Hiding the app entry did not remove its launcher intent",
                     packageManager.getComponentEnabledSetting(launcherComponent) ==
                         PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                )
+                assertNotEquals(
+                    "Hiding the launcher alias must not disable its target activity",
+                    PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                    packageManager.getComponentEnabledSetting(
+                        ComponentName(context, KeyboardActivity::class.java),
+                    ),
                 )
                 assertNotNull(
                     "The IME service must remain installed in Android's input-method list",

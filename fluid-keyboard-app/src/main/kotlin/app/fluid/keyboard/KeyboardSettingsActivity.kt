@@ -170,7 +170,7 @@ class KeyboardSettingsActivity : ComponentActivity() {
     }
 
     private val launcherComponent: ComponentName
-        get() = ComponentName(this, KeyboardActivity::class.java)
+        get() = ComponentName(this, "${packageName}.KeyboardLauncher")
 
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
