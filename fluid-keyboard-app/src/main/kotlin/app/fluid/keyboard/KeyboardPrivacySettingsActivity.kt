@@ -55,12 +55,14 @@ class KeyboardPrivacySettingsActivity : ComponentActivity() {
             text = "Learn individual words"
             contentDescription = "Enable personal word learning"
             isChecked = store.isEnabled()
-            setOnClickListener {
-                // Persist from the control's actual post-click state. This also keeps
-                // accessibility/UiAutomator activation on the same explicit click path.
-                val enabled = isChecked
+            setOnCheckedChangeListener { _, enabled ->
+                // CompoundButton owns checked-state transitions. Persist the state
+                // supplied by the widget instead of sampling isChecked during click dispatch.
                 store.setEnabled(enabled)
                 renderWords()
+            }
+            setOnClickListener {
+                val enabled = store.isEnabled()
                 Toast.makeText(
                     this@KeyboardPrivacySettingsActivity,
                     if (enabled) "Personal word learning enabled." else "Personal word learning paused.",
