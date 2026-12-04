@@ -74,7 +74,7 @@ class PinnedSnippetsInstrumentedTest {
             save.click()
             assertTrue(
                 "Renamed snippet card was not refreshed",
-                device.wait(Until.hasObject(By.desc("Pinned snippet Renamed pin")), 5_000),
+                device.wait(Until.hasObject(By.text("Renamed pin")), 5_000),
             )
             val store = SharedPreferencesPinnedSnippetStore(instrumentation.targetContext)
             val renameDeadline = android.os.SystemClock.uptimeMillis() + 5_000
