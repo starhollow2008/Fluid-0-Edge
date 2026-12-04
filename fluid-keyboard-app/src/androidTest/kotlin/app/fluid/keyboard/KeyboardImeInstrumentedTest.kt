@@ -23,6 +23,15 @@ class KeyboardImeInstrumentedTest {
     private val device: UiDevice
         get() = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
 
+    private fun waitUntil(timeoutMs: Long, condition: () -> Boolean): Boolean {
+        val deadline = android.os.SystemClock.uptimeMillis() + timeoutMs
+        while (android.os.SystemClock.uptimeMillis() < deadline) {
+            if (condition()) return true
+            android.os.SystemClock.sleep(50)
+        }
+        return condition()
+    }
+
     private inline fun withFluidIme(block: () -> Unit) {
         val component = "app.fluid.keyboard/.FluidKeyboardService"
         val previousIme = device.executeShellCommand(
@@ -638,7 +647,7 @@ class KeyboardImeInstrumentedTest {
 
                 assertTrue(
                     "An opted-in word should be learned when the composing region is committed",
-                    store.list().any { it.word == "private" },
+                    waitUntil(5_000) { store.list().any { it.word == "private" } },
                 )
             }
 
