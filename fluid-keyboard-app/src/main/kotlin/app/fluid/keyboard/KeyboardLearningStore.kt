@@ -42,7 +42,11 @@ internal class PreferencesKeyboardLearningStore(
     }
 
     override fun list(): List<LearnedWord> = synchronized(preferences.lock) {
-        decode(preferences.get(KEY_WORDS).orEmpty()).sortedBy(LearnedWord::word)
+        // A one-off typo is kept pending, but it is not shown as learned or used for prediction
+        // until the same word is deliberately committed again.
+        decode(preferences.get(KEY_WORDS).orEmpty())
+            .filter { it.frequency >= MIN_CONFIRMED_FREQUENCY }
+            .sortedBy(LearnedWord::word)
     }
 
     override fun remember(word: String, sensitiveEditor: Boolean): Boolean =
@@ -148,6 +152,7 @@ internal class PreferencesKeyboardLearningStore(
         const val MAX_WORD_LENGTH = 64
         const val MIN_WORD_LENGTH = 2
         const val MAX_FREQUENCY = 1_000
+        const val MIN_CONFIRMED_FREQUENCY = 2
     }
 }
 

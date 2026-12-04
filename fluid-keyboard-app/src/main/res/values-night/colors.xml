@@ -1,0 +1,15 @@
+<resources>
+    <color name="keyboard_surface">#202124</color>
+    <color name="keyboard_panel_surface">#202124</color>
+    <color name="keyboard_key_surface">#3B3B3B</color>
+    <color name="keyboard_key_pressed">#5F6368</color>
+    <color name="keyboard_key_border">#303134</color>
+    <color name="keyboard_foreground">#F1F3F4</color>
+    <color name="keyboard_secondary_foreground">#BDBDBD</color>
+    <color name="keyboard_hint_foreground">#9AA0A6</color>
+    <color name="keyboard_icon_foreground">#F1F3F4</color>
+    <color name="keyboard_panel_card">#3C4043</color>
+    <color name="keyboard_picker_surface">#303134</color>
+    <color name="keyboard_picker_selected">#5F6368</color>
+    <color name="keyboard_picker_border">#5F6368</color>
+</resources>
