@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#fafafa">
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
   <meta name="description" content="Fluid is a set of Android apps built on shared services.">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Fluid for Android">
@@ -57,6 +58,22 @@
     .text-link:hover { color: var(--primary); text-decoration-color: currentColor; }
     .section { padding-block: 62px; border-top: 1px solid var(--border); }
     .section-heading { max-width: 590px; margin-bottom: 30px; }
+    .about-copy { max-width: 720px; margin-inline: auto; text-align: center; }
+    .about-copy .section-heading { max-width: none; margin-bottom: 22px; }
+    .about-copy .about-grid { grid-template-columns: 1fr; gap: 12px; }
+    .about-copy .about-grid p { max-width: 66ch; margin-inline: auto; }
+    .system { border-bottom: 1px solid var(--border); }
+    .system summary { display: grid; grid-template-columns: minmax(140px, .7fr) 1.5fr auto; align-items: center; gap: 24px; padding: 16px 0; cursor: pointer; list-style: none; }
+    .system summary::-webkit-details-marker { display: none; }
+    .system summary::after { content: "+"; color: var(--muted-foreground); font-size: 20px; line-height: 1; }
+    .system[open] summary::after { content: "−"; }
+    .system summary strong { font-size: 14px; font-weight: 650; }
+    .system summary span { color: var(--muted-foreground); font-size: 13px; }
+    .system summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 4px; }
+    .system-panel { padding: 0 0 22px; color: var(--muted-foreground); font-size: 13px; }
+    .system-panel p { margin: 0; }
+    .preview-placeholder { min-height: 170px; display: grid; place-items: center; margin-top: 14px; padding: 24px; border: 1px dashed var(--border); border-radius: var(--radius); background: var(--muted); text-align: center; }
+    .preview-placeholder span { max-width: 42ch; }
     h2 { margin: 0 0 10px; font-size: clamp(27px, 4vw, 38px); line-height: 1.18; letter-spacing: -.04em; font-weight: 630; text-wrap: balance; }
     .section-heading p, .body-copy { margin: 0; color: var(--muted-foreground); font-size: 14px; line-height: 1.7; }
     .about-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 44px; }
@@ -80,7 +97,9 @@
       .hero { padding-block: 76px 72px; }
       .about-grid { grid-template-columns: 1fr; gap: 16px; }
       .section { padding-block: 48px; }
-      .system { grid-template-columns: 1fr; gap: 2px; }
+      .system summary { grid-template-columns: 1fr auto; gap: 2px 12px; }
+      .system summary span { grid-column: 1; }
+      .system summary::after { grid-column: 2; grid-row: 1 / span 2; }
       .status { flex-direction: column; gap: 14px; }
     }
     @media (prefers-reduced-motion: reduce) {
@@ -123,7 +142,7 @@
     </section>
 
     <section class="section" id="about">
-      <div class="wrap">
+      <div class="wrap about-copy">
         <div class="section-heading">
           <h2>How it works</h2>
         </div>
@@ -140,13 +159,55 @@
           <h2>Apps and services</h2>
         </div>
         <div class="systems">
-          <div class="system"><strong>Fluid Core</strong><span>Shared services and permissions</span></div>
-          <div class="system"><strong>Fluid Launcher</strong><span>Home screen and app search</span></div>
-          <div class="system"><strong>Fluid AI</strong><span>Local model runtime and tools</span></div>
-          <div class="system"><strong>Fluid Keyboard</strong><span>Keyboard and text tools</span></div>
-          <div class="system"><strong>Fluid Capture</strong><span>Camera and document scanning</span></div>
-          <div class="system"><strong>Fluid Connect</strong><span>Contacts and communication tools</span></div>
-          <div class="system"><strong>Fluid Files</strong><span>File and document management</span></div>
+          <details class="system">
+            <summary><strong>Fluid Core</strong><span>Shared services and permissions</span></summary>
+            <div class="system-panel">
+              <p>The foundation for app discovery, capability access, events, settings and cross-app coordination.</p>
+              <div class="preview-placeholder" aria-label="Screenshot preview not yet available"><span>Service layer; no standalone app screenshot.</span></div>
+            </div>
+          </details>
+          <details class="system">
+            <summary><strong>Fluid Launcher</strong><span>Home screen and app search</span></summary>
+            <div class="system-panel">
+              <p>An information-first home experience with app discovery, search, spaces, widgets and gestures.</p>
+              <div class="preview-placeholder" aria-label="Screenshot preview not yet available"><span>Launcher interface capture will be added when a current gallery image is published.</span></div>
+            </div>
+          </details>
+          <details class="system">
+            <summary><strong>Fluid AI</strong><span>Local model runtime and tools</span></summary>
+            <div class="system-panel">
+              <p>A shared runtime for local inference, model routing, sessions, memory and tool execution.</p>
+              <div class="preview-placeholder" aria-label="Screenshot preview not yet available"><span>AI interface capture will be added when a current gallery image is published.</span></div>
+            </div>
+          </details>
+          <details class="system">
+            <summary><strong>Fluid Keyboard</strong><span>Keyboard and text tools</span></summary>
+            <div class="system-panel">
+              <p>A native keyboard with prediction, personal lexicon, dictation and contextual text tools.</p>
+              <div class="preview-placeholder" aria-label="Screenshot preview not yet available"><span>Keyboard interface capture will be added when a current gallery image is published.</span></div>
+            </div>
+          </details>
+          <details class="system">
+            <summary><strong>Fluid Capture</strong><span>Camera and document scanning</span></summary>
+            <div class="system-panel">
+              <p>Camera capture, gallery workflows, QR and barcode scanning, and document scanning.</p>
+              <div class="preview-placeholder" aria-label="Screenshot preview not yet available"><span>Capture interface capture will be added when a current gallery image is published.</span></div>
+            </div>
+          </details>
+          <details class="system">
+            <summary><strong>Fluid Connect</strong><span>Contacts and communication tools</span></summary>
+            <div class="system-panel">
+              <p>Contacts, dialer, calls, messaging and communication history.</p>
+              <div class="preview-placeholder" aria-label="Screenshot preview not yet available"><span>Connect interface capture will be added when the app UI is available.</span></div>
+            </div>
+          </details>
+          <details class="system">
+            <summary><strong>Fluid Files</strong><span>File and document management</span></summary>
+            <div class="system-panel">
+              <p>File browsing, document viewing, sharing and storage tools.</p>
+              <div class="preview-placeholder" aria-label="Screenshot preview not yet available"><span>Files interface capture will be added when the app UI is available.</span></div>
+            </div>
+          </details>
         </div>
       </div>
     </section>
