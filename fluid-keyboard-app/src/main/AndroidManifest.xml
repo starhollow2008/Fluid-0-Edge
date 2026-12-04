@@ -5,7 +5,7 @@
         android:allowBackup="false"
         android:label="Fluid Keyboard"
         android:supportsRtl="true"
-        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        android:theme="@android:style/Theme.Material.Light.NoActionBar" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round">
 
         <activity
             android:name=".KeyboardActivity"

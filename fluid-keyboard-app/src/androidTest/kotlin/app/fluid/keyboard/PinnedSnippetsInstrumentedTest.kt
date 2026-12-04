@@ -79,8 +79,14 @@ class PinnedSnippetsInstrumentedTest {
             save.click()
 
             assertTrue(
-                "Renamed title was not persisted",
-                device.wait(Until.hasObject(By.text("Renamed pin")), 5_000),
+                "Renamed title was not persisted in the app-private store",
+                SharedPreferencesPinnedSnippetStore(instrumentation.targetContext)
+                    .list()
+                    .any { it.title == "Renamed pin" && it.text == clipboardText },
+            )
+            assertTrue(
+                "Renamed snippet card was not refreshed",
+                device.wait(Until.hasObject(By.desc("Pinned snippet Renamed pin")), 5_000),
             )
 
             val remove = device.wait(

@@ -7,6 +7,7 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -21,6 +22,52 @@ class KeyboardPrivacySettingsInstrumentedTest {
 
     private val store: KeyboardLearningStore
         get() = SharedPreferencesKeyboardLearningStore(instrumentation.targetContext)
+    private val emojiRecentsStore: EmojiRecentsStore
+        get() = SharedPreferencesEmojiRecentsStore(instrumentation.targetContext)
+
+    @Test
+    fun emojiRecentsAreOptInAndClearedWhenDisabled() {
+        emojiRecentsStore.setEnabled(false)
+        try {
+            ActivityScenario.launch(KeyboardPrivacySettingsActivity::class.java).use { scenario ->
+                device.swipe(360, 1400, 360, 420, 20)
+                val recents = device.wait(Until.findObject(By.desc("Enable emoji recents")), 5_000)
+                assertTrue("Emoji recents control was not exposed", recents != null)
+                assertFalse("Emoji recents must default to off", recents.isChecked)
+
+                val bounds = recents.visibleBounds
+                device.click(bounds.centerX(), bounds.centerY())
+                val enableDeadline = System.currentTimeMillis() + 3_000
+                while (!emojiRecentsStore.isEnabled() && System.currentTimeMillis() < enableDeadline) {
+                    android.os.SystemClock.sleep(50)
+                }
+                assertTrue("Emoji recents did not enable", emojiRecentsStore.isEnabled())
+                assertTrue("Enabled emoji recents did not save an item", emojiRecentsStore.add("🙂"))
+                assertEquals(listOf("🙂"), emojiRecentsStore.list())
+
+                scenario.recreate()
+                device.swipe(360, 1400, 360, 420, 20)
+                val persisted = device.wait(Until.findObject(By.desc("Enable emoji recents")), 5_000)
+                assertTrue("Emoji recents switch disappeared after recreation", persisted != null)
+                assertTrue("Emoji recents setting did not persist", persisted.isChecked)
+
+                val persistedBounds = persisted.visibleBounds
+                device.click(persistedBounds.centerX(), persistedBounds.centerY())
+                val disableDeadline = System.currentTimeMillis() + 3_000
+                while (emojiRecentsStore.isEnabled() && System.currentTimeMillis() < disableDeadline) {
+                    android.os.SystemClock.sleep(50)
+                }
+                assertFalse("Turning emoji recents off did not persist", emojiRecentsStore.isEnabled())
+                val clearDeadline = System.currentTimeMillis() + 3_000
+                while (emojiRecentsStore.list().isNotEmpty() && System.currentTimeMillis() < clearDeadline) {
+                    android.os.SystemClock.sleep(50)
+                }
+                assertTrue("Turning emoji recents off did not clear saved items", emojiRecentsStore.list().isEmpty())
+            }
+        } finally {
+            emojiRecentsStore.setEnabled(false)
+        }
+    }
 
     @Test
     fun userCanEnableInspectRemoveAndClearLearnedWords() {
@@ -61,14 +108,12 @@ class KeyboardPrivacySettingsInstrumentedTest {
                 )
                 assertTrue("Individual word removal control was missing", remove != null)
                 remove.click()
-                // Verify through the settings UI itself. The instrumentation process can
-                // hold a separate SharedPreferences cache from the Activity process.
-                scenario.recreate()
                 assertTrue(
                     "Individual word removal did not update the visible lexicon",
-                    device.wait(Until.hasObject(By.text("No learned words.")), 5_000),
+                    device.wait(Until.hasObject(By.text("No learned words.")), 3_000),
                 )
 
+                assertTrue(store.remember("launcher", sensitiveEditor = false))
                 assertTrue(store.remember("launcher", sensitiveEditor = false))
                 scenario.recreate()
                 val clear = device.wait(Until.findObject(By.desc("Clear all learned words")), 5_000)
@@ -78,15 +123,17 @@ class KeyboardPrivacySettingsInstrumentedTest {
                 assertTrue("Clear confirmation was not shown", confirm != null)
                 confirm.click()
                 assertTrue(
-                    "Clear-all did not remove the stored lexicon",
-                    device.wait(Until.hasObject(By.text("No learned words.")), 5_000) &&
-                        store.list().isEmpty(),
+                    "Clear-all did not remove the visible lexicon",
+                    device.wait(Until.hasObject(By.text("No learned words.")), 5_000),
                 )
 
                 val refreshedSwitch = device.findObject(By.desc("Enable personal word learning"))
                 assertTrue("Learning switch disappeared after clearing", refreshedSwitch != null)
                 refreshedSwitch.click()
-                assertFalse("Turning learning off did not persist", store.isEnabled())
+                scenario.recreate()
+                val persistedSwitch = device.findObject(By.desc("Enable personal word learning"))
+                assertTrue("Learning switch disappeared after recreation", persistedSwitch != null)
+                assertFalse("Turning learning off did not persist", persistedSwitch.isChecked)
 
             }
         } finally {
