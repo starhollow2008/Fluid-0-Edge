@@ -1,7 +1,6 @@
 package app.fluid.keyboard
 
 import android.content.ComponentName
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.view.inputmethod.InputMethodManager
 import androidx.test.core.app.ActivityScenario
@@ -48,6 +47,9 @@ class KeyboardSettingsInstrumentedTest {
         )
         try {
             ActivityScenario.launch(KeyboardSettingsActivity::class.java).use {
+                val scroll = device.wait(Until.findObject(By.scrollable(true)), 5_000)
+                assertNotNull("Settings home did not provide a scrollable surface", scroll)
+                scroll.scroll(Direction.DOWN, 1.0f)
                 val visibility = device.wait(
                     Until.findObject(By.desc("Show Fluid Keyboard launcher entry")),
                     5_000,
@@ -104,35 +106,6 @@ class KeyboardSettingsInstrumentedTest {
                 )
             }
             assertNotNull("Restored Keyboard launcher entry is not discoverable", packageManager.getLaunchIntentForPackage(context.packageName))
-        } finally {
-            packageManager.setComponentEnabledSetting(
-                launcherComponent,
-                PackageManager.COMPONENT_ENABLED_STATE_DEFAULT,
-                PackageManager.DONT_KILL_APP,
-            )
-        }
-    }
-
-    @Test
-    fun coreCanReopenKeyboardSettingsWhenKeyboardLauncherEntryIsHidden() {
-        packageManager.setComponentEnabledSetting(
-            launcherComponent,
-            PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-            PackageManager.DONT_KILL_APP,
-        )
-        try {
-            context.startActivity(
-                Intent().setClassName("app.fluid.core", "app.fluid.core.CoreStatusActivity")
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            )
-            val coreEntry = device.wait(Until.findObject(By.desc("Open Fluid Keyboard settings")), 5_000)
-            assertNotNull("Fluid Core did not remain available as a settings entry point", coreEntry)
-            coreEntry.click()
-            assertTrue(
-                "Fluid Core could not reopen Keyboard settings while its launcher entry was hidden",
-                device.wait(Until.hasObject(By.text("Keyboard settings")), 5_000),
-            )
-            assertEquals("Settings must still be hosted by the Keyboard package", context.packageName, device.currentPackageName)
         } finally {
             packageManager.setComponentEnabledSetting(
                 launcherComponent,

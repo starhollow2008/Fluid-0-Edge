@@ -76,6 +76,12 @@ class KeyboardSettingsActivity : ComponentActivity() {
         })
 
         addSection(content, "Dictionary and personalization")
+        addAction(content, "Manage Android personal dictionary", "Manage Android personal dictionary") {
+            runCatching { startActivity(Intent("android.settings.USER_DICTIONARY_SETTINGS")) }
+                .onFailure {
+                    Toast.makeText(this, "Android personal dictionary settings are unavailable.", Toast.LENGTH_SHORT).show()
+                }
+        }
         addAction(content, "Personalization and privacy", "Open personalization and privacy settings") {
             startActivity(Intent(this, KeyboardPrivacySettingsActivity::class.java))
         }
