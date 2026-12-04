@@ -1,4 +1,17 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
     <color name="ic_launcher_background">#05051F</color>
+    <color name="keyboard_surface">#F1F3F4</color>
+    <color name="keyboard_panel_surface">#FFFFFF</color>
+    <color name="keyboard_key_surface">#FFFFFF</color>
+    <color name="keyboard_key_pressed">#DADCE0</color>
+    <color name="keyboard_key_border">#DADCE0</color>
+    <color name="keyboard_foreground">#202124</color>
+    <color name="keyboard_secondary_foreground">#5F6368</color>
+    <color name="keyboard_hint_foreground">#80868B</color>
+    <color name="keyboard_icon_foreground">#202124</color>
+    <color name="keyboard_panel_card">#E8EAED</color>
+    <color name="keyboard_picker_surface">#FFFFFF</color>
+    <color name="keyboard_picker_selected">#DADCE0</color>
+    <color name="keyboard_picker_border">#BDC1C6</color>
 </resources>

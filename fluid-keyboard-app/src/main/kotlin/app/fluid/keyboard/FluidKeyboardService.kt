@@ -13,6 +13,7 @@ import android.util.Log
 import android.os.Handler
 import android.os.Looper
 import android.view.MotionEvent
+import android.view.TouchDelegate
 import android.view.KeyEvent
 import android.view.GestureDetector
 import android.view.View
@@ -20,6 +21,8 @@ import android.view.accessibility.AccessibilityEvent
 import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.StateListDrawable
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodSubtype
 import android.view.inputmethod.InputMethodManager
@@ -120,10 +123,6 @@ class FluidKeyboardService : InputMethodService() {
         val onSelected: () -> Unit,
     )
     private var activePickerOptions = listOf<HorizontalPickerOption>()
-    private val punctuationPickerOptions = listOf(
-        HorizontalPickerOption(",", "Comma") { commitSeparator(",") },
-        HorizontalPickerOption(".", "Period") { commitSeparator(".") },
-    )
     private val punctuationPickerLongPress = Runnable {
         punctuationPickerTriggered = true
         activePickerAnchor?.let { showHorizontalOptionPicker(it, activePickerOptions) }
@@ -267,7 +266,7 @@ class FluidKeyboardService : InputMethodService() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(horizontalPadding, topPadding, horizontalPadding, bottomPadding)
-            setBackgroundColor(0xFF202124.toInt())
+            setBackgroundColor(keyboardColor(R.color.keyboard_surface))
             isFocusable = false
         }
 
@@ -334,6 +333,7 @@ class FluidKeyboardService : InputMethodService() {
         ))
         panelView = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            setBackgroundColor(keyboardColor(R.color.keyboard_panel_surface))
             visibility = View.GONE
         }
         root.addView(panelView, LinearLayout.LayoutParams(
@@ -386,68 +386,30 @@ class FluidKeyboardService : InputMethodService() {
                     else -> 15f
                 }
                 isAllCaps = false
-                setTextColor(Color.WHITE)
+                setTextColor(keyboardColor(R.color.keyboard_foreground))
                 minWidth = 0
                 minimumWidth = 0
-                minHeight = dp(42)
-                minimumHeight = dp(42)
+                minHeight = 0
+                minimumHeight = 0
                 setPadding(dp(1), 0, dp(1), 0)
                 contentDescription = when (label) {
-                    "?123" -> "Switch to numbers and symbols; hold and slide to choose comma or period"
+                    "?123" -> "Switch to numbers and symbols"
                     "ABC" -> "Switch to letters"
                     "Delete" -> "Delete previous character"
                     "Select" -> "Select word; double-tap to select from start; hold to select all"
-                    "Context" -> "Hold and slide to choose Emojis, Settings, or Language; release to open"
+                    "Context" -> "Tap to open emoji; hold and slide to choose emoji, settings, or language"
                     "Space" -> "Space"
                     "Shift" -> "Toggle uppercase"
                     "Enter" -> actionLabel()
                     "Language" -> "Select input language"
-                    "←" -> "Move cursor left"
-                    "→" -> "Move cursor right"
+                    "←" -> "Move cursor left; hold to insert comma"
+                    "→" -> "Move cursor right; hold to insert period"
                     else -> label
                 }
                 if (label == "?123") {
-                    setOnTouchListener { view, event ->
-                        when (event.actionMasked) {
-                            MotionEvent.ACTION_DOWN -> {
-                                activePickerAnchor = view
-                                punctuationPickerTriggered = false
-                                activePickerOptions = punctuationPickerOptions
-                                pickerDownRawX = event.rawX
-                                view.isPressed = true
-                                pickerHandler.removeCallbacks(punctuationPickerLongPress)
-                                pickerHandler.postDelayed(punctuationPickerLongPress, 360L)
-                                true
-                            }
-                            MotionEvent.ACTION_MOVE -> {
-                                if (punctuationPicker != null && kotlin.math.abs(event.rawX - pickerDownRawX) > dp(8)) {
-                                    updateHorizontalOptionPicker(event.rawX)
-                                }
-                                true
-                            }
-                            MotionEvent.ACTION_UP -> {
-                                pickerHandler.removeCallbacks(punctuationPickerLongPress)
-                                view.isPressed = false
-                                if (punctuationPickerTriggered) {
-                                    val selected = activePickerOptions.getOrNull(punctuationPickerIndex)
-                                    dismissHorizontalOptionPicker()
-                                    selected?.onSelected?.invoke()
-                                } else {
-                                    symbolsMode = true
-                                    rebuildKeyboardRows()
-                                }
-                                activePickerAnchor = null
-                                true
-                            }
-                            MotionEvent.ACTION_CANCEL -> {
-                                pickerHandler.removeCallbacks(punctuationPickerLongPress)
-                                view.isPressed = false
-                                dismissHorizontalOptionPicker()
-                                activePickerAnchor = null
-                                true
-                            }
-                            else -> true
-                        }
+                    setOnClickListener {
+                        symbolsMode = true
+                        rebuildKeyboardRows()
                     }
                 } else if (label == "ABC") {
                     setOnClickListener {
@@ -509,6 +471,8 @@ class FluidKeyboardService : InputMethodService() {
                                     val selected = activePickerOptions.getOrNull(punctuationPickerIndex)
                                     dismissHorizontalOptionPicker()
                                     selected?.onSelected?.invoke()
+                                } else {
+                                    showEmojiPanel()
                                 }
                                 activePickerAnchor = null
                                 true
@@ -537,6 +501,12 @@ class FluidKeyboardService : InputMethodService() {
                         shiftLocked = !shiftLocked
                         shifted = shiftLocked
                         refreshInputState()
+                        true
+                    }
+                } else if (label == "←" || label == "→") {
+                    setOnClickListener { handleKey(label) }
+                    setOnLongClickListener {
+                        commitSeparator(if (label == "←") "," else ".")
                         true
                     }
                 } else {
@@ -584,11 +554,8 @@ class FluidKeyboardService : InputMethodService() {
                 else -> 0
             }
             val keyView: View = FrameLayout(this).apply {
-                background = android.graphics.drawable.GradientDrawable().apply {
-                    setColor(0xFF3B3B3B.toInt())
-                    cornerRadius = dp(3).toFloat()
-                }
-                button.background = null
+                background = null
+                button.background = keyboardKeyBackground()
                 button.backgroundTintList = null
                 button.foreground = null
                 button.elevation = 0f
@@ -598,12 +565,14 @@ class FluidKeyboardService : InputMethodService() {
                 addView(button, FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT,
                     FrameLayout.LayoutParams.MATCH_PARENT,
-                ))
+                ).apply { setMargins(dp(4), dp(2), dp(4), dp(2)) })
                 if (icon != 0) {
                     val iconView = ImageView(this@FluidKeyboardService).apply {
                         setImageResource(icon)
                         scaleType = ImageView.ScaleType.FIT_CENTER
-                        imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+                        imageTintList = android.content.res.ColorStateList.valueOf(
+                            keyboardColor(R.color.keyboard_icon_foreground),
+                        )
                         isClickable = false
                         isFocusable = false
                         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -613,6 +582,22 @@ class FluidKeyboardService : InputMethodService() {
                     val iconSize = if (label == "Context") dp(30) else dp(20)
                     addView(iconView, FrameLayout.LayoutParams(iconSize, iconSize, android.view.Gravity.CENTER))
                 }
+                if (label == "←" || label == "→") {
+                    addView(TextView(this@FluidKeyboardService).apply {
+                        text = if (label == "←") "," else "."
+                        textSize = 9f
+                        gravity = android.view.Gravity.CENTER
+                        setTextColor(keyboardColor(R.color.keyboard_secondary_foreground))
+                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                        isClickable = false
+                        isFocusable = false
+                    }, FrameLayout.LayoutParams(
+                        dp(12), dp(12), android.view.Gravity.TOP or android.view.Gravity.END,
+                    ).apply {
+                        topMargin = dp(1)
+                        marginEnd = dp(4)
+                    })
+                }
             }
             row.addView(
                 keyView,
@@ -620,13 +605,56 @@ class FluidKeyboardService : InputMethodService() {
                     setMargins(dp(1), 0, dp(1), 0)
                 },
             )
+            val hitAreaLayoutListener = object : View.OnLayoutChangeListener {
+                override fun onLayoutChange(
+                    view: View,
+                    left: Int,
+                    top: Int,
+                    right: Int,
+                    bottom: Int,
+                    oldLeft: Int,
+                    oldTop: Int,
+                    oldRight: Int,
+                    oldBottom: Int,
+                ) {
+                    if (right <= left || bottom <= top) return
+                    view.touchDelegate = TouchDelegate(Rect(0, 0, right - left, bottom - top), button)
+                    view.removeOnLayoutChangeListener(this)
+                }
+            }
+            keyView.addOnLayoutChangeListener(hitAreaLayoutListener)
             if (label == "Enter") actionKey = button
         }
         return row
     }
 
+    private fun keyboardColor(resourceId: Int): Int = ContextCompat.getColor(this, resourceId)
+
+    private fun keyboardKeyBackground(): StateListDrawable {
+        fun shape(fill: Int) = GradientDrawable().apply {
+            setColor(keyboardColor(fill))
+            cornerRadius = dp(3).toFloat()
+            setStroke(dp(1), keyboardColor(R.color.keyboard_key_border))
+        }
+        return StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_pressed), shape(R.color.keyboard_key_pressed))
+            addState(intArrayOf(), shape(R.color.keyboard_key_surface))
+        }
+    }
+
+    private fun keyboardToolbarBackground(): StateListDrawable {
+        fun shape(fill: Int) = GradientDrawable().apply {
+            setColor(keyboardColor(fill))
+            cornerRadius = dp(8).toFloat()
+        }
+        return StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_pressed), shape(R.color.keyboard_key_pressed))
+            addState(intArrayOf(), shape(android.R.color.transparent))
+        }
+    }
+
     private fun selectionIconButton(): FrameLayout = FrameLayout(this).apply {
-        background = null
+        background = keyboardToolbarBackground()
         foreground = null
         stateListAnimator = null
         contentDescription = "Select word; double-tap to select from start; hold to select all"
@@ -635,7 +663,9 @@ class FluidKeyboardService : InputMethodService() {
         addView(ImageView(this@FluidKeyboardService).apply {
             setImageResource(R.drawable.ic_select)
             scaleType = ImageView.ScaleType.FIT_CENTER
-            imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+            imageTintList = android.content.res.ColorStateList.valueOf(
+                keyboardColor(R.color.keyboard_icon_foreground),
+            )
             isClickable = false
             isFocusable = false
         }, FrameLayout.LayoutParams(dp(22), dp(22), android.view.Gravity.CENTER))
@@ -873,6 +903,7 @@ class FluidKeyboardService : InputMethodService() {
         description: String,
         onClick: () -> Unit,
     ): FrameLayout = FrameLayout(this).apply {
+        background = keyboardToolbarBackground()
         contentDescription = description
         isClickable = true
         isFocusable = true
@@ -880,7 +911,9 @@ class FluidKeyboardService : InputMethodService() {
         addView(ImageView(this@FluidKeyboardService).apply {
             setImageResource(icon)
             scaleType = ImageView.ScaleType.FIT_CENTER
-            imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+            imageTintList = android.content.res.ColorStateList.valueOf(
+                keyboardColor(R.color.keyboard_icon_foreground),
+            )
             isClickable = false
             isFocusable = false
         }, FrameLayout.LayoutParams(dp(22), dp(22), android.view.Gravity.CENTER))
@@ -908,7 +941,7 @@ class FluidKeyboardService : InputMethodService() {
         header.addView(TextView(this).apply {
             text = "Clipboard"
             textSize = 18f
-            setTextColor(0xFFE8EAED.toInt())
+            setTextColor(keyboardColor(R.color.keyboard_foreground))
             gravity = android.view.Gravity.CENTER_VERTICAL
         }, LinearLayout.LayoutParams(0, dp(44), 1f))
         header.addView(panelAction("Pin", "Pin current clipboard") {
@@ -960,7 +993,7 @@ class FluidKeyboardService : InputMethodService() {
                     "Clipboard history is off. You can enable it in Personalization & privacy."
                 }
                 textSize = 14f
-                setTextColor(0xFFBDBDBD.toInt())
+                setTextColor(keyboardColor(R.color.keyboard_secondary_foreground))
                 setPadding(dp(16), dp(12), dp(16), dp(12))
             })
         } else {
@@ -990,8 +1023,8 @@ class FluidKeyboardService : InputMethodService() {
             hint = "Search emoji"
             setSingleLine(true)
             textSize = 14f
-            setTextColor(0xFFE8EAED.toInt())
-            setHintTextColor(0xFF9AA0A6.toInt())
+            setTextColor(keyboardColor(R.color.keyboard_foreground))
+            setHintTextColor(keyboardColor(R.color.keyboard_hint_foreground))
             background = null
             contentDescription = "Search emoji"
         }, LinearLayout.LayoutParams(0, dp(44), 1f).apply {
@@ -1036,7 +1069,7 @@ class FluidKeyboardService : InputMethodService() {
                         "Emoji recents are off. Enable them in Personalization & privacy."
                     }
                     textSize = 13f
-                    setTextColor(0xFFBDBDBD.toInt())
+                    setTextColor(keyboardColor(R.color.keyboard_secondary_foreground))
                     setPadding(dp(16), dp(12), dp(16), dp(12))
                 }
                 (grid.parent as? LinearLayout)?.let { parent ->
@@ -1112,7 +1145,8 @@ class FluidKeyboardService : InputMethodService() {
             text = label
             textSize = 14f
             gravity = android.view.Gravity.CENTER
-            setTextColor(0xFFE8EAED.toInt())
+            setTextColor(keyboardColor(R.color.keyboard_foreground))
+            background = keyboardToolbarBackground()
             contentDescription = description
             isClickable = true
             isFocusable = true
@@ -1128,20 +1162,23 @@ class FluidKeyboardService : InputMethodService() {
     ): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         gravity = android.view.Gravity.CENTER
+        background = keyboardToolbarBackground()
         isClickable = true
         isFocusable = true
         contentDescription = description
         addView(ImageView(this@FluidKeyboardService).apply {
             setImageResource(icon)
             scaleType = ImageView.ScaleType.FIT_CENTER
-            imageTintList = android.content.res.ColorStateList.valueOf(0xFFF1F3F4.toInt())
+            imageTintList = android.content.res.ColorStateList.valueOf(
+                keyboardColor(R.color.keyboard_icon_foreground),
+            )
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }, LinearLayout.LayoutParams(dp(20), dp(20)))
         addView(TextView(this@FluidKeyboardService).apply {
             text = label
             textSize = 10f
             gravity = android.view.Gravity.CENTER
-            setTextColor(0xFFE8EAED.toInt())
+            setTextColor(keyboardColor(R.color.keyboard_foreground))
             isFocusable = false
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }, LinearLayout.LayoutParams(
@@ -1205,6 +1242,7 @@ class FluidKeyboardService : InputMethodService() {
             val cell = (recycled as? TextView) ?: TextView(this@FluidKeyboardService).apply {
                 textSize = 25f
                 gravity = android.view.Gravity.CENTER
+                background = keyboardToolbarBackground()
                 isFocusable = true
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
                 layoutParams = AbsListView.LayoutParams(
@@ -1228,7 +1266,7 @@ class FluidKeyboardService : InputMethodService() {
     private fun panelSectionTitle(label: String): TextView = TextView(this).apply {
         text = label
         textSize = 13f
-        setTextColor(0xFFBDBDBD.toInt())
+        setTextColor(keyboardColor(R.color.keyboard_secondary_foreground))
         setPadding(dp(8), dp(8), dp(8), dp(4))
     }
 
@@ -1236,12 +1274,12 @@ class FluidKeyboardService : InputMethodService() {
         TextView(this).apply {
             text = value.replace(Regex("\\s+"), " ").take(100)
             textSize = 14f
-            setTextColor(0xFFF1F3F4.toInt())
+            setTextColor(keyboardColor(R.color.keyboard_foreground))
             gravity = android.view.Gravity.CENTER_VERTICAL
             setPadding(dp(12), dp(8), dp(12), dp(8))
             contentDescription = "Paste $title"
             background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(0xFF5F6368.toInt())
+                setColor(keyboardColor(R.color.keyboard_panel_card))
                 cornerRadius = dp(10).toFloat()
             }
             setOnClickListener { action() }
@@ -1372,9 +1410,9 @@ class FluidKeyboardService : InputMethodService() {
             gravity = android.view.Gravity.CENTER
             setPadding(dp(3), dp(3), dp(3), dp(3))
             background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(0xFF303134.toInt())
+                setColor(keyboardColor(R.color.keyboard_picker_surface))
                 cornerRadius = dp(9).toFloat()
-                setStroke(dp(1), 0xFF5F6368.toInt())
+                setStroke(dp(1), keyboardColor(R.color.keyboard_picker_border))
             }
         }
         options.forEachIndexed { index, option ->
@@ -1389,7 +1427,9 @@ class FluidKeyboardService : InputMethodService() {
             if (option.icon != null) {
                 item.addView(ImageView(this).apply {
                     setImageResource(option.icon)
-                    imageTintList = android.content.res.ColorStateList.valueOf(0xFFF1F3F4.toInt())
+                    imageTintList = android.content.res.ColorStateList.valueOf(
+                        keyboardColor(R.color.keyboard_icon_foreground),
+                    )
                     scaleType = ImageView.ScaleType.FIT_CENTER
                     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                 }, LinearLayout.LayoutParams(dp(21), dp(21)))
@@ -1397,7 +1437,7 @@ class FluidKeyboardService : InputMethodService() {
                     text = option.label
                     textSize = 9f
                     gravity = android.view.Gravity.CENTER
-                    setTextColor(0xFFF1F3F4.toInt())
+                    setTextColor(keyboardColor(R.color.keyboard_foreground))
                     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                 })
             } else {
@@ -1405,7 +1445,7 @@ class FluidKeyboardService : InputMethodService() {
                     text = option.label
                     textSize = 17f
                     gravity = android.view.Gravity.CENTER
-                    setTextColor(0xFFF1F3F4.toInt())
+                    setTextColor(keyboardColor(R.color.keyboard_foreground))
                     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                 })
             }
@@ -1448,7 +1488,10 @@ class FluidKeyboardService : InputMethodService() {
 
     private fun pickerOptionBackground(selected: Boolean) =
         android.graphics.drawable.GradientDrawable().apply {
-            setColor(if (selected) 0xFF5F6368.toInt() else android.graphics.Color.TRANSPARENT)
+            setColor(
+                if (selected) keyboardColor(R.color.keyboard_picker_selected)
+                else android.graphics.Color.TRANSPARENT,
+            )
             cornerRadius = dp(6).toFloat()
         }
 
@@ -1630,6 +1673,9 @@ class FluidKeyboardService : InputMethodService() {
         }
         privacyStatus?.apply {
             setImageResource(if (sensitiveEditor) R.drawable.ic_privacy_sensitive else R.drawable.ic_privacy_normal)
+            imageTintList = android.content.res.ColorStateList.valueOf(
+                keyboardColor(R.color.keyboard_icon_foreground),
+            )
             contentDescription = if (sensitiveEditor) {
                 "Fluid Keyboard input privacy: sensitive"
             } else {
