@@ -38,7 +38,7 @@ The current implementation is still an early keyboard slice. It does not claim p
 - Keep clipboard history disabled by default; only collect while the keyboard is visible after explicit opt-in, with immediate stop-and-clear behavior when disabled. Pinned snippets remain explicit user-managed items.
 - Keep emoji recents disabled by default; save at most 30 selected emoji locally only after explicit opt-in, and clear them when disabled.
 - Reserve the toolbar's candidate strip for local suggestions and expose dictation through an explicit microphone control.
-- Respect editor-provided input type, capitalization, autocorrect and completion hints. Derive automatic Shift state from the active editor cursor caps mode; sentence capitalization must not capitalize every word after ordinary spaces, and editors without capitalization flags must not be forced to uppercase.
+- Respect editor-provided input type, capitalization, autocorrect and completion hints. Derive word/all-caps behavior from the active editor cursor caps mode; sentence mode uses CAP_SENTENCES plus locally committed sentence separators and must ignore OEM CAP_WORDS responses after ordinary spaces. Editors without capitalization flags must not be forced to uppercase.
 - Avoid layout shifts while the user is typing.
 - Make predictions dismissible and reversible; never silently replace text in a way that loses the original.
 

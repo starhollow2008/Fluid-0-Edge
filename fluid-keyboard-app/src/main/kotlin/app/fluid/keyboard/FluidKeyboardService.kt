@@ -133,6 +133,7 @@ class FluidKeyboardService : InputMethodService() {
     private var shifted = false
     private var shiftLocked = false
     private var capitalizationFlags = 0
+    private var sentenceStartPending: Boolean? = null
     private var symbolsMode = false
     private var sensitiveEditor = false
     private var currentAction = EditorInfo.IME_ACTION_UNSPECIFIED
@@ -149,6 +150,7 @@ class FluidKeyboardService : InputMethodService() {
         shifted = false
         shiftLocked = false
         capitalizationFlags = EditorCapitalization.flags(attribute.inputType)
+        sentenceStartPending = null
         symbolsMode = false
         selectionStart = -1
         selectionEnd = -1
@@ -178,6 +180,7 @@ class FluidKeyboardService : InputMethodService() {
         unregisterClipboardHistoryListener()
         stopDeleteRepeat()
         finishTrackedComposition()
+        sentenceStartPending = null
         super.onFinishInputView(finishingInput)
     }
 
@@ -205,7 +208,10 @@ class FluidKeyboardService : InputMethodService() {
                     candidatesEnd >= candidatesStart &&
                     newSelStart in candidatesStart..candidatesEnd &&
                     newSelEnd in candidatesStart..candidatesEnd
-            if (!selectionStillInsideComposition) composing.clear()
+            if (!selectionStillInsideComposition) {
+                composing.clear()
+                sentenceStartPending = null
+            }
         }
         // Selection updates arrive after asynchronous editor changes such as Enter delivery.
         // Re-query here so sentence capitalization follows the new cursor without reading text.
@@ -220,6 +226,7 @@ class FluidKeyboardService : InputMethodService() {
         sensitiveEditor = false
         currentAction = EditorInfo.IME_ACTION_UNSPECIFIED
         capitalizationFlags = 0
+        sentenceStartPending = null
         super.onFinishInput()
     }
 
@@ -676,13 +683,20 @@ class FluidKeyboardService : InputMethodService() {
         } else {
             currentInputConnection?.getCursorCapsMode(capitalizationFlags) ?: 0
         }
-        shifted = EditorCapitalization.shouldShift(capitalizationFlags, cursorCapsMode)
+        shifted = EditorCapitalization.shouldShift(
+            capitalizationFlags,
+            cursorCapsMode,
+            sentenceStartPending,
+        )
     }
 
     private fun appendComposing(value: String) {
         val connection = currentInputConnection ?: return
         composing.append(value)
         connection.setComposingText(composing.toString(), 1)
+        if ((capitalizationFlags and InputType.TYPE_TEXT_FLAG_CAP_SENTENCES) != 0 && value.isNotEmpty()) {
+            sentenceStartPending = false
+        }
     }
 
     private fun commitSeparator(value: String) {
@@ -691,6 +705,13 @@ class FluidKeyboardService : InputMethodService() {
         // is appended after the word instead of replacing the word with the separator. Call the
         // platform even when our local tracker is empty: the editor may still own a composing span.
         rememberComposingWord()
+        if ((capitalizationFlags and InputType.TYPE_TEXT_FLAG_CAP_SENTENCES) != 0) {
+            sentenceStartPending = when {
+                value.any { it == '.' || it == '!' || it == '?' || it == '\n' || it == '\r' } -> true
+                value.all(Char::isWhitespace) -> sentenceStartPending == true
+                else -> false
+            }
+        }
         connection.finishComposingText()
         composing.clear()
         connection.commitText(value, 1)
@@ -700,10 +721,13 @@ class FluidKeyboardService : InputMethodService() {
 
     private fun deleteBackward() {
         val connection = currentInputConnection ?: return
+        sentenceStartPending = null
         if (EditorSelection.hasSelection(selectionStart, selectionEnd)) {
             // Let the editor handle deletion of its active selection. This avoids reading
             // selected text into the IME and preserves editor-specific selection semantics.
             sendDeleteKey(connection)
+            updateShiftFromCursor()
+            refreshInputState()
             return
         }
         if (composing.isNotEmpty()) {
@@ -714,11 +738,15 @@ class FluidKeyboardService : InputMethodService() {
                 connection.setComposingText("", 1)
                 connection.finishComposingText()
             }
+            updateShiftFromCursor()
+            refreshInputState()
             return
         }
 
         // Code-point deletion avoids splitting surrogate pairs in editors that contain emoji.
         connection.deleteSurroundingTextInCodePoints(1, 0)
+        updateShiftFromCursor()
+        refreshInputState()
     }
 
     private fun sendDeleteKey(connection: android.view.inputmethod.InputConnection) {
@@ -751,6 +779,7 @@ class FluidKeyboardService : InputMethodService() {
 
     private fun moveCursor(keyCode: Int) {
         finishTrackedComposition()
+        sentenceStartPending = null
         val connection = currentInputConnection ?: return
         connection.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
         connection.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
@@ -764,6 +793,7 @@ class FluidKeyboardService : InputMethodService() {
     private fun selectWordAtCursor(includeTextBefore: Boolean) {
         if (sensitiveEditor) return
         finishTrackedComposition()
+        sentenceStartPending = null
         val connection = currentInputConnection ?: return
         val before = connection.getTextBeforeCursor(MAX_SELECTION_CONTEXT_CHARACTERS, 0)?.toString() ?: return
         val after = connection.getTextAfterCursor(MAX_SELECTION_CONTEXT_CHARACTERS, 0)?.toString() ?: return
@@ -775,6 +805,7 @@ class FluidKeyboardService : InputMethodService() {
 
     private fun selectAllWrittenText() {
         finishTrackedComposition()
+        sentenceStartPending = null
         currentInputConnection?.performContextMenuAction(android.R.id.selectAll)
     }
 
@@ -782,6 +813,7 @@ class FluidKeyboardService : InputMethodService() {
         val connection = currentInputConnection
         if (connection == null) return
         finishTrackedComposition()
+        sentenceStartPending = null
         val action = when (currentAction) {
             EditorInfo.IME_ACTION_GO,
             EditorInfo.IME_ACTION_SEARCH,
@@ -809,6 +841,9 @@ class FluidKeyboardService : InputMethodService() {
         if (!performed) {
             // Preserve a usable fallback for editors that expose no supported action.
             sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
+            if ((capitalizationFlags and InputType.TYPE_TEXT_FLAG_CAP_SENTENCES) != 0) {
+                sentenceStartPending = true
+            }
             updateShiftFromCursor()
             refreshInputState()
         }
@@ -1287,6 +1322,7 @@ class FluidKeyboardService : InputMethodService() {
     private fun commitInsertedText(value: String) {
         finishTrackedComposition()
         currentInputConnection?.commitText(value, 1)
+        sentenceStartPending = null
         updateShiftFromCursor()
         refreshInputState()
     }
@@ -1493,8 +1529,18 @@ internal object EditorCapitalization {
 
     fun flags(inputType: Int): Int = inputType and CAPITALIZATION_FLAGS
 
-    fun shouldShift(capitalizationFlags: Int, cursorCapsMode: Int): Boolean =
-        capitalizationFlags != 0 && cursorCapsMode != 0
+    fun shouldShift(
+        capitalizationFlags: Int,
+        cursorCapsMode: Int,
+        sentenceStartPending: Boolean? = null,
+    ): Boolean = when {
+        (capitalizationFlags and InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS) != 0 -> true
+        (capitalizationFlags and InputType.TYPE_TEXT_FLAG_CAP_WORDS) != 0 ->
+            (cursorCapsMode and InputType.TYPE_TEXT_FLAG_CAP_WORDS) != 0
+        (capitalizationFlags and InputType.TYPE_TEXT_FLAG_CAP_SENTENCES) != 0 ->
+            sentenceStartPending ?: ((cursorCapsMode and InputType.TYPE_TEXT_FLAG_CAP_SENTENCES) != 0)
+        else -> false
+    }
 }
 
 internal object EditorSelection {

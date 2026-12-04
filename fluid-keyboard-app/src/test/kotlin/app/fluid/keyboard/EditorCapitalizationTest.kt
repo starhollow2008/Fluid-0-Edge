@@ -13,15 +13,21 @@ class EditorCapitalizationTest {
         )
         assertTrue(EditorCapitalization.shouldShift(flags, InputType.TYPE_TEXT_FLAG_CAP_SENTENCES))
         assertFalse(EditorCapitalization.shouldShift(flags, 0))
+        assertFalse(
+            "An OEM CAP_WORDS response must not capitalize after an ordinary space in sentence mode",
+            EditorCapitalization.shouldShift(flags, InputType.TYPE_TEXT_FLAG_CAP_WORDS, false),
+        )
     }
 
     @Test
-    fun `sentence mode accepts OEM cursor caps responses using the word flag`() {
+    fun `sentence mode ignores OEM word flags unless a local sentence boundary is pending`() {
         val flags = EditorCapitalization.flags(
             InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES,
         )
-        // Some Android editor implementations report CAP_WORDS at a sentence boundary.
-        assertTrue(EditorCapitalization.shouldShift(flags, InputType.TYPE_TEXT_FLAG_CAP_WORDS))
+        // Some OEM editors return CAP_WORDS even after ordinary spaces. Only our locally
+        // observed sentence boundary may override that response.
+        assertFalse(EditorCapitalization.shouldShift(flags, InputType.TYPE_TEXT_FLAG_CAP_WORDS))
+        assertTrue(EditorCapitalization.shouldShift(flags, 0, sentenceStartPending = true))
     }
 
     @Test
@@ -38,7 +44,7 @@ class EditorCapitalizationTest {
         val allCaps = EditorCapitalization.flags(
             InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS,
         )
-        assertTrue(EditorCapitalization.shouldShift(allCaps, InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS))
+        assertTrue(EditorCapitalization.shouldShift(allCaps, 0))
         assertFalse(EditorCapitalization.shouldShift(EditorCapitalization.flags(InputType.TYPE_CLASS_TEXT), 0))
     }
 }

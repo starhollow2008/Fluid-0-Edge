@@ -5,6 +5,8 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
+import android.view.inputmethod.InputConnectionWrapper
 import android.widget.EditText
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -22,6 +24,24 @@ import org.junit.runner.RunWith
 class KeyboardImeInstrumentedTest {
     private val device: UiDevice
         get() = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+
+    private class OemWordFlagAfterSpaceEditText(context: Context) : EditText(context) {
+        override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? {
+            val base = super.onCreateInputConnection(outAttrs) ?: return null
+            return object : InputConnectionWrapper(base, false) {
+                override fun getCursorCapsMode(reqModes: Int): Int {
+                    val cursor = selectionStart
+                    if ((reqModes and InputType.TYPE_TEXT_FLAG_CAP_SENTENCES) != 0 &&
+                        cursor > 0 && text.getOrNull(cursor - 1) == ' '
+                    ) {
+                        // Simulate an OEM editor that reports CAP_WORDS after every ordinary space.
+                        return InputType.TYPE_TEXT_FLAG_CAP_WORDS
+                    }
+                    return super.getCursorCapsMode(reqModes)
+                }
+            }
+        }
+    }
 
     private inline fun withFluidIme(block: () -> Unit) {
         val component = "app.fluid.keyboard/.FluidKeyboardService"
@@ -158,6 +178,48 @@ class KeyboardImeInstrumentedTest {
                 "Sentence capitalization should not uppercase words after spaces, but should resume after a newline.",
                 "Hi w\nN",
                 device.findObject(By.desc("Multiline capitalization test field")).text,
+            )
+        }
+    }
+
+    @Test
+    fun sentenceModeIgnoresOemWordFlagAfterSpacesButCapitalizesAfterPeriod() = withFluidIme {
+        ActivityScenario.launch(KeyboardActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                activity.setContentView(OemWordFlagAfterSpaceEditText(activity).apply {
+                    inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+                    setSingleLine(true)
+                    imeOptions = EditorInfo.IME_ACTION_NONE or EditorInfo.IME_FLAG_NO_EXTRACT_UI
+                    contentDescription = "OEM sentence capitalization test field"
+                })
+            }
+            val editor = device.wait(Until.findObject(By.desc("OEM sentence capitalization test field")), 5_000)
+            assertTrue("OEM capitalization test editor was not shown", editor != null)
+            editor.click()
+
+            listOf("h", "i").forEach { key -> device.wait(Until.findObject(By.desc(key)), 5_000).click() }
+            device.wait(Until.findObject(By.desc("Space")), 5_000).click()
+            listOf("w", "o", "r", "l", "d").forEach { key ->
+                device.wait(Until.findObject(By.desc(key)), 5_000).click()
+            }
+            assertEquals("An OEM CAP_WORDS response after a space must not capitalize the next word", "Hi world", editor.text)
+
+            val punctuation = device.wait(
+                Until.findObject(By.desc("Switch to numbers and symbols; hold and slide to choose comma or period")),
+                5_000,
+            )
+            assertTrue("Punctuation picker key was not available", punctuation != null)
+            val bounds = punctuation.visibleBounds
+            device.swipe(bounds.centerX(), bounds.centerY(), bounds.centerX() + 100, bounds.centerY(), 500)
+            device.wait(Until.findObject(By.desc("Space")), 5_000).click()
+            listOf("n", "e", "x", "t").forEach { key ->
+                device.wait(Until.findObject(By.desc(key)), 5_000).click()
+            }
+
+            assertEquals(
+                "A local sentence boundary must survive the following space even when the editor reports CAP_WORDS",
+                "Hi world. Next",
+                editor.text,
             )
         }
     }
