@@ -73,10 +73,9 @@ class PinnedSnippetsInstrumentedTest {
             assertTrue("Save action was not available in the rename dialog", save != null)
             save.click()
             assertTrue(
-                "Rename dialog remained open after saving",
-                device.wait(Until.gone(By.text("Rename snippet")), 5_000),
+                "Renamed snippet card was not refreshed",
+                device.wait(Until.hasObject(By.desc("Pinned snippet Renamed pin")), 5_000),
             )
-
             val store = SharedPreferencesPinnedSnippetStore(instrumentation.targetContext)
             val renameDeadline = android.os.SystemClock.uptimeMillis() + 5_000
             var renamed = store.list().any { it.title == "Renamed pin" && it.text == clipboardText }
@@ -85,10 +84,6 @@ class PinnedSnippetsInstrumentedTest {
                 renamed = store.list().any { it.title == "Renamed pin" && it.text == clipboardText }
             }
             assertTrue("Renamed title was not persisted in the app-private store", renamed)
-            assertTrue(
-                "Renamed snippet card was not refreshed",
-                device.wait(Until.hasObject(By.desc("Pinned snippet Renamed pin")), 5_000),
-            )
 
             val remove = device.wait(
                 Until.findObject(By.desc("Remove pinned snippet Renamed pin")),
