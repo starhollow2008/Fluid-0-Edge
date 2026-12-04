@@ -739,17 +739,17 @@ class KeyboardImeInstrumentedTest {
             assertTrue("Space key was not available", space != null)
             space.click()
 
-            val i = device.wait(Until.findObject(By.text("I")), 5_000)
-            assertTrue("Uppercase I key was not available after Space", i != null)
+            val i = device.wait(Until.findObject(By.text("i")), 5_000)
+            assertTrue("Ordinary Space should leave the next word lowercase", i != null)
             i.click()
             space.click()
 
             val nextWord = device.wait(Until.findObject(By.desc("Suggestion am")), 5_000)
-            assertTrue("Local next-word candidate was not shown after 'I '", nextWord != null)
+            assertTrue("Local next-word candidate was not shown after 'i '", nextWord != null)
             clickFresh("Suggestion am")
 
             val finalText = device.findObject(By.desc(editorDescription)).text.orEmpty()
-            assertEquals("Selected next-word candidate should be committed with a trailing separator.", "the I am ", finalText)
+            assertEquals("Selected next-word candidate should be committed with a trailing separator.", "the i am ", finalText)
         }
     }
 
@@ -803,7 +803,7 @@ class KeyboardImeInstrumentedTest {
             assertTrue("Password test editor was not shown", password != null)
             password.click()
 
-            listOf("H", "e", "l").forEach { key ->
+            listOf("h", "e", "l").forEach { key ->
                 val button = device.wait(Until.findObject(By.text(key)), 5_000)
                 assertTrue("Password entry key $key was not shown", button != null)
                 button.click()
