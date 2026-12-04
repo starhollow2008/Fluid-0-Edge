@@ -29,6 +29,8 @@ class KeyboardLearningStoreTest {
 
         store.setEnabled(true)
         assertTrue(store.remember("fluid", sensitiveEditor = false))
+        assertTrue("One-off words must stay pending", store.list().isEmpty())
+        assertTrue(store.remember("fluid", sensitiveEditor = false))
         assertEquals(listOf("fluid"), store.list().map(LearnedWord::word))
     }
 
@@ -40,6 +42,8 @@ class KeyboardLearningStoreTest {
         assertFalse(store.remember("password", sensitiveEditor = true))
         assertTrue(store.list().isEmpty())
         assertTrue(store.remember("ordinary", sensitiveEditor = false))
+        assertTrue(store.list().isEmpty())
+        assertTrue(store.remember("ordinary", sensitiveEditor = false))
         assertFalse(store.remember("secret", sensitiveEditor = true))
         assertEquals(listOf("ordinary"), store.list().map(LearnedWord::word))
     }
@@ -49,6 +53,8 @@ class KeyboardLearningStoreTest {
         val store = PreferencesKeyboardLearningStore(MemoryPreferences())
         store.setEnabled(true)
 
+        assertTrue(store.remember("  FÉSHI  ", sensitiveEditor = false))
+        assertTrue(store.list().isEmpty())
         assertTrue(store.remember("  FÉSHI  ", sensitiveEditor = false))
         assertEquals("féshi", store.list().single().word)
         assertFalse(store.remember("https://example.com", sensitiveEditor = false))
@@ -75,6 +81,7 @@ class KeyboardLearningStoreTest {
     fun `disabling pauses future learning without deleting words and clear removes them`() {
         val store = PreferencesKeyboardLearningStore(MemoryPreferences())
         store.setEnabled(true)
+        assertTrue(store.remember("hello", sensitiveEditor = false))
         assertTrue(store.remember("hello", sensitiveEditor = false))
 
         store.setEnabled(false)
@@ -109,9 +116,25 @@ class KeyboardLearningStoreTest {
         }
 
         repeat(512) { index ->
-            assertTrue(store.remember("word" + alphabetic(index), sensitiveEditor = false))
+            val word = "word" + alphabetic(index)
+            assertTrue(store.remember(word, sensitiveEditor = false))
+            assertTrue(store.remember(word, sensitiveEditor = false))
         }
         assertFalse(store.remember("overflow", sensitiveEditor = false))
         assertEquals(512, store.list().size)
+    }
+
+    @Test
+    fun `one-off typos stay pending and only repeated committed words enter the lexicon`() {
+        val store = PreferencesKeyboardLearningStore(MemoryPreferences())
+        store.setEnabled(true)
+
+        assertTrue(store.remember("odbeksosl", sensitiveEditor = false))
+        assertTrue(store.list().isEmpty())
+        assertTrue(store.remember("fluid", sensitiveEditor = false))
+        assertTrue(store.list().isEmpty())
+        assertTrue(store.remember("fluid", sensitiveEditor = false))
+
+        assertEquals(listOf("fluid"), store.list().map(LearnedWord::word))
     }
 }

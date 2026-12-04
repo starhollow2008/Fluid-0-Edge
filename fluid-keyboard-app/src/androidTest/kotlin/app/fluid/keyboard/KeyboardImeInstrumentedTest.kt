@@ -23,6 +23,21 @@ class KeyboardImeInstrumentedTest {
     private val device: UiDevice
         get() = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
 
+    private fun clickFresh(description: String) {
+        repeat(5) {
+            val target = device.wait(Until.findObject(By.desc(description)), 1_000)
+            if (target != null) {
+                try {
+                    target.click()
+                    return
+                } catch (_: androidx.test.uiautomator.StaleObjectException) {
+                    android.os.SystemClock.sleep(50)
+                }
+            }
+        }
+        throw AssertionError("Could not click refreshed accessibility target: $description")
+    }
+
     private inline fun withFluidIme(block: () -> Unit) {
         val component = "app.fluid.keyboard/.FluidKeyboardService"
         val previousIme = device.executeShellCommand(
@@ -635,10 +650,36 @@ class KeyboardImeInstrumentedTest {
                 val space = device.wait(Until.findObject(By.desc("Space")), 5_000)
                 assertTrue("Space key was not shown", space != null)
                 space.click()
+            }
 
+            ActivityScenario.launch(KeyboardPrivacySettingsActivity::class.java).use {
+                assertFalse(
+                    "A one-off word must not enter the visible lexicon when the keyboard closes",
+                    device.wait(Until.hasObject(By.textContains("private")), 1_000),
+                )
+            }
+
+            ActivityScenario.launch(KeyboardActivity::class.java).use {
+                val editor = device.wait(
+                    Until.findObject(By.desc("Standard text input test field")),
+                    5_000,
+                )
+                assertTrue("Standard text editor was not shown for repeat confirmation", editor != null)
+                editor.click()
+                listOf("P", "r", "i", "v", "a", "t", "e").forEach { key ->
+                    val button = device.wait(Until.findObject(By.text(key)), 5_000)
+                    assertTrue("Letter key $key was not shown", button != null)
+                    button.click()
+                }
+                val space = device.wait(Until.findObject(By.desc("Space")), 5_000)
+                assertTrue("Space key was not shown", space != null)
+                space.click()
+            }
+
+            ActivityScenario.launch(KeyboardPrivacySettingsActivity::class.java).use {
                 assertTrue(
-                    "An opted-in word should be learned when the composing region is committed",
-                    store.list().any { it.word == "private" },
+                    "A word committed twice should become visible in the opt-in lexicon",
+                    device.wait(Until.hasObject(By.textContains("private")), 5_000),
                 )
             }
 
@@ -659,14 +700,120 @@ class KeyboardImeInstrumentedTest {
                 assertTrue("Password editor Space key was not shown", passwordSpace != null)
                 passwordSpace.click()
 
-                assertFalse(
-                    "Password text must never enter the learning store",
-                    store.list().any { it.word == "secret" },
-                )
+                ActivityScenario.launch(KeyboardPrivacySettingsActivity::class.java).use {
+                    assertFalse(
+                        "Password text must never appear in the learned-word list",
+                        device.wait(Until.hasObject(By.textContains("secret")), 1_000),
+                    )
+                }
             }
         } finally {
             store.clear()
             store.setEnabled(false)
+        }
+    }
+
+    @Test
+    fun deterministicSuggestionsCanBeCommittedAndProvideNextWordCandidates() = withFluidIme {
+        ActivityScenario.launch(KeyboardActivity::class.java).use {
+            val editorDescription = "Standard text input test field"
+            val editor = device.findObject(By.desc(editorDescription))
+            assertTrue("Standard test editor was not shown", editor != null)
+            editor.click()
+
+            listOf("T", "e", "h").forEach { key ->
+                val button = device.wait(Until.findObject(By.text(key)), 5_000)
+                assertTrue("Keyboard key $key was not available", button != null)
+                button.click()
+            }
+
+            val correction = device.wait(Until.findObject(By.desc("Suggestion the")), 5_000)
+            assertTrue("A typo correction should be offered without silently replacing text", correction != null)
+            clickFresh("Suggestion the")
+            assertTrue(
+                "Tapping the correction did not update the focused editor",
+                device.wait(Until.hasObject(By.textContains("the")), 5_000),
+            )
+
+            val space = device.wait(Until.findObject(By.desc("Space")), 5_000)
+            assertTrue("Space key was not available", space != null)
+            space.click()
+
+            val i = device.wait(Until.findObject(By.text("i")), 5_000)
+            assertTrue("Ordinary Space should leave the next word lowercase", i != null)
+            i.click()
+            space.click()
+
+            val nextWord = device.wait(Until.findObject(By.desc("Suggestion am")), 5_000)
+            assertTrue("Local next-word candidate was not shown after 'i '", nextWord != null)
+            clickFresh("Suggestion am")
+
+            val finalText = device.findObject(By.desc(editorDescription)).text.orEmpty()
+            assertEquals("Selected next-word candidate should be committed with a trailing separator.", "the i am ", finalText)
+        }
+    }
+
+    @Test
+    fun predictionDismissalIsContextScopedAndNewTypingRefreshesCandidates() = withFluidIme {
+        ActivityScenario.launch(KeyboardActivity::class.java).use {
+            val editor = device.findObject(By.desc("Standard text input test field"))
+            assertTrue("Standard test editor was not shown", editor != null)
+            editor.click()
+
+            listOf("H", "e", "l").forEach { key ->
+                val button = device.wait(Until.findObject(By.text(key)), 5_000)
+                assertTrue("Keyboard key $key was not available", button != null)
+                button.click()
+            }
+
+            assertTrue(
+                "The local completion was not shown before dismissal",
+                device.wait(Until.hasObject(By.desc("Suggestion hello")), 5_000),
+            )
+            val dismiss = device.wait(Until.findObject(By.desc("Dismiss suggestions")), 5_000)
+            assertTrue("Suggestion dismissal control was missing", dismiss != null)
+            dismiss.click()
+
+            assertTrue(
+                "Dismissed candidates should disappear for the current composing context",
+                device.wait(
+                    Until.gone(By.desc("Suggestion hello")),
+                    3_000,
+                ),
+            )
+            assertTrue(
+                "The dismissal control should also disappear with the candidate row",
+                device.wait(Until.gone(By.desc("Dismiss suggestions")), 3_000),
+            )
+
+            val finalLetter = device.wait(Until.findObject(By.text("l")), 5_000)
+            assertTrue("The next letter key was not available", finalLetter != null)
+            finalLetter.click()
+            assertTrue(
+                "Typing a new character should refresh suggestions",
+                device.wait(Until.hasObject(By.desc("Suggestion hello")), 5_000),
+            )
+        }
+    }
+
+    @Test
+    fun sensitiveEditorsNeverShowPredictionCandidates() = withFluidIme {
+        ActivityScenario.launch(KeyboardActivity::class.java).use {
+            val password = device.findObject(By.desc("Sensitive password input test field"))
+            assertTrue("Password test editor was not shown", password != null)
+            password.click()
+
+            listOf("h", "e", "l").forEach { key ->
+                val button = device.wait(Until.findObject(By.text(key)), 5_000)
+                assertTrue("Password entry key $key was not shown", button != null)
+                button.click()
+            }
+
+            assertTrue(
+                "Sensitive editor must suppress suggestion candidates",
+                device.findObject(By.desc("Suggestion hello")) == null &&
+                    device.findObject(By.desc("Suggestion help")) == null,
+            )
         }
     }
 
