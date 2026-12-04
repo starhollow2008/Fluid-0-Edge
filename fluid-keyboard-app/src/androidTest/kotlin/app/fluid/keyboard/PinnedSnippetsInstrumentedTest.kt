@@ -7,8 +7,10 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -62,6 +64,7 @@ class PinnedSnippetsInstrumentedTest {
             assertTrue("Snippet title editor was not shown", title != null)
             title.click()
             title.setText("Renamed pin")
+            assertEquals("Rename field did not retain the requested title", "Renamed pin", title.text)
             // Hide the editor IME without risking a second Back press dismissing the dialog.
             scenario.onActivity { activity ->
                 val inputMethodManager =
