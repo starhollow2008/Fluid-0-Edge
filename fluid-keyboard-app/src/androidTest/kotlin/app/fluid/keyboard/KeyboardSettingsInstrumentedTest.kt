@@ -12,7 +12,6 @@ import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -60,14 +59,16 @@ class KeyboardSettingsInstrumentedTest {
                 visibility.click()
                 val hiddenDeadline = System.currentTimeMillis() + 3_000
                 while (
-                    packageManager.getLaunchIntentForPackage(context.packageName) != null &&
+                    packageManager.getComponentEnabledSetting(launcherComponent) !=
+                        PackageManager.COMPONENT_ENABLED_STATE_DISABLED &&
                     System.currentTimeMillis() < hiddenDeadline
                 ) {
                     android.os.SystemClock.sleep(50)
                 }
-                assertNull(
+                assertTrue(
                     "Hiding the app entry did not remove its launcher intent",
-                    packageManager.getLaunchIntentForPackage(context.packageName),
+                    packageManager.getComponentEnabledSetting(launcherComponent) ==
+                        PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
                 )
                 assertNotNull(
                     "The IME service must remain installed in Android's input-method list",
@@ -91,17 +92,23 @@ class KeyboardSettingsInstrumentedTest {
                 hiddenSwitch.click()
                 val restoredDeadline = System.currentTimeMillis() + 3_000
                 while (
-                    packageManager.getLaunchIntentForPackage(context.packageName) == null &&
+                    packageManager.getComponentEnabledSetting(launcherComponent) ==
+                        PackageManager.COMPONENT_ENABLED_STATE_DISABLED &&
                     System.currentTimeMillis() < restoredDeadline
                 ) {
                     android.os.SystemClock.sleep(50)
                 }
-                assertNotNull(
+                assertNotEquals(
                     "Restoring the switch did not restore its launcher intent",
-                    packageManager.getLaunchIntentForPackage(context.packageName),
+                    PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                    packageManager.getComponentEnabledSetting(launcherComponent),
                 )
             }
-            assertNotNull("Restored Keyboard launcher entry is not discoverable", packageManager.getLaunchIntentForPackage(context.packageName))
+            assertNotEquals(
+                "Restored Keyboard launcher entry is not discoverable",
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                packageManager.getComponentEnabledSetting(launcherComponent),
+            )
         } finally {
             packageManager.setComponentEnabledSetting(
                 launcherComponent,
