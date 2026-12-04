@@ -333,13 +333,37 @@ class KeyboardImeInstrumentedTest {
                 val space = device.wait(Until.findObject(By.desc("Space")), 5_000)
                 assertTrue("Space key was not shown", space != null)
                 space.click()
+            }
 
-                ActivityScenario.launch(KeyboardPrivacySettingsActivity::class.java).use {
-                    assertTrue(
-                        "An opted-in word should be visible after the composing region is committed",
-                        device.wait(Until.hasObject(By.textContains("private")), 5_000),
-                    )
+            ActivityScenario.launch(KeyboardPrivacySettingsActivity::class.java).use {
+                assertFalse(
+                    "A one-off word must not enter the visible lexicon when the keyboard closes",
+                    device.wait(Until.hasObject(By.textContains("private")), 1_000),
+                )
+            }
+
+            ActivityScenario.launch(KeyboardActivity::class.java).use {
+                val editor = device.wait(
+                    Until.findObject(By.desc("Standard text input test field")),
+                    5_000,
+                )
+                assertTrue("Standard text editor was not shown for repeat confirmation", editor != null)
+                editor.click()
+                listOf("P", "r", "i", "v", "a", "t", "e").forEach { key ->
+                    val button = device.wait(Until.findObject(By.text(key)), 5_000)
+                    assertTrue("Letter key $key was not shown", button != null)
+                    button.click()
                 }
+                val space = device.wait(Until.findObject(By.desc("Space")), 5_000)
+                assertTrue("Space key was not shown", space != null)
+                space.click()
+            }
+
+            ActivityScenario.launch(KeyboardPrivacySettingsActivity::class.java).use {
+                assertTrue(
+                    "A word committed twice should become visible in the opt-in lexicon",
+                    device.wait(Until.hasObject(By.textContains("private")), 5_000),
+                )
             }
 
             ActivityScenario.launch(KeyboardActivity::class.java).use {

@@ -27,7 +27,7 @@ The clipboard is read only after the user opens its toolbar menu and explicitly 
 
 Password, visible-password, web-password and numeric-password input types are detected from `EditorInfo.inputType`. The `IME_FLAG_NO_PERSONALIZED_LEARNING` flag is also honored. The toolbar shows a compact privacy indicator; clipboard access is hidden and microphone/suggestion actions are suppressed in sensitive fields. This is a privacy gate in the shell, not yet a complete personalization/AI subsystem.
 
-The current implementation is still an early keyboard slice. It does not claim physical-device default-IME certification, completed local prediction/correction, a personal lexicon, streaming dictation or AI writing tools. Those remain separate implementation deliverables and release gates.
+The current implementation is still an early keyboard slice. It does not claim physical-device default-IME certification, complete language coverage, streaming dictation or AI writing tools. Those remain separate implementation deliverables and release gates.
 
 ## 3. Typing behavior
 
@@ -37,6 +37,8 @@ The current implementation is still an early keyboard slice. It does not claim p
 - Provide a dedicated number row, cursor movement, selection, explicit clipboard paste, undo/redo where supported, and editor action labels.
 - Keep clipboard access user-triggered only; pinned snippets are explicit user-managed items, not a background clipboard history.
 - Reserve the toolbar's candidate strip for local suggestions and expose dictation through an explicit microphone control.
+- Learn a word only when the user explicitly commits a separator or selects a next-word candidate. Finishing composition because focus changes, the keyboard closes or the cursor moves must not teach the partial token.
+- Keep one-off words pending; expose a learned word to suggestions and the personal-lexicon UI only after the same word is committed again. This reduces accidental key-mashes and typos without imposing an English-only spelling filter.
 - Respect editor-provided input type, capitalization, autocorrect and completion hints.
 - Avoid layout shifts while the user is typing.
 - Make predictions dismissible and reversible; never silently replace text in a way that loses the original.
@@ -54,7 +56,7 @@ Correction must distinguish spelling mistakes from:
 - code, URLs, addresses and identifiers;
 - words deliberately added to the personal dictionary.
 
-Personalization is opt-in and disabled by default. When enabled, the lexicon stores bounded, normalized individual words with frequency metadata only; it never stores complete messages or surrounding editor text. Users can inspect learned vocabulary, delete individual items, clear all learning and disable future learning. Password and sensitive editors are excluded regardless of the user preference. The Keyboard app exposes these controls in its privacy settings screen.
+Personalization is opt-in and disabled by default. When enabled, the lexicon stores bounded, normalized individual words with frequency metadata only; one-off entries remain pending and are not exposed as learned vocabulary until confirmed by a second explicit commit. It never stores complete messages or surrounding editor text. Users can inspect learned vocabulary, delete individual items, clear all learning and disable future learning. Password and sensitive editors are excluded regardless of the user preference. The Keyboard app exposes these controls in its privacy settings screen.
 
 ## 5. Speech-to-text
 

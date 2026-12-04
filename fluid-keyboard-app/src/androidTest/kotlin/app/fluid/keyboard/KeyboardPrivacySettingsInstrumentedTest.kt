@@ -48,6 +48,7 @@ class KeyboardPrivacySettingsInstrumentedTest {
                 )
 
                 assertTrue("An enabled lexicon did not accept an explicit word", store.remember("fluid", sensitiveEditor = false))
+                assertTrue("A repeated word was not confirmed", store.remember("fluid", sensitiveEditor = false))
                 scenario.recreate()
                 assertTrue(
                     "Learned vocabulary could not be inspected",

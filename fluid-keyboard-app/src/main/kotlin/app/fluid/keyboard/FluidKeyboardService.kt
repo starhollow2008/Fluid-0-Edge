@@ -346,6 +346,7 @@ class FluidKeyboardService : InputMethodService() {
         // commitText replaces an active composing region. Finish it first so Space/punctuation
         // is appended after the word instead of replacing the word with the separator. Call the
         // platform even when our local tracker is empty: the editor may still own a composing span.
+        rememberComposingWord()
         finishTrackedComposition()
         connection.commitText(value, 1)
         shifted = true
@@ -379,9 +380,9 @@ class FluidKeyboardService : InputMethodService() {
     private fun finishTrackedComposition() {
         // The editor can retain a composing span even if the local tracker was invalidated by
         // an asynchronous selection update. Always finalize the platform span before inserting
-        // a different kind of text.
+        // a different kind of text. Finalizing composition is not proof that the user committed
+        // a word: focus changes, cursor movement and keyboard dismissal must not teach partial text.
         if (composing.isNotEmpty()) {
-            rememberComposingWord()
             val word = composing.toString()
             if (word.all(Char::isLetter)) lastCommittedWord = word
             else lastCommittedWord = null
@@ -764,6 +765,7 @@ class FluidKeyboardService : InputMethodService() {
                 requestSuggestions()
             }
             SuggestionKind.NEXT_WORD -> {
+                rememberComposingWord()
                 finishTrackedComposition()
                 connection.commitText(suggestion.text + " ", 1)
                 lastCommittedWord = suggestion.text
