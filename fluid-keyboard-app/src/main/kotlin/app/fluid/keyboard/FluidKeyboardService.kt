@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.inputmethodservice.InputMethodService
-import android.provider.Settings
 import android.text.InputType
 import android.text.Editable
 import android.text.TextWatcher
@@ -1405,7 +1404,7 @@ class FluidKeyboardService : InputMethodService() {
     private fun openKeyboardSettings() {
         runCatching {
             startActivity(
-                Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)
+                Intent(this, KeyboardSettingsActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             )
         }.onFailure {

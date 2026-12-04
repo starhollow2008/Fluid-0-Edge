@@ -104,5 +104,13 @@
     "return_text": "Set Fluid as default Home",
     "description": "Open Android's HOME role chooser, capture the eligible Fluid Launcher entry, then dismiss it to verify the app remains usable without becoming the default.",
     "candidate_text": "Fluid Launcher"
+  },
+  "core_keyboard_settings_flow": {
+    "id": "core-keyboard-settings",
+    "core_package": "app.fluid.core",
+    "keyboard_package": "app.fluid.keyboard",
+    "button_text": "Fluid Keyboard settings",
+    "destination_text": "App visibility",
+    "description": "Open Keyboard settings from Fluid Core and verify the destination remains hosted by the separate Keyboard package."
   }
 }

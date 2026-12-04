@@ -29,6 +29,10 @@ Password, visible-password, web-password and numeric-password input types are de
 
 The current implementation is still an early keyboard slice. It does not claim physical-device default-IME certification, completed local prediction/correction, a personal lexicon, streaming dictation or AI writing tools. Those remain separate implementation deliverables and release gates.
 
+### 2.2 Settings and app entry
+
+`KeyboardSettingsActivity` is the Keyboard-owned settings home. The Keyboard app entry, the keyboard's Settings context action and Fluid Core's Applications section navigate to this destination. Fluid Core uses an explicit, package-scoped activity intent guarded by a first-party signature permission; it does not read or mirror Keyboard preferences, learned words, clipboard history or pinned snippets. The two apps remain separate packages and processes. The settings home groups Android IME setup and picker actions, language/layout handoff, personalization/privacy, clipboard history and pinned snippets. Appearance is informational until a user-facing appearance preference exists; do not imply a theme control is available when it is not. Existing privacy and pinned-snippet activities remain Keyboard-owned destinations so their persisted data and internal navigation are unchanged. The Keyboard launcher activity is visible by default; the settings switch may disable or restore only that launcher activity component. It must never disable the `InputMethodService` or remove the IME from Android's input-method list. When the launcher entry is hidden, the Core dashboard remains an alternate user-visible route back to Keyboard settings.
+
 ## 3. Typing behavior
 
 - Render key feedback immediately on touch-down.

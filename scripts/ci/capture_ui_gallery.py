@@ -451,6 +451,48 @@ def main() -> int:
                 if (flow_dir / "echo-result.xml").is_file() else None,
             })
 
+    # Verify Core's UI-only Keyboard entry reaches the settings screen hosted by
+    # the separate Keyboard package. The launcher activity itself is not used.
+    keyboard_flow = config.get("core_keyboard_settings_flow")
+    if keyboard_flow and keyboard_flow["core_package"] in installed and keyboard_flow["keyboard_package"] in installed:
+        core_package = keyboard_flow["core_package"]
+        keyboard_package = keyboard_flow["keyboard_package"]
+        flow_dir = OUTPUT / core_package.replace(".", "_")
+        hierarchy = flow_dir / "keyboard-settings.xml"
+        try:
+            launch(core_package, "Fluid Core")
+            root, _ = wait_for_text(
+                core_package,
+                keyboard_flow["button_text"],
+                flow_dir / "keyboard-settings-entry.xml",
+                timeout_seconds=20,
+            )
+            x, y = find_node_bounds(root, keyboard_flow["button_text"])
+            adb("shell", "input", "tap", str(x), str(y))
+            root, _ = wait_for_text(
+                keyboard_package,
+                keyboard_flow["destination_text"],
+                hierarchy,
+                timeout_seconds=20,
+            )
+            shot = flow_dir / "keyboard-settings.png"
+            capture_png(shot)
+            results.append({
+                "title": "Fluid Core — Keyboard settings navigation",
+                "status": "passed",
+                "detail": "The Core dashboard opened Keyboard-owned settings through the explicit cross-package navigation bridge.",
+                "screenshot": str(shot.relative_to(OUTPUT)),
+                "hierarchy": str(hierarchy.relative_to(OUTPUT)),
+            })
+        except Exception as exc:
+            failures.append(f'Flow {keyboard_flow["id"]}: {exc}')
+            results.append({
+                "title": "Fluid Core — Keyboard settings navigation",
+                "status": "failed",
+                "detail": str(exc),
+                "hierarchy": str(hierarchy.relative_to(OUTPUT)) if hierarchy.is_file() else None,
+            })
+
     crash_log = adb_text("logcat", "-d", "-b", "crash", "-t", "400", timeout=25, check=False)
     (OUTPUT / "crash-buffer.txt").write_text(crash_log, encoding="utf-8")
     app_crash_markers = [

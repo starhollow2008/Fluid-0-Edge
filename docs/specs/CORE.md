@@ -81,7 +81,7 @@ No shared contact/message/media database is required for MVP. Expose search/acti
 
 ## 9. Settings and identity
 
-Core preferences include theme mode, motion preferences, installed model policy, privacy defaults, enabled integrations and app-specific deep links. Application-specific settings remain owned by their applications. Schema migrations must preserve user values and support rollback-safe defaults.
+Core preferences include theme mode, motion preferences, installed model policy, privacy defaults, enabled integrations and app-specific deep links. Application-specific settings remain owned by their applications. Core's own user-facing UI may expose explicit, package-scoped navigation into an installed application's settings surface, but it must not mirror or directly read/write that application's private settings or personal data. Schema migrations must preserve user values and support rollback-safe defaults.
 
 ## 10. Reliability and observability
 

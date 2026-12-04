@@ -79,20 +79,10 @@ class KeyboardActivity : ComponentActivity() {
 
         content.addView(
             Button(this).apply {
-                text = "Personalization & privacy"
-                contentDescription = "Open keyboard privacy settings"
+                text = "Keyboard settings"
+                contentDescription = "Open Fluid Keyboard settings"
                 setOnClickListener {
-                    startActivity(Intent(this@KeyboardActivity, KeyboardPrivacySettingsActivity::class.java))
-                }
-            },
-        )
-
-        content.addView(
-            Button(this).apply {
-                text = "Manage pinned snippets"
-                contentDescription = "Manage pinned keyboard snippets"
-                setOnClickListener {
-                    startActivity(Intent(this@KeyboardActivity, PinnedSnippetsActivity::class.java))
+                    startActivity(Intent(this@KeyboardActivity, KeyboardSettingsActivity::class.java))
                 }
             },
         )

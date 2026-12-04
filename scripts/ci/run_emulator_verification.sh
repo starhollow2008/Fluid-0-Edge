@@ -6,6 +6,7 @@ cd "$ROOT"
 
 ARTIFACT_DIR="$ROOT/artifacts/ui-gallery"
 CORE_APK="$ROOT/fluid-core-app/build/outputs/apk/debug/fluid-core-app-debug.apk"
+KEYBOARD_APK="$ROOT/fluid-keyboard-app/build/outputs/apk/debug/fluid-keyboard-app-debug.apk"
 PROVIDER_APK="$ROOT/sample-provider/build/outputs/apk/debug/sample-provider-debug.apk"
 mkdir -p "$ARTIFACT_DIR"
 
@@ -13,6 +14,14 @@ instrumentation_status=0
 gallery_status=0
 
 timeout 45 adb wait-for-device
+
+if [[ ! -s "$KEYBOARD_APK" ]]; then
+  echo "Missing Keyboard debug APK: $KEYBOARD_APK" >&2
+  instrumentation_status=1
+elif ! timeout 90 adb install -r "$KEYBOARD_APK"; then
+  echo "Could not install Fluid Keyboard debug APK." >&2
+  instrumentation_status=1
+fi
 
 if [[ ! -s "$CORE_APK" ]]; then
   echo "Missing Core debug APK: $CORE_APK" >&2
@@ -55,11 +64,12 @@ fi
 
 if [[ "$instrumentation_status" -eq 0 ]]; then
   if timeout 1800 ./gradlew --no-daemon --stacktrace \
+    :fluid-core-app:connectedDebugAndroidTest \
     :sample-client:connectedDebugAndroidTest \
     :fluid-launcher-app:connectedDebugAndroidTest \
     :fluid-keyboard-app:connectedDebugAndroidTest \
     :fluid-capture-app:connectedDebugAndroidTest; then
-    echo "Core, Launcher, Keyboard and Capture Android instrumentation tests passed."
+    echo "Core navigation, Sample Client, Launcher, Keyboard and Capture Android instrumentation tests passed."
   else
     instrumentation_status=$?
     echo "Android instrumentation tests failed with exit code $instrumentation_status." >&2
