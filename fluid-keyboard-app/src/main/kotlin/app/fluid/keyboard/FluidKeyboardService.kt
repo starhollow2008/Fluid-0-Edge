@@ -17,12 +17,14 @@ import android.view.TouchDelegate
 import android.view.KeyEvent
 import android.view.GestureDetector
 import android.view.View
+import android.view.accessibility.AccessibilityEvent
 import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodSubtype
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.AbsListView
@@ -46,9 +48,10 @@ import androidx.core.view.WindowInsetsCompat
 /**
  * First native Fluid IME shell.
  *
- * This service deliberately does not inspect surrounding text, collect typed content, log
- * keystrokes or learn vocabulary. Clipboard text is read only after an explicit user tap, and
- * ordinary typing remains independent of Fluid Core/AI.
+ * This service deliberately does not inspect surrounding text, collect typed content or log
+ * keystrokes. The opt-in personal lexicon learns only explicitly committed individual words.
+ * Clipboard text is read only after an explicit user tap, and ordinary typing remains
+ * independent of Fluid Core/AI.
  */
 class FluidKeyboardService : InputMethodService() {
     private companion object {
@@ -97,7 +100,10 @@ class FluidKeyboardService : InputMethodService() {
     private var privacyStatus: ImageView? = null
     private var clipboardKey: FrameLayout? = null
     private var microphoneKey: FrameLayout? = null
-    private var suggestionStrip: TextView? = null
+    private var suggestionStrip: LinearLayout? = null
+    private var suggestionController: LocalSuggestionController? = null
+    private var lastCommittedWord: String? = null
+    private var suggestionsDismissed = false
     private var actionKey: Button? = null
     private var shiftKeyIcon: ImageView? = null
     private var selectionStart = -1
@@ -144,7 +150,10 @@ class FluidKeyboardService : InputMethodService() {
     override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
         // Finish any previous editor's composing region before InputMethodService swaps
         // currentInputConnection to the new editor.
+        suggestionController?.cancel()
         finishTrackedComposition()
+        lastCommittedWord = null
+        suggestionsDismissed = false
         super.onStartInput(attribute, restarting)
         shifted = false
         shiftLocked = false
@@ -170,7 +179,13 @@ class FluidKeyboardService : InputMethodService() {
         Log.d(TAG, "onStartInputView action=$currentAction connection=${currentInputConnection != null}")
         clipboardPreferences.registerOnSharedPreferenceChangeListener(clipboardPreferencesListener)
         syncClipboardHistoryListener()
+        requestSuggestions()
         refreshInputState()
+    }
+
+    override fun onCurrentInputMethodSubtypeChanged(newSubtype: InputMethodSubtype) {
+        super.onCurrentInputMethodSubtypeChanged(newSubtype)
+        requestSuggestions()
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
@@ -178,6 +193,8 @@ class FluidKeyboardService : InputMethodService() {
         unregisterClipboardHistoryListener()
         stopDeleteRepeat()
         finishTrackedComposition()
+        lastCommittedWord = null
+        suggestionController?.cancel()
         super.onFinishInputView(finishingInput)
     }
 
@@ -199,13 +216,19 @@ class FluidKeyboardService : InputMethodService() {
         )
         selectionStart = newSelStart
         selectionEnd = newSelEnd
-        if (composing.isNotEmpty()) {
+        if (composing.isNotEmpty() &&
+            candidatesStart >= 0 &&
+            candidatesEnd >= candidatesStart
+        ) {
             val selectionStillInsideComposition =
-                candidatesStart >= 0 &&
-                    candidatesEnd >= candidatesStart &&
-                    newSelStart in candidatesStart..candidatesEnd &&
+                newSelStart in candidatesStart..candidatesEnd &&
                     newSelEnd in candidatesStart..candidatesEnd
-            if (!selectionStillInsideComposition) composing.clear()
+            if (!selectionStillInsideComposition) {
+                composing.clear()
+                lastCommittedWord = null
+                suggestionController?.cancel()
+                clearSuggestionViews()
+            }
         }
         // Selection updates arrive after asynchronous editor changes such as Enter delivery.
         // Re-query here so sentence capitalization follows the new cursor without reading text.
@@ -216,11 +239,21 @@ class FluidKeyboardService : InputMethodService() {
 
     override fun onFinishInput() {
         stopDeleteRepeat()
+        suggestionController?.cancel()
         finishTrackedComposition()
+        lastCommittedWord = null
+        suggestionsDismissed = false
+        clearSuggestionViews()
         sensitiveEditor = false
         currentAction = EditorInfo.IME_ACTION_UNSPECIFIED
         capitalizationFlags = 0
         super.onFinishInput()
+    }
+
+    override fun onDestroy() {
+        suggestionController?.close()
+        suggestionController = null
+        super.onDestroy()
     }
 
     /** Keep the IME surface compact in landscape and on large display configurations. */
@@ -269,12 +302,10 @@ class FluidKeyboardService : InputMethodService() {
             Toast.makeText(this, "Dictation is not available yet.", Toast.LENGTH_SHORT).show()
         }
         toolbar.addView(microphoneKey, LinearLayout.LayoutParams(dp(42), dp(38)))
-        suggestionStrip = TextView(this).apply {
-            text = ""
-            textSize = 13f
+        suggestionStrip = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
             gravity = android.view.Gravity.CENTER
-            minHeight = dp(38)
-            setTextColor(keyboardColor(R.color.keyboard_foreground))
+            minimumHeight = dp(38)
             contentDescription = "Typing suggestions"
             isFocusable = false
         }
@@ -312,6 +343,7 @@ class FluidKeyboardService : InputMethodService() {
         rebuildKeyboardRows()
 
         refreshInputState()
+        requestSuggestions()
         return root
     }
 
@@ -714,6 +746,8 @@ class FluidKeyboardService : InputMethodService() {
         val connection = currentInputConnection ?: return
         composing.append(value)
         connection.setComposingText(composing.toString(), 1)
+        suggestionsDismissed = false
+        requestSuggestions()
     }
 
     private fun commitSeparator(value: String) {
@@ -721,12 +755,17 @@ class FluidKeyboardService : InputMethodService() {
         // commitText replaces an active composing region. Finish it first so Space/punctuation
         // is appended after the word instead of replacing the word with the separator. Call the
         // platform even when our local tracker is empty: the editor may still own a composing span.
+        val committedWord = composing.toString()
         rememberComposingWord()
-        connection.finishComposingText()
-        composing.clear()
+        finishTrackedComposition()
+        if (committedWord.isNotEmpty()) {
+            lastCommittedWord = committedWord.takeIf { it.all(Char::isLetter) }
+        }
         connection.commitText(value, 1)
         updateShiftFromCursor()
+        suggestionsDismissed = false
         refreshInputState()
+        requestSuggestions()
     }
 
     private fun deleteBackward() {
@@ -735,6 +774,9 @@ class FluidKeyboardService : InputMethodService() {
             // Let the editor handle deletion of its active selection. This avoids reading
             // selected text into the IME and preserves editor-specific selection semantics.
             sendDeleteKey(connection)
+            lastCommittedWord = null
+            suggestionsDismissed = false
+            requestSuggestions()
             return
         }
         if (composing.isNotEmpty()) {
@@ -745,11 +787,16 @@ class FluidKeyboardService : InputMethodService() {
                 connection.setComposingText("", 1)
                 connection.finishComposingText()
             }
+            suggestionsDismissed = false
+            requestSuggestions()
             return
         }
 
         // Code-point deletion avoids splitting surrogate pairs in editors that contain emoji.
         connection.deleteSurroundingTextInCodePoints(1, 0)
+        lastCommittedWord = null
+        suggestionsDismissed = false
+        requestSuggestions()
     }
 
     private fun sendDeleteKey(connection: android.view.inputmethod.InputConnection) {
@@ -766,9 +813,10 @@ class FluidKeyboardService : InputMethodService() {
         // The editor can retain a composing span even if the local tracker was invalidated by
         // an asynchronous selection update. Always finalize the platform span before inserting
         // a different kind of text.
-        rememberComposingWord()
         currentInputConnection?.finishComposingText()
         composing.clear()
+        suggestionController?.cancel()
+        clearSuggestionViews()
     }
 
     /** Learn only one normalized candidate word when the user opted in. */
@@ -782,9 +830,11 @@ class FluidKeyboardService : InputMethodService() {
 
     private fun moveCursor(keyCode: Int) {
         finishTrackedComposition()
+        lastCommittedWord = null
         val connection = currentInputConnection ?: return
         connection.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
         connection.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
+        requestSuggestions()
     }
 
     /**
@@ -795,6 +845,7 @@ class FluidKeyboardService : InputMethodService() {
     private fun selectWordAtCursor(includeTextBefore: Boolean) {
         if (sensitiveEditor) return
         finishTrackedComposition()
+        lastCommittedWord = null
         val connection = currentInputConnection ?: return
         val before = connection.getTextBeforeCursor(MAX_SELECTION_CONTEXT_CHARACTERS, 0)?.toString() ?: return
         val after = connection.getTextAfterCursor(MAX_SELECTION_CONTEXT_CHARACTERS, 0)?.toString() ?: return
@@ -806,6 +857,7 @@ class FluidKeyboardService : InputMethodService() {
 
     private fun selectAllWrittenText() {
         finishTrackedComposition()
+        lastCommittedWord = null
         currentInputConnection?.performContextMenuAction(android.R.id.selectAll)
     }
 
@@ -813,6 +865,7 @@ class FluidKeyboardService : InputMethodService() {
         val connection = currentInputConnection
         if (connection == null) return
         finishTrackedComposition()
+        lastCommittedWord = null
         val action = when (currentAction) {
             EditorInfo.IME_ACTION_GO,
             EditorInfo.IME_ACTION_SEARCH,
@@ -1326,8 +1379,11 @@ class FluidKeyboardService : InputMethodService() {
     private fun commitInsertedText(value: String) {
         finishTrackedComposition()
         currentInputConnection?.commitText(value, 1)
+        lastCommittedWord = null
+        suggestionsDismissed = false
         updateShiftFromCursor()
         refreshInputState()
+        requestSuggestions()
     }
 
     private fun selectInputLanguage() {
@@ -1454,6 +1510,132 @@ class FluidKeyboardService : InputMethodService() {
             )
         }.onFailure {
             Toast.makeText(this, "Keyboard settings could not be opened.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun applySuggestion(suggestion: KeyboardSuggestion) {
+        if (sensitiveEditor) return
+        val connection = currentInputConnection ?: return
+        when (suggestion.kind) {
+            SuggestionKind.COMPLETION,
+            SuggestionKind.CORRECTION -> {
+                if (composing.isEmpty()) return
+                composing.clear()
+                composing.append(suggestion.text)
+                connection.setComposingText(composing.toString(), 1)
+                suggestionsDismissed = false
+                requestSuggestions()
+            }
+            SuggestionKind.NEXT_WORD -> {
+                rememberComposingWord()
+                finishTrackedComposition()
+                connection.commitText(suggestion.text + " ", 1)
+                lastCommittedWord = suggestion.text
+                updateShiftFromCursor()
+                suggestionsDismissed = false
+                refreshInputState()
+                requestSuggestions()
+            }
+        }
+    }
+
+    private fun requestSuggestions() {
+        if (sensitiveEditor || currentInputConnection == null) {
+            suggestionController?.cancel()
+            clearSuggestionViews()
+            if (sensitiveEditor) suggestionStrip?.visibility = View.INVISIBLE
+            return
+        }
+
+        val subtypeLocale = (getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)
+            ?.currentInputMethodSubtype
+            ?.locale
+            ?.takeIf(String::isNotBlank)
+        val editorLocale = currentInputEditorInfo?.hintLocales
+            ?.takeIf { !it.isEmpty }
+            ?.get(0)
+            ?.toLanguageTag()
+        val localeTag = subtypeLocale ?: editorLocale ?: java.util.Locale.getDefault().toLanguageTag()
+        clearSuggestionViews()
+        if (suggestionsDismissed) {
+            suggestionController?.cancel()
+            clearSuggestionViews()
+            return
+        }
+
+        suggestionController().request(
+            composing = composing.toString(),
+            previousWord = lastCommittedWord,
+            localeTag = localeTag,
+            sensitiveEditor = false,
+        ) { suggestions -> renderSuggestions(suggestions) }
+    }
+
+    private fun suggestionController(): LocalSuggestionController =
+        suggestionController ?: LocalSuggestionController(
+            engine = LocalSuggestionEngine(),
+            learningStore = keyboardLearningStore,
+            callbackExecutor = ContextCompat.getMainExecutor(this),
+        ).also { suggestionController = it }
+
+    private fun renderSuggestions(suggestions: List<KeyboardSuggestion>) {
+        val strip = suggestionStrip ?: return
+        if (!isInputViewShown()) {
+            clearSuggestionViews()
+            return
+        }
+        strip.removeAllViews()
+        if (sensitiveEditor || suggestions.isEmpty() || suggestionsDismissed) {
+            strip.visibility = View.VISIBLE
+            return
+        }
+        strip.visibility = View.VISIBLE
+        suggestions.take(3).forEach { suggestion ->
+            val button = Button(this).apply {
+                text = suggestion.text
+                textSize = 11f
+                isAllCaps = false
+                minWidth = 0
+                minimumWidth = 0
+                minHeight = dp(34)
+                minimumHeight = dp(34)
+                setPadding(dp(3), 0, dp(3), 0)
+                contentDescription = "Suggestion ${suggestion.text}"
+                setOnClickListener { applySuggestion(suggestion) }
+            }
+            strip.addView(button, LinearLayout.LayoutParams(0, dp(34), 1f).apply {
+                setMargins(dp(1), 0, dp(1), 0)
+            })
+        }
+        strip.addView(Button(this).apply {
+            text = "×"
+            textSize = 16f
+            isAllCaps = false
+            minWidth = 0
+            minimumWidth = 0
+            minHeight = dp(34)
+            minimumHeight = dp(34)
+            setPadding(0, 0, 0, 0)
+            contentDescription = "Dismiss suggestions"
+            setOnClickListener {
+                suggestionsDismissed = true
+                suggestionController?.cancel()
+                clearSuggestionViews()
+            }
+        }, LinearLayout.LayoutParams(dp(28), dp(34)))
+    }
+
+    private fun clearSuggestionViews() {
+        suggestionStrip?.apply {
+            for (index in 0 until childCount) {
+                getChildAt(index).apply {
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                    visibility = View.GONE
+                }
+            }
+            removeAllViews()
+            sendAccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
+            visibility = View.VISIBLE
         }
     }
 
