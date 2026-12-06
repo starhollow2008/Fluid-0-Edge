@@ -7,4 +7,4 @@
   <text x="88" y="260" fill="#111111" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="86" font-weight="650" letter-spacing="-5">Fluid for Android</text>
   <text x="92" y="326" fill="#666666" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="23" font-weight="400">Edge AI and set of Android apps built on shared services to Fix Android app segmentation</text>
   <rect x="92" y="400" width="214" height="56" rx="10" fill="#2857c5"/>
-  <text x="199" y="424" fill="#ffffff" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="17" font-weight="650">Explore the project</text></svg>
+  <text x="199" y="435" fill="#ffffff" text-anchor="middle" font-family="Arial, sans-serif" font-size="16" font-weight="600">Explore the project</text></svg>
