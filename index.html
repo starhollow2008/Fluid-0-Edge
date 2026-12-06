@@ -22,12 +22,12 @@
   <style>
     :root {
       color-scheme: light;
-      --background: #fafafa;
-      --foreground: #17191c;
+      --background: #ffffff;
+      --foreground: #111111;
       --surface: #ffffff;
-      --muted: #f1f2f4;
-      --muted-foreground: #626873;
-      --border: #e4e6e9;
+      --muted: #f5f5f5;
+      --muted-foreground: #666666;
+      --border: #e5e5e5;
       --primary: #2857c5;
       --primary-foreground: #ffffff;
       --radius: 10px;
@@ -36,14 +36,14 @@
     }
     :root[data-theme="dark"] {
       color-scheme: dark;
-      --background: #070624;
-      --foreground: #f5f0ff;
-      --surface: #0e0d3d;
-      --muted: #171642;
-      --muted-foreground: #b8b2cf;
-      --border: #29264f;
-      --primary: #c77dff;
-      --primary-foreground: #070624;
+      --background: #000000;
+      --foreground: #f5f5f5;
+      --surface: #0a0a0a;
+      --muted: #111111;
+      --muted-foreground: #a3a3a3;
+      --border: #262626;
+      --primary: #2857c5;
+      --primary-foreground: #ffffff;
     }
     *, *::before, *::after { box-sizing: border-box; }
     html { scroll-behavior: smooth; scroll-padding-top: 84px; }
@@ -59,7 +59,7 @@
     a:hover { color: var(--primary); }
     a:focus-visible { outline: 2px solid var(--primary); outline-offset: 4px; border-radius: 3px; }
     .wrap { width: min(var(--content), calc(100% - var(--gutter) * 2)); margin-inline: auto; }
-    header { border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--background) 94%, transparent); }
+    header { border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--background) 96%, transparent); }
     .nav { min-height: 68px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
     .brand { display: inline-flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 750; letter-spacing: -.025em; }
     .brand-mark { width: 25px; height: 25px; display: block; }
@@ -144,12 +144,12 @@
       <nav class="nav-links" aria-label="Main navigation">
         <a href="#about">About</a>
         <a href="#systems">Systems</a>
-        <a class="github-link" href="https://github.com/starhollow2008/Fluid-0-Edge" aria-label="Fluid on GitHub" title="GitHub">
-          <svg class="github-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1C5.923 1 1 5.923 1 12c0 4.867 3.149 8.979 7.521 10.436.55.096.756-.233.756-.522 0-.262-.013-1.128-.013-2.049-2.764.509-3.479-.674-3.699-1.292-.124-.317-.66-1.293-1.128-1.554-.385-.207-.936-.715-.014-.729.866-.014 1.485.798 1.691 1.128.99 1.663 2.571 1.196 3.204.907.096-.715.385-1.196.701-1.485-2.448-.275-5.005-1.224-5.005-5.432 0-1.196.426-2.186 1.128-2.956-.11-.275-.495-1.402.11-2.915 0 0 .921-.289 3.024 1.128a10.193 10.193 0 0 1 5.5 0c2.104-1.43 3.025-1.128 3.025-1.128.605 1.513.22 2.64.11 2.915.701.77 1.127 1.747 1.127 2.956 0 4.222-2.57 5.157-5.019 5.432.399.344.743 1.004.743 2.035 0 1.471-.014 2.654-.014 3.025 0 .289.206.632.756.522A11.016 11.016 0 0 0 23 12c0-6.077-4.922-11-11-11Z"/></svg>
-        </a>
         <button class="theme-toggle" type="button" id="theme-toggle" aria-label="Switch to dark mode" aria-pressed="false" title="Switch to dark mode">
           <img src="./theme-toggle-light.svg" alt="" width="48" height="25" id="theme-toggle-icon">
         </button>
+        <a class="github-link" href="https://github.com/starhollow2008/Fluid-0-Edge" aria-label="Fluid on GitHub" title="GitHub">
+          <svg class="github-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1C5.923 1 1 5.923 1 12c0 4.867 3.149 8.979 7.521 10.436.55.096.756-.233.756-.522 0-.262-.013-1.128-.013-2.049-2.764.509-3.479-.674-3.699-1.292-.124-.317-.66-1.293-1.128-1.554-.385-.207-.936-.715-.014-.729.866-.014 1.485.798 1.691 1.128.99 1.663 2.571 1.196 3.204.907.096-.715.385-1.196.701-1.485-2.448-.275-5.005-1.224-5.005-5.432 0-1.196.426-2.186 1.128-2.956-.11-.275-.495-1.402.11-2.915 0 0 .921-.289 3.024 1.128a10.193 10.193 0 0 1 5.5 0c2.104-1.43 3.025-1.128 3.025-1.128.605 1.513.22 2.64.11 2.915.701.77 1.127 1.747 1.127 2.956 0 4.222-2.57 5.157-5.019 5.432.399.344.743 1.004.743 2.035 0 1.471-.014 2.654-.014 3.025 0 .289.206.632.756.522A11.016 11.016 0 0 0 23 12c0-6.077-4.922-11-11-11Z"/></svg>
+        </a>
       </nav>
     </div>
   </header>
@@ -279,7 +279,7 @@
         toggleIcon.src = `./theme-toggle-${theme}.svg`;
         brandLogo.src = `./logo-${theme}.svg`;
         favicon.href = `./favicon-${theme}-filled.svg`;
-        themeColor.content = isDark ? '#070624' : '#fafafa';
+        themeColor.content = isDark ? '#000000' : '#ffffff';
       }
 
       toggle.addEventListener('click', () => {
