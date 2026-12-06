@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640">
+  <rect width="1280" height="640" fill="#ffffff"/>
+  <g transform="translate(88 78) scale(.115)">
+    <path fill="#111111" d="M357 239 C430 236 488 279 530 342 C559 386 580 423 617 453 C650 480 691 492 719 526 C757 571 764 635 740 687 C709 754 644 787 575 787 C487 787 402 739 336 674 C270 609 225 529 209 445 C194 365 211 296 258 260 C284 240 319 234 357 239Z"/>
+    <circle cx="746" cy="375" r="71" fill="#111111"/>
+  </g>
+  <text x="88" y="260" fill="#111111" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="86" font-weight="650" letter-spacing="-5">Fluid for Android</text>
+  <text x="92" y="326" fill="#666666" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="23" font-weight="400">Edge AI and set of Android apps built on shared services to Fix Android app segmentation</text>
+  <rect x="92" y="400" width="214" height="56" rx="10" fill="#2857c5"/>
+  <text x="199" y="424" fill="#ffffff" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="17" font-weight="650">Explore the project</text></svg>
