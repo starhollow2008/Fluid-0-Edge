@@ -3,14 +3,22 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#fafafa">
-  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+  <meta name="theme-color" content="#fafafa" id="theme-color-meta">
+  <link rel="icon" type="image/svg+xml" href="./favicon-light-filled.svg" id="site-favicon">
   <meta name="description" content="Fluid is a set of Android apps built on shared services.">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Fluid for Android">
   <meta property="og:description" content="Android apps built on shared services.">
   <meta property="og:url" content="https://starhollow2008.github.io/Fluid-0-Edge/">
   <title>Fluid for Android</title>
+  <script>
+    (() => {
+      let savedTheme = null;
+      try { savedTheme = localStorage.getItem('fluid-theme'); } catch {}
+      const systemTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      document.documentElement.dataset.theme = savedTheme === 'light' || savedTheme === 'dark' ? savedTheme : systemTheme;
+    })();
+  </script>
   <style>
     :root {
       color-scheme: light;
@@ -25,6 +33,17 @@
       --radius: 10px;
       --content: 1040px;
       --gutter: clamp(22px, 5vw, 64px);
+    }
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --background: #070624;
+      --foreground: #f5f0ff;
+      --surface: #0e0d3d;
+      --muted: #171642;
+      --muted-foreground: #b8b2cf;
+      --border: #29264f;
+      --primary: #c77dff;
+      --primary-foreground: #070624;
     }
     *, *::before, *::after { box-sizing: border-box; }
     html { scroll-behavior: smooth; scroll-padding-top: 84px; }
@@ -46,6 +65,12 @@
     .brand-mark { width: 25px; height: 25px; display: block; }
     .nav-links { display: flex; align-items: center; gap: 25px; color: var(--muted-foreground); font-size: 13px; }
     .nav-links a:last-child { color: var(--foreground); }
+    .github-link { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; color: var(--foreground); }
+    .github-mark { width: 21px; height: 21px; display: block; fill: currentColor; }
+    .theme-toggle { width: 56px; height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 1px; border: 0; border-radius: 999px; background: transparent; cursor: pointer; }
+    .theme-toggle img { display: block; width: 48px; height: auto; }
+    .theme-toggle:hover { opacity: .78; }
+    .theme-toggle:focus-visible { outline: 2px solid var(--primary); outline-offset: 4px; }
     .hero { padding-block: clamp(88px, 13vw, 150px) clamp(80px, 11vw, 120px); }
     .hero-copy { max-width: 760px; }
     .eyebrow { color: var(--primary); font-size: 12px; font-weight: 650; letter-spacing: .025em; }
@@ -53,7 +78,7 @@
     .lead { max-width: 620px; margin: 0; color: var(--muted-foreground); font-size: clamp(17px, 2vw, 19px); line-height: 1.65; text-wrap: pretty; }
     .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 18px; margin-top: 30px; }
     .button { min-height: 46px; display: inline-flex; align-items: center; justify-content: center; padding: 0 17px; border: 1px solid var(--primary); border-radius: var(--radius); background: var(--primary); color: var(--primary-foreground); font-size: 13px; font-weight: 650; transition: background-color .15s ease-out, border-color .15s ease-out; }
-    .button:hover { color: var(--primary-foreground); background: #2049a8; border-color: #2049a8; }
+    .button:hover { color: var(--primary-foreground); background: var(--primary); border-color: var(--primary); filter: brightness(.9); }
     .text-link { color: var(--muted-foreground); font-size: 13px; text-decoration: underline; text-decoration-color: #b8bdc6; text-underline-offset: 4px; }
     .text-link:hover { color: var(--primary); text-decoration-color: currentColor; }
     .section { padding-block: 62px; border-top: 1px solid var(--border); }
@@ -113,16 +138,18 @@
   <header>
     <div class="wrap nav">
       <a class="brand" href="#top" aria-label="Fluid home">
-        <svg class="brand-mark" viewBox="0 0 1024 1024" fill="currentColor" aria-hidden="true">
-          <path d="M357 239 C430 236 488 279 530 342 C559 386 580 423 617 453 C650 480 691 492 719 526 C757 571 764 635 740 687 C709 754 644 787 575 787 C487 787 402 739 336 674 C270 609 225 529 209 445 C194 365 211 296 258 260 C284 240 319 234 357 239Z"/>
-          <circle cx="746" cy="375" r="71"/>
-        </svg>
+        <img class="brand-mark" src="./logo-light.svg" alt="" width="25" height="25" id="brand-logo">
         <span>Fluid</span>
       </a>
       <nav class="nav-links" aria-label="Main navigation">
         <a href="#about">About</a>
         <a href="#systems">Systems</a>
-        <a href="https://github.com/starhollow2008/Fluid-0-Edge">GitHub ↗</a>
+        <a class="github-link" href="https://github.com/starhollow2008/Fluid-0-Edge" aria-label="Fluid on GitHub" title="GitHub">
+          <svg class="github-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1C5.923 1 1 5.923 1 12c0 4.867 3.149 8.979 7.521 10.436.55.096.756-.233.756-.522 0-.262-.013-1.128-.013-2.049-2.764.509-3.479-.674-3.699-1.292-.124-.317-.66-1.293-1.128-1.554-.385-.207-.936-.715-.014-.729.866-.014 1.485.798 1.691 1.128.99 1.663 2.571 1.196 3.204.907.096-.715.385-1.196.701-1.485-2.448-.275-5.005-1.224-5.005-5.432 0-1.196.426-2.186 1.128-2.956-.11-.275-.495-1.402.11-2.915 0 0 .921-.289 3.024 1.128a10.193 10.193 0 0 1 5.5 0c2.104-1.43 3.025-1.128 3.025-1.128.605 1.513.22 2.64.11 2.915.701.77 1.127 1.747 1.127 2.956 0 4.222-2.57 5.157-5.019 5.432.399.344.743 1.004.743 2.035 0 1.471-.014 2.654-.014 3.025 0 .289.206.632.756.522A11.016 11.016 0 0 0 23 12c0-6.077-4.922-11-11-11Z"/></svg>
+        </a>
+        <button class="theme-toggle" type="button" id="theme-toggle" aria-label="Switch to dark mode" aria-pressed="false" title="Switch to dark mode">
+          <img src="./theme-toggle-light.svg" alt="" width="48" height="25" id="theme-toggle-icon">
+        </button>
       </nav>
     </div>
   </header>
@@ -233,5 +260,42 @@
       </div>
     </div>
   </footer>
+  <script>
+    (() => {
+      const root = document.documentElement;
+      const toggle = document.getElementById('theme-toggle');
+      const toggleIcon = document.getElementById('theme-toggle-icon');
+      const brandLogo = document.getElementById('brand-logo');
+      const favicon = document.getElementById('site-favicon');
+      const themeColor = document.getElementById('theme-color-meta');
+      const systemPreference = window.matchMedia('(prefers-color-scheme: dark)');
+
+      function applyTheme(theme) {
+        const isDark = theme === 'dark';
+        root.dataset.theme = theme;
+        toggle.setAttribute('aria-label', `Switch to ${isDark ? 'light' : 'dark'} mode`);
+        toggle.setAttribute('title', `Switch to ${isDark ? 'light' : 'dark'} mode`);
+        toggle.setAttribute('aria-pressed', String(isDark));
+        toggleIcon.src = `./theme-toggle-${theme}.svg`;
+        brandLogo.src = `./logo-${theme}.svg`;
+        favicon.href = `./favicon-${theme}-filled.svg`;
+        themeColor.content = isDark ? '#070624' : '#fafafa';
+      }
+
+      toggle.addEventListener('click', () => {
+        const nextTheme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+        try { localStorage.setItem('fluid-theme', nextTheme); } catch {}
+        applyTheme(nextTheme);
+      });
+
+      systemPreference.addEventListener('change', event => {
+        let savedTheme = null;
+        try { savedTheme = localStorage.getItem('fluid-theme'); } catch {}
+        if (savedTheme !== 'light' && savedTheme !== 'dark') applyTheme(event.matches ? 'dark' : 'light');
+      });
+
+      applyTheme(root.dataset.theme === 'dark' ? 'dark' : 'light');
+    })();
+  </script>
 </body>
 </html>

@@ -1,0 +1,10 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="150 434 500 258">
+  <defs>
+    <path id="star" d="M0,-1 Q0,0 1,0 Q0,0 0,1 Q0,0 -1,0 Q0,0 0,-1 Z"/>
+    <mask id="moonMask"><rect x="440" y="480" width="150" height="160" fill="#fff"/><circle cx="534" cy="556" r="36" fill="#000"/></mask>
+  </defs>
+  <rect x="150" y="434" width="500" height="258" rx="129" fill="#000" stroke="#f5f0ff" stroke-width="4"/>
+  <circle cx="279" cy="563" r="98" fill="#fff"/>
+  <circle cx="514" cy="562" r="42" fill="#fff" mask="url(#moonMask)"/>
+  <g fill="#fff"><use href="#star" transform="translate(503 500) scale(8)"/><use href="#star" transform="translate(459 551) scale(6)"/><use href="#star" transform="translate(555 546) scale(17)"/><use href="#star" transform="translate(578 583) scale(8)"/><use href="#star" transform="translate(502 625) scale(10)"/></g>
+</svg>
