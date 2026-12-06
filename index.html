@@ -73,8 +73,8 @@
     .brand-mark { width: 25px; height: 25px; display: block; }
     .nav-links { display: flex; align-items: center; gap: 25px; color: var(--muted-foreground); font-size: 13px; }
     .nav-links a:last-child { color: var(--foreground); }
-    .github-link { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; color: var(--foreground); }
-    .github-mark { width: 21px; height: 21px; display: block; fill: currentColor; }
+    .github-link { width: 44px; height: 44px; flex: 0 0 44px; display: inline-flex; align-items: center; justify-content: center; color: var(--foreground); }
+    .github-mark { width: 20px; height: 20px; display: block; fill: currentColor; transform: translateY(-1px); }
     .theme-toggle { width: 56px; height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 1px; border: 0; border-radius: 999px; background: transparent; cursor: pointer; }
     .theme-toggle img { display: block; width: 48px; height: auto; }
     .theme-toggle:hover { opacity: .78; }
@@ -118,8 +118,8 @@
     .status p { max-width: 620px; margin: 0; color: var(--muted-foreground); font-size: 13px; }
     .status a { flex: 0 0 auto; color: var(--primary); font-size: 13px; font-weight: 620; }
     footer { padding-block: 25px 38px; border-top: 1px solid var(--border); color: var(--muted-foreground); font-size: 12px; }
-    .foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px 24px; }
-    .foot-links { display: flex; flex-wrap: wrap; gap: 18px; }
+    .foot { display: flex; align-items: center; justify-content: center; }
+    .foot-links { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 18px; }
     .foot-links a { text-decoration: underline; text-decoration-color: #c5c9d0; text-underline-offset: 3px; }
     @media (max-width: 620px) {
       .nav { min-height: 62px; }
@@ -180,7 +180,7 @@
           <h2>How it works</h2>
         </div>
         <div class="about-grid">
-          <p>Each app has a separate purpose and can be developed independently.</p>
+          <p>Each app has a separate purpose and can be used independently.</p>
           <p>Fluid Core provides shared services, app discovery, permissions, events and settings. AI features can use local models or an explicitly selected cloud service.</p>
         </div>
       </div>
@@ -260,8 +260,8 @@
 
   <footer>
     <div class="wrap foot">
-      <span>Fluid</span>
       <div class="foot-links">
+        <a href="https://github.com/starhollow2008/Fluid-0-Edge">Source</a>
         <a href="https://github.com/starhollow2008/Fluid-0-Edge/blob/main/CONTRIBUTING.md">Contributing</a>
         <a href="https://github.com/starhollow2008/Fluid-0-Edge/blob/main/SECURITY.md">Security</a>
         <a href="https://github.com/starhollow2008/Fluid-0-Edge/releases">Releases</a>
